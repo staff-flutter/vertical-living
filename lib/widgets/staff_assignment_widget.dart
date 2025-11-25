@@ -1,0 +1,224 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../models/organization.dart';
+import '../models/project.dart';
+import '../models/user_role.dart';
+import '../services/staff assignment service.dart';
+import '../bloc/organization/organization_bloc.dart';
+import '../bloc/organization/organization_event.dart';
+import '../bloc/organization/organization_state.dart';
+import '../utiils/responsive_helper.dart';
+import '../utiils/toast_helper.dart';
+
+class StaffAssignmentWidget extends StatefulWidget {
+  final Project project;
+  final Organization organization;
+  final UserRole userRole;
+  final String stageName;
+  final String? assignedStaffId;
+  final String? assignedStaffName;
+  final Function(String staffId, String staffName) onStaffAssigned;
+
+  const StaffAssignmentWidget({
+    Key? key,
+    required this.project,
+    required this.organization,
+    required this.userRole,
+    required this.stageName,
+    this.assignedStaffId,
+    this.assignedStaffName,
+    required this.onStaffAssigned,
+  }) : super(key: key);
+
+  @override
+  State<StaffAssignmentWidget> createState() => _StaffAssignmentWidgetState();
+}
+
+class _StaffAssignmentWidgetState extends State<StaffAssignmentWidget> {
+  List<Map<String, dynamic>> _staffsList = [];
+
+  @override
+  void initState() {
+    super.initState();
+    context.read<OrganizationBloc>().add(GetStaffsOfOrganization(widget.organization.id));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final responsive = ResponsiveHelper(context);
+    
+    return BlocListener<OrganizationBloc, OrganizationState>(
+      listener: (context, state) {
+        if (state is StaffLoaded) {
+          setState(() {
+            _staffsList = state.staffs;
+          });
+        }
+      },
+      child: Container(
+        padding: EdgeInsets.all(responsive.getSpacing(12)),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xFFE5E7EB)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Staff Member', style: TextStyle(fontSize: responsive.getFontSize(12), color: const Color(0xFF6B7280))),
+                  SizedBox(height: responsive.getSpacing(4)),
+                  Text(widget.assignedStaffName ?? 'Not Assigned', style: TextStyle(fontSize: responsive.getFontSize(14), fontWeight: FontWeight.w600, color: const Color(0xFF1F2937))),
+                ],
+              ),
+            ),
+            IconButton(
+              onPressed: () => _showAssignStaffDialog(),
+              icon: Icon(Icons.edit, color: const Color(0xFF2563EB)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showAssignStaffDialog() {
+    if (_staffsList.isEmpty) {
+      context.read<OrganizationBloc>().add(GetStaffsOfOrganization(widget.organization.id));
+    }
+    
+    String? selectedStaffId;
+    
+    showDialog(
+      context: context,
+      builder: (ctx) => BlocBuilder<OrganizationBloc, OrganizationState>(
+        builder: (context, state) {
+          List<Map<String, dynamic>> currentStaffList = _staffsList;
+          
+          if (state is StaffLoaded) {
+            currentStaffList = state.staffs;
+          }
+          
+          return AlertDialog(
+            title: Text('Assign Staff to ${widget.stageName}'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (currentStaffList.isEmpty)
+                  Column(
+                    children: [
+                      const Text('No staff members available'),
+                      const SizedBox(height: 8),
+                      ElevatedButton(
+                        onPressed: () {
+                          context.read<OrganizationBloc>().add(GetStaffsOfOrganization(widget.organization.id));
+                        },
+                        child: const Text('Reload Staff'),
+                      ),
+                    ],
+                  )
+                else
+                  DropdownButtonFormField<String>(
+                    value: selectedStaffId,
+                    decoration: const InputDecoration(
+                      labelText: 'Select Staff Member',
+                      border: OutlineInputBorder(),
+                    ),
+                    selectedItemBuilder: (context) {
+                      return currentStaffList.map((staff) {
+                        final name = staff['staffName'] as String? ?? 'Unknown';
+                        return Text(name);
+                      }).toList();
+                    },
+                    items: currentStaffList.map((staff) {
+                      final name = staff['staffName'] as String? ?? 'Unknown';
+                      final email = staff['email'] as String? ?? '';
+                      return DropdownMenuItem<String>(
+                        value: staff['_id'] as String,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              name,
+                              style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.black),
+                            ),
+                            if (email.isNotEmpty)
+                              Text(
+                                email,
+                                style: const TextStyle(fontSize: 12, color: Colors.grey),
+                              ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: (value) {
+                      selectedStaffId = value;
+                    },
+                  ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: () async {
+                  if (selectedStaffId != null) {
+                    Navigator.pop(ctx);
+                    await _assignStaff(selectedStaffId!);
+                  }
+                },
+                child: const Text('Assign'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _assignStaff(String staffId) async {
+    try {
+      final service = StaffAssignmentService();
+      final response = await service.assignStaff(
+        projectId: widget.project.id,
+        staffId: staffId,
+        stageName: widget.stageName,
+        callingUserRole: widget.userRole.name,
+      );
+      
+      if (response.success) {
+        String staffName = response.assignedStaffName ?? 'Unknown';
+        
+        if (staffName == 'Unknown') {
+          final localStaff = _staffsList.firstWhere(
+            (staff) => staff['_id'] == staffId,
+            orElse: () => {},
+          );
+          if (localStaff.isNotEmpty) {
+            staffName = localStaff['staffName'] as String? ?? 'Unknown';
+          }
+        }
+        
+        // Save to local storage
+        await service.saveStageAssignment(
+          projectId: widget.project.id,
+          stageName: widget.stageName,
+          staffId: staffId,
+          staffName: staffName,
+        );
+        
+        widget.onStaffAssigned(staffId, staffName);
+        ToastHelper.showSuccess('Staff assigned successfully');
+      } else {
+        ToastHelper.showError(response.message);
+      }
+    } catch (e) {
+      ToastHelper.showError('Failed to assign staff: $e');
+    }
+  }
+}

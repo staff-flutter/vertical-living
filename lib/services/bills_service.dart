@@ -1,0 +1,184 @@
+import 'package:dio/dio.dart';
+import 'api_service_auth.dart';
+
+class BillsService {
+  static final Dio _dio = ApiService.dio;
+
+  // ===================== BILLS APIS =====================
+
+  /// POST: Create new bill
+  static Future<ApiResponse<Map<String, dynamic>>> createBill({
+    required String organizationId,
+    String? vendorId,
+    required String vendorName,
+    required String accountsPayable,
+    String? subject,
+    required String billDate,
+    required String dueDate,
+    required List<Map<String, dynamic>> items,
+    required double totalAmount,
+    double? discountPercentage,
+    double? taxPercentage,
+    String? notes,
+  }) async {
+    try {
+      final body = {
+        'organizationId': organizationId,
+        'vendorName': vendorName,
+        'accountsPayable': accountsPayable,
+        'billDate': billDate,
+        'dueDate': dueDate,
+        'items': items,
+        'totalAmount': totalAmount,
+        if (vendorId != null) 'vendorId': vendorId,
+        if (subject != null) 'subject': subject,
+        if (discountPercentage != null) 'discountPercentage': discountPercentage,
+        if (taxPercentage != null) 'taxPercentage': taxPercentage,
+        if (notes != null) 'notes': notes,
+      };
+
+      final response = await _dio.post(
+        '/api/department/accounting/bill/createbill',
+        data: body,
+        options: Options(validateStatus: (status) => status != null && status < 500),
+      );
+
+      if (response.statusCode == 200 && response.data['ok'] == true) {
+        return ApiResponse<Map<String, dynamic>>(
+          success: true,
+          statusCode: 200,
+          message: response.data['message'] ?? 'Bill created successfully',
+          data: response.data['data'] ?? {},
+        );
+      }
+
+      return ApiResponse(
+        success: false,
+        statusCode: response.statusCode ?? 400,
+        message: response.data['message'] ?? 'Failed to create bill',
+      );
+    } on DioException catch (e) {
+      return ApiResponse(
+        success: false,
+        statusCode: e.response?.statusCode ?? 0,
+        message: e.response?.data?['message'] ?? e.message ?? 'Failed to create bill',
+      );
+    }
+  }
+
+  /// GET: Get all bills with filters and pagination
+  static Future<ApiResponse<Map<String, dynamic>>> getAllBills({
+    String? organizationId,
+    String? vendorId,
+    int? page,
+    int? limit,
+    String? date,
+    String? search,
+    String? sortBy,
+    String? sortOrder,
+  }) async {
+    try {
+      final queryParams = <String, dynamic>{};
+      if (organizationId != null) queryParams['organizationId'] = organizationId;
+      if (vendorId != null) queryParams['vendorId'] = vendorId;
+      if (page != null) queryParams['page'] = page;
+      if (limit != null) queryParams['limit'] = limit;
+      if (date != null) queryParams['date'] = date;
+      if (search != null) queryParams['search'] = search;
+      if (sortBy != null) queryParams['sortBy'] = sortBy;
+      if (sortOrder != null) queryParams['sortOrder'] = sortOrder;
+
+      final response = await _dio.get(
+        '/api/department/accounting/bill/getallbill',
+        queryParameters: queryParams,
+        options: Options(validateStatus: (status) => status != null && status < 500),
+      );
+
+      if (response.statusCode == 200 && response.data['ok'] == true) {
+        return ApiResponse<Map<String, dynamic>>(
+          success: true,
+          statusCode: 200,
+          message: response.data['message'] ?? 'Bill retrieved successfully',
+          data: {
+            'bills': response.data['data'] ?? [],
+            'pagination': response.data['pagination'] ?? {},
+          },
+        );
+      }
+
+      return ApiResponse(
+        success: false,
+        statusCode: response.statusCode ?? 400,
+        message: response.data['message'] ?? 'Failed to retrieve bills',
+      );
+    } on DioException catch (e) {
+      return ApiResponse(
+        success: false,
+        statusCode: e.response?.statusCode ?? 0,
+        message: e.response?.data?['message'] ?? e.message ?? 'Failed to retrieve bills',
+      );
+    }
+  }
+
+  /// GET: Get single bill by ID
+  static Future<ApiResponse<Map<String, dynamic>>> getSingleBill({required String id}) async {
+    try {
+      final response = await _dio.get(
+        '/api/department/accounting/bill/getsinglebill/$id',
+        options: Options(validateStatus: (status) => status != null && status < 500),
+      );
+
+      if (response.statusCode == 200 && response.data['ok'] == true) {
+        return ApiResponse<Map<String, dynamic>>(
+          success: true,
+          statusCode: 200,
+          message: response.data['message'] ?? 'bill retrieved successfully',
+          data: response.data['data'] ?? {},
+        );
+      }
+
+      return ApiResponse(
+        success: false,
+        statusCode: response.statusCode ?? 400,
+        message: response.data['message'] ?? 'Failed to retrieve bill',
+      );
+    } on DioException catch (e) {
+      return ApiResponse(
+        success: false,
+        statusCode: e.response?.statusCode ?? 0,
+        message: e.response?.data?['message'] ?? e.message ?? 'Failed to retrieve bill',
+      );
+    }
+  }
+
+  /// DELETE: Delete bill by ID
+  static Future<ApiResponse<Map<String, dynamic>>> deleteBill({required String id}) async {
+    try {
+      final response = await _dio.delete(
+        '/api/department/accounting/bill/deletebill/$id',
+        options: Options(validateStatus: (status) => status != null && status < 500),
+      );
+
+      if (response.statusCode == 200 && response.data['ok'] == true) {
+        return ApiResponse<Map<String, dynamic>>(
+          success: true,
+          statusCode: 200,
+          message: response.data['message'] ?? 'bill deleted successfully',
+          data: response.data['data'] ?? {},
+        );
+      }
+
+      return ApiResponse(
+        success: false,
+        statusCode: response.statusCode ?? 400,
+        message: response.data['message'] ?? 'Failed to delete bill',
+      );
+    } on DioException catch (e) {
+      return ApiResponse(
+        success: false,
+        statusCode: e.response?.statusCode ?? 0,
+        message: e.response?.data?['message'] ?? e.message ?? 'Failed to delete bill',
+      );
+    }
+  }
+}

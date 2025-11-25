@@ -1,0 +1,59 @@
+class WorkEvent {
+  final String id;
+  final String date;  // YYYY-MM-DD string for consistency
+  final String unit;  // Or room
+  final String description;
+  final String startTime;
+  final String endTime;
+  final String materials;
+  final String manpower;
+  final String status;
+  final String? scheduleId;  // The main schedule ID for updates
+
+  WorkEvent({
+    required this.id,
+    required this.date,
+    required this.unit,
+    required this.description,
+    required this.startTime,
+    required this.endTime,
+    required this.materials,
+    required this.manpower,
+    this.status = 'planned',
+    this.scheduleId,
+  });
+
+  DateTime get parsedDate => DateTime.parse(date);
+  Map<String, dynamic> toJson() => {
+    '_id': id,
+    'datePlanned': _convertDateToISO(date),
+    'room': unit,
+    'workDescription': description,
+    'startTime': startTime,
+    'endTime': endTime,
+    'materialsNeeded': materials.split(', ').where((m) => m.isNotEmpty).toList(),
+    'manpower': int.tryParse(manpower) ?? 1,
+    'status': status,
+    'uploadedImages': [],
+  };
+  
+  String _convertDateToISO(String dateStr) {
+    try {
+      // Handle different date formats
+      if (dateStr.contains('-') && dateStr.length == 10) {
+        // Format: dd-mm-yyyy or yyyy-mm-dd
+        final parts = dateStr.split('-');
+        if (parts[0].length == 4) {
+          // Already yyyy-mm-dd format
+          return '${dateStr}T00:00:00.000Z';
+        } else {
+          // Convert dd-mm-yyyy to yyyy-mm-dd
+          return '${parts[2]}-${parts[1].padLeft(2, '0')}-${parts[0].padLeft(2, '0')}T00:00:00.000Z';
+        }
+      }
+      return dateStr; // Return as-is if already in correct format
+    } catch (e) {
+      return DateTime.now().toIso8601String();
+    }
+  }
+}
