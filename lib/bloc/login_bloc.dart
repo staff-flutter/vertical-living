@@ -2,9 +2,9 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../models/user_role.dart';
-import '../services/api_service_auth.dart';
-import '../utiils/error_helper.dart';
+import 'package:vertical_living/models/user_role.dart';
+import 'package:vertical_living/services/core/api_service_auth.dart';
+import 'package:vertical_living/utils/error_helper.dart';
 
 /// ----- EVENT CLASSES -----
 abstract class LoginEvent extends Equatable {
@@ -133,13 +133,17 @@ class LoginBloc extends Bloc<LoginEvent, LoginState> {
 
       // Process response
       if (response.success) {
+        print('🔐 Login successful, saving session data...');
         // Save session data locally
         final prefs = await SharedPreferences.getInstance();
         await prefs.setBool('is_logged_in', true);
         await prefs.setString('user_role', currentRole.toString().split('.').last);
         if (response.data != null && response.data!['token'] != null) {
           await prefs.setString('token', response.data!['token']);
+          print('🔐 Token saved: ${response.data!['token'].substring(0, 20)}...');
         }
+        print('🔐 Saved is_logged_in: true');
+        print('🔐 Saved user_role: ${currentRole.toString().split('.').last}');
         emit(LoginSuccess(message: response.message));
       } else {
         final userFriendlyError = ErrorHelper.getLoginError(response.message, response.statusCode);

@@ -1,5 +1,5 @@
 import 'package:dio/dio.dart';
-import 'package:vertical_living/services/api_service_auth.dart';
+import 'package:vertical_living/services/core/api_service_auth.dart';
 
 class ShortlistedDesignService {
   final Dio dio;

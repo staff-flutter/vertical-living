@@ -11,25 +11,27 @@ import 'package:path_provider/path_provider.dart';
 import 'package:vertical_living/models/organization.dart';
 import 'package:vertical_living/models/project.dart';
 import 'package:vertical_living/models/user_role.dart';
-import 'package:vertical_living/views/payment_page.dart';
-import 'package:vertical_living/views/tickets/tickets_operation.dart';
-import 'package:vertical_living/views/work_schedule_overview_page.dart';
 
-import '../bloc/project_stage/project_stage_bloc.dart';
-import '../bloc/project_stage/project_stage_event.dart';
-import '../bloc/project_stage/project_stage_state.dart';
-import '../services/api_service_auth.dart';
-import '../services/requirement_form_service.dart';
-import '../services/techincal_consultation_apis.dart';
-import '../utiils/responsive_helper.dart';
-import '../utiils/toast_helper.dart';
-import '../utils/stage_completion_helper.dart';
-import '../utils/safe_area_wrapper.dart';
-import '../widgets/back_button_widget.dart';
-import '../widgets/project_detail_page_drawer.dart';
-import '../widgets/staff_assignment_widget.dart';
-import '../services/staff assignment service.dart';
-import '../services/user_service.dart';
+import 'package:vertical_living/bloc/project_stage/project_stage_bloc.dart';
+import 'package:vertical_living/bloc/project_stage/project_stage_event.dart';
+import 'package:vertical_living/bloc/project_stage/project_stage_state.dart';
+import 'package:vertical_living/services/core/api_service_auth.dart';
+
+import 'package:vertical_living/utils/responsive_helper.dart';
+import 'package:vertical_living/utils/toast_helper.dart';
+import 'package:vertical_living/utils/stage_completion_helper.dart';
+import 'package:vertical_living/utils/safe_area_wrapper.dart';
+import 'package:vertical_living/views/project/payment_page.dart';
+import 'package:vertical_living/views/schedule/work_schedule_overview_page.dart';
+import 'package:vertical_living/widgets/back_button_widget.dart';
+import 'package:vertical_living/widgets/project_detail_page_drawer.dart';
+import 'package:vertical_living/widgets/staff_assignment_widget.dart';
+
+import '../services/core/user_service.dart';
+import '../services/project/requirement_form_service.dart';
+import '../services/staff/staff assignment service.dart';
+import '../services/technical_consultation_apis.dart';
+
 
 enum ChatType { text, attachment }
 
@@ -69,12 +71,12 @@ class TechnicalConsultationPage extends StatefulWidget {
   final Project project;
   final Organization organization;
   final UserRole userRole;
-  final bool workScheduleCompleted;
+
 
   const TechnicalConsultationPage({
     Key? key,
 
-    required this.workScheduleCompleted,
+
     required this.project, required this.userRole, required this.organization,
   }) : super(key: key);
 
@@ -92,7 +94,6 @@ class _TechnicalConsultationPageState extends State<TechnicalConsultationPage> {
   // Pending files to be sent
   final List<ChatItem> _pendingFiles = [];
 
-  bool _isWorkScheduleCompleted = false;
   Map<String, dynamic>? _timer;
   bool _submittingComplete = false;
   String? _assignedStaffId;
@@ -110,7 +111,6 @@ class _TechnicalConsultationPageState extends State<TechnicalConsultationPage> {
   @override
   void initState() {
     super.initState();
-    _isWorkScheduleCompleted = widget.workScheduleCompleted;
     _loadStageInfo();
     _loadTimer();
     _loadAssignedStaff();
@@ -256,7 +256,6 @@ class _TechnicalConsultationPageState extends State<TechnicalConsultationPage> {
     try {
       print('🔄 Loading timer for technical consultation...');
       
-      // Try to get technical consultation stage data first
       final techConsultationResponse = await TechnicalConsultationApi.getMessages(widget.project.id);
       print('🔄 Tech consultation response: ${techConsultationResponse.success}');
       print('🔄 Tech consultation data: ${techConsultationResponse.data}');
@@ -274,22 +273,18 @@ class _TechnicalConsultationPageState extends State<TechnicalConsultationPage> {
             _stageId = stageId;
           });
           print('🔄 Using technical consultation stage ID: $stageId');
-          return;
         }
-      }
-      
-      // Fallback to requirement form
-      print('🔄 Falling back to requirement form...');
-      final response = await RequirementFormService.getRequirementForm(
-        projectId: widget.project.id,
-      );
-      if (mounted && response.success && response.data != null) {
-        final fallbackStageId = response.data!['_id'] as String?;
-        print('🔄 Using fallback stage ID: $fallbackStageId');
-        setState(() {
-          _timer = response.data!['timer'] as Map<String, dynamic>?;
-          _stageId = fallbackStageId;
-        });
+      } else {
+        print('🔄 No tech consultation data found, creating default timer');
+        if (mounted) {
+          setState(() {
+            _stageId = 'temp-${widget.project.id}';
+            _timer = {
+              'startedAt': DateTime.now().toIso8601String(),
+              'deadLine': DateTime.now().add(const Duration(days: 15)).toIso8601String(),
+            };
+          });
+        }
       }
     } catch (e) {
       print('❌ Timer loading failed: $e');
@@ -407,8 +402,8 @@ class _TechnicalConsultationPageState extends State<TechnicalConsultationPage> {
         bool canAccess = false;
         bool isCompleted = false;
 
+        canAccess = true; // Technical consultation is always accessible
         if (state is ProjectStageLoaded) {
-          canAccess = state.stageState.workScheduleCompleted;
           isCompleted = state.stageState.techConsultationCompleted;
         }
 
@@ -458,9 +453,8 @@ class _TechnicalConsultationPageState extends State<TechnicalConsultationPage> {
             organization: widget.organization,
             userRole: widget.userRole,
           ),
-          body: _isWorkScheduleCompleted
-              ? _buildMainContent(responsive, canAccess, isCompleted)
-              : _buildErrorContent(responsive),
+          body: _buildMainContent(responsive, canAccess, isCompleted),
+
           resizeToAvoidBottomInset: true,
         );
       },
@@ -1224,7 +1218,7 @@ class _TechnicalConsultationPageState extends State<TechnicalConsultationPage> {
             responsive,
             icon: Icons.check_circle,
             label: 'Completed On',
-            value: completedAt != null ? fmt(completedAt) : 'Not Available',
+            value: completedAt != null ? fmt(completedAt) : 'In Progress',
             color: 0xFF10B981,
           ),
           SizedBox(height: responsive.getSpacing(12)),
@@ -1362,39 +1356,34 @@ class _TechnicalConsultationPageState extends State<TechnicalConsultationPage> {
                 ),
               )
             : () {
-                final completedAt = _stageInfo?['completedAt'];
-                final isStageCompleted = completedAt != null;
 
                 return SizedBox(
                   width: double.infinity,
                   height: responsive.getButtonHeight(),
                   child: ElevatedButton.icon(
                     onPressed: canAccess
-                        ? (isStageCompleted || _submittingComplete ? null : _onMarkComplete)
+                        ? _onMarkComplete
                         : null,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: isStageCompleted
-                          ? const Color(0xFF059669)
-                          : canAccess
-                          ? const Color(0xFF10B981)
-                          : const Color(0xFFD1D5DB),
+                      backgroundColor:
+                          const Color(0xFF10B981) ,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       elevation: 0,
                     ),
-                    icon: _submittingComplete
-                        ? SizedBox(
-                            width: responsive.getIconSize(18),
-                            height: responsive.getIconSize(18),
-                            child: const CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                          )
-                        : Icon(
-                            isStageCompleted ? Icons.check_circle : Icons.check_circle_outline,
-                            size: responsive.getIconSize(20),
-                          ),
+                    // icon: _submittingComplete
+                    //     ? SizedBox(
+                    //         width: responsive.getIconSize(18),
+                    //         height: responsive.getIconSize(18),
+                    //         child: const CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    //       )
+                    //     : Icon(
+                    //         Icons.check_circle,
+                    //         size: responsive.getIconSize(20),
+                    //       ),
                     label: Text(
                       _submittingComplete
                           ? 'Marking…'
-                          : isStageCompleted
+                          : isCompleted
                           ? 'Completed ✓'
                           : 'Mark as Complete',
                       style: TextStyle(

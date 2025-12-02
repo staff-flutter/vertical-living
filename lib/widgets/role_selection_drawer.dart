@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../models/user_role.dart';
-import '../utiils/responsive_helper.dart';
+import 'package:vertical_living/models/user_role.dart';
+import 'package:vertical_living/utils/responsive_helper.dart';
 import 'logout_widget.dart';
  // ✅ Correct import
 

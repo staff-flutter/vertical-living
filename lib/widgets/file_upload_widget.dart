@@ -2,13 +2,13 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
-import '../models/room_item.dart';
-import '../services/api_service_auth.dart';
-import '../services/requirement_form_service.dart';
-import '../services/site_measurement_service.dart';
-import '../utiils/responsive_helper.dart';
-import '../utiils/toast_helper.dart';
-import '../utiils/error_helper.dart';
+import 'package:vertical_living/models/room_item.dart';
+import 'package:vertical_living/services/core/api_service_auth.dart';
+import 'package:vertical_living/services/project/requirement_form_service.dart';
+import 'package:vertical_living/services/site_measurement_service.dart';
+import 'package:vertical_living/utils/responsive_helper.dart';
+import 'package:vertical_living/utils/toast_helper.dart';
+import 'package:vertical_living/utils/error_helper.dart';
 
 class FileUploadWidget extends StatefulWidget {
   final String projectId;
@@ -57,7 +57,7 @@ class _FileUploadWidgetState extends State<FileUploadWidget> {
 
       if (choice == 'images') {
         final picker = ImagePicker();
-        final images = await picker.pickMultiImage(imageQuality: 80);
+        final images = await picker.pickMultiImage(imageQuality: 70); // Reduced quality to 70%
         selectedFiles = images.map((x) => File(x.path)).toList();
       } else if (choice == 'video') {
         final picker = ImagePicker();
@@ -82,7 +82,7 @@ class _FileUploadWidgetState extends State<FileUploadWidget> {
       }
     } catch (e) {
       if (!mounted) return;
-      final userFriendlyError = ErrorHelper.getUserFriendlyError(e.toString(), null);
+      final userFriendlyError = ErrorHelper.getSiteMeasurementError(e.toString(), null);
       ToastHelper.showError(userFriendlyError);
     }
   }
@@ -91,26 +91,28 @@ class _FileUploadWidgetState extends State<FileUploadWidget> {
     if (!mounted) return;
     setState(() => _uploading = true);
 
+    bool hasUploadErrors = false;
+
     try {
       for (final file in files) {
         if (!mounted) return;
-        
+
         print('Uploading file: ${file.path}');
         print('Section: ${widget.sectionName}, FormId: ${widget.formId}, ProjectId: ${widget.projectId}');
-        
+
         ApiResponse<Map<String, dynamic>> response;
-        
+
         if (widget.sectionName == 'site_measurement') {
           if (widget.formId == null) {
             if (!mounted) return;
-            ToastHelper.showError('Please refresh the page and try again.');
+            ToastHelper.showError('Site measurement form not found. Please refresh the page and try again.');
             return;
           }
-          
+
           // Get site measurement ID
           final checkResponse = await ApiService.getSiteMeasurement(projectId: widget.projectId);
           String siteMeasurementId;
-          
+
           if (!checkResponse.success || checkResponse.data == null || checkResponse.data!.isEmpty) {
             final createResponse = await ApiService.createSiteMeasurement(
               projectId: widget.projectId,
@@ -120,7 +122,7 @@ class _FileUploadWidgetState extends State<FileUploadWidget> {
           } else {
             siteMeasurementId = checkResponse.data!['_id'];
           }
-          
+
           response = await SiteMeasurementService.uploadFiles(
             projectId: widget.projectId,
             formId: siteMeasurementId,
@@ -140,29 +142,30 @@ class _FileUploadWidgetState extends State<FileUploadWidget> {
           );
         } else {
           if (!mounted) return;
-          ToastHelper.showError('Upload settings are not configured properly. Please contact support.');
+          ToastHelper.showError('Upload configuration error. Please contact support.');
           return;
         }
-        
-        print('Response: success=${response.success}, status=${response.statusCode}, message=${response.message}');
-        
+
         if (!response.success) {
           if (!mounted) return;
-          final errorMsg = response.message.isNotEmpty ? response.message : 'Upload failed';
-          final userFriendlyError = ErrorHelper.getUserFriendlyError(errorMsg, response.statusCode);
+          final userFriendlyError = ErrorHelper.getSiteMeasurementError(response.message, response.statusCode);
           ToastHelper.showError(userFriendlyError);
+          hasUploadErrors = true;
           break;
         }
       }
-      
+
+      // Only show success if no upload errors occurred
       if (!mounted) return;
-      ToastHelper.showSuccess('Files uploaded successfully');
-      await _refreshFileList();
+      if (!hasUploadErrors) {
+        ToastHelper.showSuccess('Files uploaded successfully');
+        await _refreshFileList();
+      }
     } catch (e, stackTrace) {
       print('Upload error: $e');
       print('Stack trace: $stackTrace');
       if (!mounted) return;
-      final userFriendlyError = ErrorHelper.getUserFriendlyError(e.toString(), null);
+      final userFriendlyError = ErrorHelper.getSiteMeasurementError(e.toString(), null);
       ToastHelper.showError(userFriendlyError);
     } finally {
       if (!mounted) return;
@@ -280,12 +283,12 @@ class _FileUploadWidgetState extends State<FileUploadWidget> {
         await _refreshFileList();
         ToastHelper.showSuccess('File deleted successfully');
       } else {
-        final userFriendlyError = ErrorHelper.getUserFriendlyError(response.message, null);
+        final userFriendlyError = ErrorHelper.getSiteMeasurementError(response.message, response.statusCode);
         ToastHelper.showError(userFriendlyError);
       }
     } catch (e) {
       if (!mounted) return;
-      final userFriendlyError = ErrorHelper.getUserFriendlyError(e.toString(), null);
+      final userFriendlyError = ErrorHelper.getSiteMeasurementError(e.toString(), null);
       ToastHelper.showError(userFriendlyError);
     }
   }
@@ -325,7 +328,44 @@ class _FileUploadWidgetState extends State<FileUploadWidget> {
             ],
           ),
           SizedBox(height: responsive.getSpacing(16)),
-          if (_files.isEmpty)
+          
+          // Show prominent loading indicator while uploading
+          if (_uploading)
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.symmetric(vertical: responsive.getSpacing(24)),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF0F9FF),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFF2563EB)),
+              ),
+              child: Column(
+                children: [
+                  CircularProgressIndicator(
+                    strokeWidth: 3,
+                    valueColor: AlwaysStoppedAnimation<Color>(const Color(0xFF2563EB)),
+                  ),
+                  SizedBox(height: responsive.getSpacing(12)),
+                  Text(
+                    'Uploading images...',
+                    style: TextStyle(
+                      fontSize: responsive.getFontSize(14),
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFF2563EB),
+                    ),
+                  ),
+                  SizedBox(height: responsive.getSpacing(4)),
+                  Text(
+                    'Please wait while your files are being uploaded',
+                    style: TextStyle(
+                      fontSize: responsive.getFontSize(12),
+                      color: const Color(0xFF6B7280),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else if (_files.isEmpty)
             Container(
               width: double.infinity,
               padding: EdgeInsets.symmetric(vertical: responsive.getSpacing(32)),

@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../models/organization.dart';
-import '../models/project.dart';
-import '../models/user_role.dart';
-import '../services/staff assignment service.dart';
-import '../bloc/organization/organization_bloc.dart';
-import '../bloc/organization/organization_event.dart';
-import '../bloc/organization/organization_state.dart';
-import '../utiils/responsive_helper.dart';
-import '../utiils/toast_helper.dart';
+import 'package:vertical_living/models/organization.dart';
+import 'package:vertical_living/models/project.dart';
+import 'package:vertical_living/models/user_role.dart';
+import 'package:vertical_living/bloc/organization/organization_bloc.dart';
+import 'package:vertical_living/bloc/organization/organization_event.dart';
+import 'package:vertical_living/bloc/organization/organization_state.dart';
+import 'package:vertical_living/services/staff/staff assignment service.dart';
+import 'package:vertical_living/utils/responsive_helper.dart';
+import 'package:vertical_living/utils/toast_helper.dart';
 
 class StaffAssignmentWidget extends StatefulWidget {
   final Project project;

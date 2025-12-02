@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../services/work_schedule_apis.dart';
-import '../utiils/toast_helper.dart';
+import 'package:vertical_living/services/work/work_schedule_apis.dart';
+import 'package:vertical_living/utils/toast_helper.dart';
 
 class ImageGalleryViewer extends StatefulWidget {
   final List<String> imageUrls;

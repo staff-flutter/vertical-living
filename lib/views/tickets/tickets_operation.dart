@@ -4,15 +4,15 @@ import 'dart:io';
 import 'dart:typed_data';
 
 
-import '../../models/organization.dart';
-import '../../models/project.dart';
-import '../../models/user_role.dart';
-import '../../services/api_service_auth.dart';
-import '../../services/ticket_service.dart';
-import '../../services/employee_service.dart';
-import '../../widgets/universal_image_gallery.dart';
-import '../../widgets/project_detail_page_drawer.dart';
-import '../../widgets/ticket_filter_panel.dart';
+import 'package:vertical_living/models/organization.dart';
+import 'package:vertical_living/models/project.dart';
+import 'package:vertical_living/models/user_role.dart';
+import 'package:vertical_living/services/core/api_service_auth.dart';
+import 'package:vertical_living/services/core/ticket_service.dart';
+import 'package:vertical_living/services/staff/employee_service.dart';
+import 'package:vertical_living/widgets/universal_image_gallery.dart';
+import 'package:vertical_living/widgets/project_detail_page_drawer.dart';
+import 'package:vertical_living/widgets/ticket_filter_panel.dart';
 
 class TicketOperationsPage extends StatefulWidget {
   final Project project;

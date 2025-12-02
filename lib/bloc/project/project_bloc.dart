@@ -1,7 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:vertical_living/bloc/project/project_event.dart';
 import 'package:vertical_living/bloc/project/project_state.dart';
-import '../../services/api_service_auth.dart';
+import 'package:vertical_living/services/core/api_service_auth.dart';
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/material.dart';

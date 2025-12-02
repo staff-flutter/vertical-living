@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
-import '../models/task.dart';
-import '../views/createReport.dart';
-import '../services/work_report_service.dart';
-import '../utiils/toast_helper.dart';
-import '../utils/image_helper.dart';
+import 'package:vertical_living/models/task.dart';
+import 'package:vertical_living/services/work/work_report_service.dart';
+import 'package:vertical_living/utils/toast_helper.dart';
+import 'package:vertical_living/utils/image_helper.dart';
+import 'package:vertical_living/views/reports/createReport.dart';
 
 class TaskDetailsDialog extends StatefulWidget {
   final Task task;

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../services/api_service_auth.dart';
+import 'package:vertical_living/services/core/api_service_auth.dart';
 
 class TicketFilterPanel extends StatefulWidget {
   final String organizationId;

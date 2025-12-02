@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import '../services/api_service_auth.dart';
-import '../services/site_measurement_service.dart';
-import '../utiils/responsive_helper.dart';
-import '../utiils/toast_helper.dart';
+import 'package:vertical_living/services/core/api_service_auth.dart';
+import 'package:vertical_living/services/site_measurement_service.dart';
+import 'package:vertical_living/utils/responsive_helper.dart';
+import 'package:vertical_living/utils/toast_helper.dart';
 
 class StageTimingWidget extends StatefulWidget {
   final String projectId;

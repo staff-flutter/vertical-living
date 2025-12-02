@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'dart:io';
-import '../services/daily_task_image_service.dart';
-import '../utils/image_helper.dart';
-import '../utiils/toast_helper.dart';
+import 'package:vertical_living/services/work/daily_task_image_service.dart';
+import 'package:vertical_living/utils/image_helper.dart';
+import 'package:vertical_living/utils/toast_helper.dart';
 
 class DailyTaskImageWidget extends StatefulWidget {
   final String scheduleId;

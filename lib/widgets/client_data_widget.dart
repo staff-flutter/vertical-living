@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import '../models/room_item.dart';
-import '../services/requirement_form_service.dart';
-import '../services/api_service_auth.dart';
-import '../utiils/responsive_helper.dart';
-import '../utiils/toast_helper.dart';
+import 'package:vertical_living/models/room_item.dart';
+import 'package:vertical_living/services/project/requirement_form_service.dart';
+import 'package:vertical_living/services/core/api_service_auth.dart';
+import 'package:vertical_living/utils/responsive_helper.dart';
+import 'package:vertical_living/utils/toast_helper.dart';
 
 class ClientDataWidget extends StatefulWidget {
   final String projectId;
@@ -11,7 +11,6 @@ class ClientDataWidget extends StatefulWidget {
   final String? token;
   final ClientData? initialData;
   final Function(ClientData) onDataUpdated;
-  final bool isEditable;
 
   const ClientDataWidget({
     Key? key,
@@ -20,7 +19,6 @@ class ClientDataWidget extends StatefulWidget {
     this.token,
     this.initialData,
     required this.onDataUpdated,
-    this.isEditable = true,
   }) : super(key: key);
 
   @override
@@ -35,13 +33,19 @@ class _ClientDataWidgetState extends State<ClientDataWidget> {
   bool _isLoading = false;
   List<Map<String, dynamic>> _projectClients = [];
 
+  bool get _isEditableNow => widget.initialData == null;
+
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController(text: widget.initialData?.clientName ?? '');
-    _emailController = TextEditingController(text: widget.initialData?.email ?? '');
-    _whatsappController = TextEditingController(text: widget.initialData?.whatsapp ?? '');
-    _locationController = TextEditingController(text: widget.initialData?.location ?? '');
+    _nameController =
+        TextEditingController(text: widget.initialData?.clientName ?? '');
+    _emailController =
+        TextEditingController(text: widget.initialData?.email ?? '');
+    _whatsappController =
+        TextEditingController(text: widget.initialData?.whatsapp ?? '');
+    _locationController =
+        TextEditingController(text: widget.initialData?.location ?? '');
     _loadProjectClients();
   }
 
@@ -62,11 +66,11 @@ class _ClientDataWidgetState extends State<ClientDataWidget> {
         orgId: widget.organizationId,
         projectId: widget.projectId,
       );
-      if (response.success && response.data != null) {
-        setState(() => _projectClients = response.data!);
+      if (response.success && response.data != null && mounted) {
+        setState(() => _projectClients = List<Map<String, dynamic>>.from(response.data!));
       }
-    } catch (e) {
-      // Handle silently
+    } catch (_) {
+      // silent
     }
   }
 
@@ -110,9 +114,9 @@ class _ClientDataWidgetState extends State<ClientDataWidget> {
         ToastHelper.showError(response.message);
       }
     } catch (e) {
-      ToastHelper.showError('Failed to update client data: ${e.toString()}');
+      ToastHelper.showError('Failed to update client data: $e');
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -147,6 +151,7 @@ class _ClientDataWidgetState extends State<ClientDataWidget> {
   @override
   Widget build(BuildContext context) {
     final responsive = ResponsiveHelper(context);
+    final hasClientData = _nameController.text.trim().isNotEmpty;
 
     return Container(
       decoration: BoxDecoration(
@@ -182,22 +187,24 @@ class _ClientDataWidgetState extends State<ClientDataWidget> {
                   ),
                 ),
               ),
-              if (widget.isEditable)
+              if (_isEditableNow)
                 ElevatedButton.icon(
                   onPressed: _isLoading ? null : _saveClientData,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF10B981),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
                   icon: _isLoading
                       ? SizedBox(
-                          width: responsive.getIconSize(16),
-                          height: responsive.getIconSize(16),
-                          child: const CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
+                    width: responsive.getIconSize(16),
+                    height: responsive.getIconSize(16),
+                    child: const CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
                       : Icon(Icons.save, size: responsive.getIconSize(18)),
                   label: Text(
                     _isLoading ? 'Saving...' : 'Save',
@@ -211,42 +218,34 @@ class _ClientDataWidgetState extends State<ClientDataWidget> {
             ],
           ),
           SizedBox(height: responsive.getSpacing(20)),
-          
-          // Client data status indicator
+
+          // status banner
           Container(
             padding: EdgeInsets.all(responsive.getSpacing(12)),
             decoration: BoxDecoration(
-              color: widget.initialData?.clientName.isNotEmpty == true 
-                  ? const Color(0xFFECFDF5) 
-                  : const Color(0xFFFEF3C7),
+              color: hasClientData ? const Color(0xFFECFDF5) : const Color(0xFFFEF3C7),
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
-                color: widget.initialData?.clientName.isNotEmpty == true 
-                    ? const Color(0xFFBBF7D0) 
-                    : const Color(0xFFFDE68A),
+                color: hasClientData ? const Color(0xFFBBF7D0) : const Color(0xFFFDE68A),
               ),
             ),
             child: Row(
               children: [
                 Icon(
-                  widget.initialData?.clientName.isNotEmpty == true 
-                      ? Icons.check_circle 
-                      : Icons.info,
-                  color: widget.initialData?.clientName.isNotEmpty == true 
-                      ? const Color(0xFF059669) 
-                      : const Color(0xFFD97706),
+                  hasClientData ? Icons.check_circle : Icons.info,
+                  color: hasClientData ? const Color(0xFF059669) : const Color(0xFFD97706),
                   size: responsive.getIconSize(20),
                 ),
                 SizedBox(width: responsive.getSpacing(8)),
                 Expanded(
                   child: Text(
-                    'Client Details are Read-only in this view',
+                    _isEditableNow
+                        ? 'Client details can be edited'
+                        : 'Client details are read-only in this view',
                     style: TextStyle(
                       fontSize: responsive.getFontSize(14),
                       fontWeight: FontWeight.w500,
-                      color: widget.initialData?.clientName.isNotEmpty == true 
-                          ? const Color(0xFF059669) 
-                          : const Color(0xFFD97706),
+                      color: hasClientData ? const Color(0xFF059669) : const Color(0xFFD97706),
                     ),
                   ),
                 ),
@@ -254,26 +253,25 @@ class _ClientDataWidgetState extends State<ClientDataWidget> {
             ),
           ),
           SizedBox(height: responsive.getSpacing(20)),
-          
-          // Project Clients Section
+
           if (_projectClients.isNotEmpty) ...[
             _buildProjectClientsSection(responsive),
             SizedBox(height: responsive.getSpacing(20)),
           ],
-          
-          // Client Name
+
           _buildInputField(
             controller: _nameController,
             label: 'Client Name *',
             icon: Icons.person_outline,
             responsive: responsive,
             hintText: _projectClients.isNotEmpty
-                ? (_projectClients.first['clientName'] ?? _projectClients.first['name'] ?? 'Enter client full name')
+                ? (_projectClients.first['clientName'] ??
+                _projectClients.first['name'] ??
+                'Enter client full name')
                 : 'Enter client full name',
           ),
           SizedBox(height: responsive.getSpacing(16)),
-          
-          // Email
+
           _buildInputField(
             controller: _emailController,
             label: 'Email Address *',
@@ -281,12 +279,12 @@ class _ClientDataWidgetState extends State<ClientDataWidget> {
             keyboardType: TextInputType.emailAddress,
             responsive: responsive,
             hintText: _projectClients.isNotEmpty
-                ? (_projectClients.first['email'] ?? 'Enter client email address')
+                ? (_projectClients.first['email'] ??
+                'Enter client email address')
                 : 'Enter client email address',
           ),
           SizedBox(height: responsive.getSpacing(16)),
-          
-          // WhatsApp
+
           _buildInputField(
             controller: _whatsappController,
             label: 'WhatsApp Number *',
@@ -294,12 +292,13 @@ class _ClientDataWidgetState extends State<ClientDataWidget> {
             keyboardType: TextInputType.phone,
             responsive: responsive,
             hintText: _projectClients.isNotEmpty
-                ? (_projectClients.first['phoneNo'] ?? _projectClients.first['whatsapp'] ?? 'Enter WhatsApp number with country code')
+                ? (_projectClients.first['phoneNo'] ??
+                _projectClients.first['whatsapp'] ??
+                'Enter WhatsApp number with country code')
                 : 'Enter WhatsApp number with country code',
           ),
           SizedBox(height: responsive.getSpacing(16)),
-          
-          // Location
+
           _buildInputField(
             controller: _locationController,
             label: 'Location/Address *',
@@ -307,40 +306,11 @@ class _ClientDataWidgetState extends State<ClientDataWidget> {
             maxLines: 3,
             responsive: responsive,
             hintText: _projectClients.isNotEmpty
-                ? (_projectClients.first['address'] ?? _projectClients.first['location'] ?? 'Enter complete address with city and state')
+                ? (_projectClients.first['address'] ??
+                _projectClients.first['location'] ??
+                'Enter complete address with city and state')
                 : 'Enter complete address with city and state',
           ),
-          
-          // if (!widget.isEditable && widget.initialData != null) ...[
-          //   SizedBox(height: responsive.getSpacing(16)),
-          //   Container(
-          //     padding: EdgeInsets.all(responsive.getSpacing(12)),
-          //     decoration: BoxDecoration(
-          //       color: const Color(0xFFF0F9FF),
-          //       borderRadius: BorderRadius.circular(8),
-          //       border: Border.all(color: const Color(0xFFBAE6FD)),
-          //     ),
-          //     child: Row(
-          //       children: [
-          //         Icon(
-          //           Icons.info_outline,
-          //           color: const Color(0xFF0284C7),
-          //           size: responsive.getIconSize(20),
-          //         ),
-          //         SizedBox(width: responsive.getSpacing(8)),
-          //         Expanded(
-          //           child: Text(
-          //             'Client data is read-only in this view',
-          //             style: TextStyle(
-          //               fontSize: responsive.getFontSize(12),
-          //               color: const Color(0xFF0284C7),
-          //             ),
-          //           ),
-          //         ),
-          //       ],
-          //     ),
-          //   ),
-          // ],
         ],
       ),
     );
@@ -371,11 +341,13 @@ class _ClientDataWidgetState extends State<ClientDataWidget> {
           controller: controller,
           keyboardType: keyboardType,
           maxLines: maxLines,
-          enabled: widget.isEditable,
+          enabled: _isEditableNow,
           decoration: InputDecoration(
             prefixIcon: Icon(
               icon,
-              color: widget.isEditable ? const Color(0xFF6B7280) : const Color(0xFF9CA3AF),
+              color: _isEditableNow
+                  ? const Color(0xFF6B7280)
+                  : const Color(0xFF9CA3AF),
               size: responsive.getIconSize(20),
             ),
             hintText: hintText ?? 'Enter $label',
@@ -389,14 +361,16 @@ class _ClientDataWidgetState extends State<ClientDataWidget> {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: const BorderSide(color: Color(0xFF2563EB), width: 2),
+              borderSide:
+              const BorderSide(color: Color(0xFF2563EB), width: 2),
             ),
             disabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
               borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
             ),
             filled: true,
-            fillColor: widget.isEditable ? Colors.white : const Color(0xFFF9FAFB),
+            fillColor:
+            _isEditableNow ? Colors.white : const Color(0xFFF9FAFB),
             contentPadding: EdgeInsets.symmetric(
               horizontal: responsive.getSpacing(12),
               vertical: responsive.getSpacing(12),
@@ -404,7 +378,9 @@ class _ClientDataWidgetState extends State<ClientDataWidget> {
           ),
           style: TextStyle(
             fontSize: responsive.getFontSize(14),
-            color: widget.isEditable ? const Color(0xFF1F2937) : const Color(0xFF6B7280),
+            color: _isEditableNow
+                ? const Color(0xFF1F2937)
+                : const Color(0xFF6B7280),
           ),
         ),
       ],
@@ -424,7 +400,9 @@ class _ClientDataWidgetState extends State<ClientDataWidget> {
         children: [
           Row(
             children: [
-              Icon(Icons.people, color: const Color(0xFF0284C7), size: responsive.getIconSize(20)),
+              Icon(Icons.people,
+                  color: const Color(0xFF0284C7),
+                  size: responsive.getIconSize(20)),
               SizedBox(width: responsive.getSpacing(8)),
               Text(
                 'Assigned Clients (${_projectClients.length})',
@@ -437,55 +415,59 @@ class _ClientDataWidgetState extends State<ClientDataWidget> {
             ],
           ),
           SizedBox(height: responsive.getSpacing(12)),
-          ..._projectClients.take(3).map((client) => Padding(
-            padding: EdgeInsets.only(bottom: responsive.getSpacing(8)),
-            child: Row(
-              children: [
-                Container(
-                  width: responsive.getIconContainerSize(32),
-                  height: responsive.getIconContainerSize(32),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0284C7),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Center(
-                    child: Text(
-                      (client['clientName'] ?? client['name'] ?? 'C')[0].toUpperCase(),
-                      style: TextStyle(
-                        fontSize: responsive.getFontSize(12),
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
+          ..._projectClients.take(3).map((client) {
+            final name =
+                client['clientName'] ?? client['name'] ?? 'Unknown Client';
+            return Padding(
+              padding: EdgeInsets.only(bottom: responsive.getSpacing(8)),
+              child: Row(
+                children: [
+                  Container(
+                    width: responsive.getIconContainerSize(32),
+                    height: responsive.getIconContainerSize(32),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0284C7),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Center(
+                      child: Text(
+                        name[0].toUpperCase(),
+                        style: TextStyle(
+                          fontSize: responsive.getFontSize(12),
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                SizedBox(width: responsive.getSpacing(8)),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        client['clientName'] ?? client['name'] ?? 'Unknown Client',
-                        style: TextStyle(
-                          fontSize: responsive.getFontSize(12),
-                          fontWeight: FontWeight.w500,
-                          color: const Color(0xFF0284C7),
-                        ),
-                      ),
-                      if (client['email'] != null)
+                  SizedBox(width: responsive.getSpacing(8)),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Text(
-                          client['email'],
+                          name,
                           style: TextStyle(
-                            fontSize: responsive.getFontSize(10),
-                            color: const Color(0xFF0369A1),
+                            fontSize: responsive.getFontSize(12),
+                            fontWeight: FontWeight.w500,
+                            color: const Color(0xFF0284C7),
                           ),
                         ),
-                    ],
+                        if (client['email'] != null)
+                          Text(
+                            client['email'],
+                            style: TextStyle(
+                              fontSize: responsive.getFontSize(10),
+                              color: const Color(0xFF0369A1),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            ),
-          )).toList(),
+                ],
+              ),
+            );
+          }).toList(),
           if (_projectClients.length > 3)
             Text(
               '+${_projectClients.length - 3} more clients',

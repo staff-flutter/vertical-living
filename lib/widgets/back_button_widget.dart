@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../utiils/responsive_helper.dart';
+import 'package:vertical_living/utils/responsive_helper.dart';
 
 class BackButtonWidget extends StatelessWidget {
   final VoidCallback? onPressed;

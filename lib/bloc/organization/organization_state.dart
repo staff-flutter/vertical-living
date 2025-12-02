@@ -1,6 +1,6 @@
 import 'package:equatable/equatable.dart';
 
-import '../../models/organization.dart';
+import 'package:vertical_living/models/organization.dart';
 
 abstract class OrganizationState extends Equatable {
   @override

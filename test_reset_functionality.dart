@@ -1,6 +1,6 @@
-import 'package:vertical_living/services/api_service_auth.dart';
+import 'package:vertical_living/services/core/api_service_auth.dart';
+import 'package:vertical_living/services/stage/stage_management_service.dart';
 import 'package:vertical_living/utils/reset_helper.dart';
-import 'package:vertical_living/services/stage_management_service.dart';
 
 void main() async {
   await ApiService.initialize();

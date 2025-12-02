@@ -1,20 +1,23 @@
+
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../utiils/responsive_helper.dart';
-import '../../utiils/toast_helper.dart';
-import '../../models/organization.dart';
-import '../../models/project.dart';
-import '../../models/user_role.dart';
-import '../../models/project_stage_state.dart';
-import '../bloc/project/project_bloc.dart';
-import '../bloc/project/project_event.dart';
-import '../bloc/project/project_state.dart';
-import '../bloc/project_stage/project_stage_bloc.dart';
-import '../bloc/project_stage/project_stage_event.dart' hide UpdatePrerequisitesNotes, UpdatePrerequisitesBoolean;
-import '../bloc/project_stage/project_stage_state.dart' as stage_state;
-import '../widgets/project_detail_page_drawer.dart';
-import '../widgets/back_button_widget.dart';
+import 'package:vertical_living/views/project/projects_page.dart';
+
+import 'package:vertical_living/utils/responsive_helper.dart';
+import 'package:vertical_living/utils/toast_helper.dart';
+import 'package:vertical_living/models/organization.dart';
+import 'package:vertical_living/models/project.dart';
+import 'package:vertical_living/models/user_role.dart';
+import 'package:vertical_living/models/project_stage_state.dart';
+import 'package:vertical_living/bloc/project/project_bloc.dart';
+import 'package:vertical_living/bloc/project/project_event.dart';
+import 'package:vertical_living/bloc/project/project_state.dart';
+import 'package:vertical_living/bloc/project_stage/project_stage_bloc.dart';
+import 'package:vertical_living/bloc/project_stage/project_stage_event.dart' hide UpdatePrerequisitesNotes, UpdatePrerequisitesBoolean;
+import 'package:vertical_living/bloc/project_stage/project_stage_state.dart' as stage_state;
+import 'package:vertical_living/widgets/project_detail_page_drawer.dart';
+import 'package:vertical_living/widgets/back_button_widget.dart';
 import 'client_requirments.dart';
 
 
@@ -144,7 +147,7 @@ class _ProjectPrerequisitesPageState extends State<ProjectPrerequisitesPage> {
           padding: EdgeInsets.only(left: responsive.getSpacing(12)),
           child: BackButtonWidget(
             color: const Color(0xFF374151),
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_)=>ProjectsPage(organization: widget.organization, userRole: widget.userRole))),
           ),
         ),
         actions: [
@@ -433,7 +436,6 @@ class _ProjectPrerequisitesPageState extends State<ProjectPrerequisitesPage> {
                                 project: widget.project,
                                 organization: widget.organization,
                                 userRole: widget.userRole,
-                                selectedPrerequisites: _selectedItems.entries.where((e) => e.value).map((e) => e.key).toList(),
 
                               ),
                             ),

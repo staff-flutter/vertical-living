@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../bloc/organization/organization_bloc.dart';
-import '../bloc/organization/organization_event.dart';
-import '../bloc/organization/organization_state.dart';
-import '../models/organization.dart';
-import '../services/api_service_auth.dart';
-import '../utiils/responsive_helper.dart';
-import '../utiils/toast_helper.dart';
-import '../utiils/validators.dart';
+import 'package:vertical_living/bloc/organization/organization_bloc.dart';
+import 'package:vertical_living/bloc/organization/organization_event.dart';
+import 'package:vertical_living/bloc/organization/organization_state.dart';
+import 'package:vertical_living/models/organization.dart';
+import 'package:vertical_living/services/core/api_service_auth.dart';
+import 'package:vertical_living/utils/responsive_helper.dart';
+import 'package:vertical_living/utils/toast_helper.dart';
+import 'package:vertical_living/utils/validators.dart';
 
 class EditOrganization extends StatefulWidget {
   final Organization organization;

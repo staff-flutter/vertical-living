@@ -2,14 +2,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
-import '../../blocs/staff_tasks/staff_tasks_bloc.dart';
-import '../../blocs/staff_tasks/staff_tasks_event.dart';
-import '../../blocs/staff_tasks/staff_tasks_state.dart';
-import '../../models/task.dart';
-import '../../services/staff_tasks_service.dart';
-import '../../utiils/responsive_helper.dart';
-import '../../utiils/toast_helper.dart';
-import '../../widgets/task_details_dialog.dart';
+import 'package:vertical_living/bloc/staff_tasks/staff_tasks_bloc.dart';
+import 'package:vertical_living/bloc/staff_tasks/staff_tasks_event.dart';
+import 'package:vertical_living/bloc/staff_tasks/staff_tasks_state.dart';
+import 'package:vertical_living/models/task.dart';
+import 'package:vertical_living/utils/responsive_helper.dart';
+import 'package:vertical_living/utils/toast_helper.dart';
+import 'package:vertical_living/widgets/task_details_dialog.dart';
+
+import '../../services/staff/staff_tasks_service.dart';
 
 class StaffTasksPage extends StatelessWidget {
   final String organizationId;

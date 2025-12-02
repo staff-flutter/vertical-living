@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../utiils/responsive_helper.dart';
-import '../../utiils/toast_helper.dart';
+import 'package:vertical_living/utils/responsive_helper.dart';
+import 'package:vertical_living/utils/toast_helper.dart';
 
 class DeadlineCard extends StatefulWidget {
   final DateTime? deadline;

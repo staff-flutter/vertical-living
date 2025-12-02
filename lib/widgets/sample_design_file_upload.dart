@@ -4,12 +4,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:intl/intl.dart';
-import '../bloc/project_stage/project_stage_bloc.dart';
-import '../bloc/project_stage/project_stage_state.dart';
-import '../services/sample_design_service.dart';
-import '../models/room_item.dart';
-import '../utiils/responsive_helper.dart';
-import '../utiils/toast_helper.dart';
+import 'package:vertical_living/bloc/project_stage/project_stage_bloc.dart';
+import 'package:vertical_living/bloc/project_stage/project_stage_state.dart';
+import 'package:vertical_living/services/design/sample_design_service.dart';
+import 'package:vertical_living/models/room_item.dart';
+import 'package:vertical_living/utils/responsive_helper.dart';
+import 'package:vertical_living/utils/toast_helper.dart';
+import 'package:vertical_living/services/core/api_service_auth.dart';
+import 'package:dio/dio.dart';
 
 class SampleDesignFileUpload extends StatefulWidget {
   final String projectId;
@@ -99,14 +101,28 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
           
           if (mounted) ToastHelper.showSuccess('Files uploaded successfully');
         } catch (e) {
-          if (mounted) ToastHelper.showError('Upload error: ${e.toString()}');
+          if (mounted) {
+            final errorMessage = e is DioException 
+                ? ApiService.getDetailedErrorMessage(e)
+                : (e.toString().contains('Exception: ') 
+                    ? e.toString().replaceFirst('Exception: ', '') 
+                    : 'Upload error. Please try again.');
+            ToastHelper.showError(errorMessage);
+          }
         } finally {
           if (mounted) setState(() => _isUploading = false);
         }
       }
     } catch (e) {
-      if (mounted) setState(() => _isUploading = false);
-      ToastHelper.showError('Error uploading files: ${e.toString()}');
+      if (mounted) {
+        setState(() => _isUploading = false);
+        final errorMessage = e is DioException 
+            ? ApiService.getDetailedErrorMessage(e)
+            : (e.toString().contains('Exception: ') 
+                ? e.toString().replaceFirst('Exception: ', '') 
+                : 'Error uploading files. Please try again.');
+        ToastHelper.showError(errorMessage);
+      }
     }
   }
 

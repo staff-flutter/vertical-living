@@ -52,12 +52,12 @@
 // //  with api
 //
 // import 'package:equatable/equatable.dart';
-// import 'package:vertical_kiving/utiils/validators.dart';
+// import 'package:vertical_kiving/utils/validators.dart';
 // // lib/blocs/registration/registration_bloc.dart
 // import 'package:flutter_bloc/flutter_bloc.dart';
 // import 'package:equatable/equatable.dart';
 //
-// import '../services/api_service_auth.dart';
+// import '../services/core/api_service_auth.dart';
 //
 // //
 // // class RegistrationBloc extends Bloc<RegistrationEvent, RegistrationState> {
@@ -371,9 +371,9 @@ import 'package:equatable/equatable.dart';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../services/api_service_auth.dart';
-import '../utiils/validators.dart';
-import '../utiils/error_helper.dart';
+import 'package:vertical_living/services/core/api_service_auth.dart';
+import 'package:vertical_living/utils/validators.dart';
+import 'package:vertical_living/utils/error_helper.dart';
 
 abstract class RegistrationEvent extends Equatable {
   const RegistrationEvent();

@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../services/api_service_auth.dart';
-import '../views/role_selection_page.dart';
+import 'package:vertical_living/services/core/api_service_auth.dart';
+import 'package:vertical_living/views/auth/role_selection_page.dart';
+import 'package:vertical_living/bloc/project_stage/project_stage_bloc.dart';
 
 class LogoutWidget extends StatelessWidget {
   const LogoutWidget({super.key});
@@ -30,9 +31,16 @@ class LogoutWidget extends StatelessWidget {
       final apiService = ApiService();
       await apiService.logout();
 
-      // Clear local storage
+      // Clear local storage and persistent cache
       final prefs = await SharedPreferences.getInstance();
       await prefs.clear();
+
+      // Clear ProjectStageBloc persistent cache
+      try {
+        await ProjectStageBloc.clearAllCache();
+      } catch (e) {
+        print('Error clearing ProjectStageBloc cache: $e');
+      }
 
       // Navigate to role selection page and clear all routes
       if (context.mounted) {
@@ -45,6 +53,13 @@ class LogoutWidget extends StatelessWidget {
       // Even if API call fails, clear local storage and navigate
       final prefs = await SharedPreferences.getInstance();
       await prefs.clear();
+
+      // Clear ProjectStageBloc persistent cache
+      try {
+        await ProjectStageBloc.clearAllCache();
+      } catch (e) {
+        print('Error clearing ProjectStageBloc cache: $e');
+      }
 
       if (context.mounted) {
         Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(

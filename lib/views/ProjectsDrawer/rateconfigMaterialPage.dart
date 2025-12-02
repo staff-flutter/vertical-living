@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
-import '../../services/material_rate_config.dart';
+
+import '../../services/material/material_rate_config.dart';
 
 const allowedRoles = {'owner', 'staff', 'CTO'};
 final materialService = MaterialRateConfigService();

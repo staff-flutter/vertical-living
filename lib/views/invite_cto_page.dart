@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:share_plus/share_plus.dart';
-import '../bloc/organization/organization_bloc.dart';
-import '../bloc/organization/organization_event.dart';
-import '../bloc/organization/organization_state.dart';
-import '../models/organization.dart';
-import '../models/user_role.dart';
-import '../utiils/responsive_helper.dart';
-import '../utiils/toast_helper.dart';
-import '../widgets/oragnization_drawer.dart';
+import 'package:vertical_living/bloc/organization/organization_bloc.dart';
+import 'package:vertical_living/bloc/organization/organization_event.dart';
+import 'package:vertical_living/bloc/organization/organization_state.dart';
+import 'package:vertical_living/models/organization.dart';
+import 'package:vertical_living/models/user_role.dart';
+import 'package:vertical_living/utils/responsive_helper.dart';
+import 'package:vertical_living/utils/toast_helper.dart';
+import 'package:vertical_living/widgets/oragnization_drawer.dart';
 
 class InviteCTOPage extends StatefulWidget {
   final Organization organization;

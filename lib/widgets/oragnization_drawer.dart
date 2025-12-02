@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../bloc/organization/organization_bloc.dart';
-import '../models/organization.dart';
-import '../models/user_role.dart';
-import '../utiils/responsive_helper.dart';
-import '../views/organization_details_page.dart';
-import '../views/invite_cto_page.dart';
-import '../views/invite_staff_page.dart';
-import '../views/projects_page.dart';
+import 'package:vertical_living/bloc/organization/organization_bloc.dart';
+import 'package:vertical_living/models/organization.dart';
+import 'package:vertical_living/models/user_role.dart';
+import 'package:vertical_living/utils/responsive_helper.dart';
+import 'package:vertical_living/views/dashboard/organization_details_page.dart';
+import 'package:vertical_living/views/invite_cto_page.dart';
+import 'package:vertical_living/views/invite_staff_page.dart';
+import 'package:vertical_living/views/project/projects_page.dart';
 import 'logout_widget.dart';
 import 'ticket_icon_widget.dart';
 

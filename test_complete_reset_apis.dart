@@ -1,7 +1,8 @@
 // This file has been replaced by test_reset_functionality.dart
 // Please use the new test file for comprehensive reset testing
 
-import 'package:vertical_living/services/api_service_auth.dart';
+
+import 'package:vertical_living/services/core/api_service_auth.dart';
 import 'package:vertical_living/utils/reset_helper.dart';
 
 void main() async {

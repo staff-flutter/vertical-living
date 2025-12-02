@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../utils/network_helper.dart';
+import 'package:vertical_living/utils/network_helper.dart';
 
 class NetworkStatusWidget extends StatefulWidget {
   const NetworkStatusWidget({Key? key}) : super(key: key);

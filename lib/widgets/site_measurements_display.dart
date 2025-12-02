@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../utiils/responsive_helper.dart';
+import 'package:vertical_living/utils/responsive_helper.dart';
 
 class SiteMeasurementsDisplay extends StatelessWidget {
   final Map<String, dynamic> siteMeasurements;
@@ -13,9 +13,54 @@ class SiteMeasurementsDisplay extends StatelessWidget {
     required this.onDelete,
   }) : super(key: key);
 
+  String _safeGetValue(Map<String, dynamic> data, String key, String defaultValue) {
+    try {
+      final value = data[key];
+      return value?.toString() ?? defaultValue;
+    } catch (e) {
+      return defaultValue;
+    }
+  }
+
+  bool _safeGetBool(Map<String, dynamic> data, String key, bool defaultValue) {
+    try {
+      final value = data[key];
+      return value is bool ? value : defaultValue;
+    } catch (e) {
+      return defaultValue;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final responsive = ResponsiveHelper(context);
+
+    // Debug: Log the received data structure
+    print('=== SiteMeasurementsDisplay Debug ===');
+    print('siteMeasurements type: ${siteMeasurements.runtimeType}');
+    print('siteMeasurements keys: ${siteMeasurements.keys}');
+    print('siteMeasurements: $siteMeasurements');
+
+    // Extract siteDetails from the nested structure with safety checks
+    Map<String, dynamic> siteDetails;
+    if (siteMeasurements is Map<String, dynamic>) {
+      final nestedSiteDetails = siteMeasurements['siteDetails'];
+      if (nestedSiteDetails is Map<String, dynamic>) {
+        siteDetails = nestedSiteDetails;
+      } else {
+        // If no nested siteDetails, use the root level data
+        siteDetails = siteMeasurements;
+      }
+    } else {
+      // Fallback for unexpected data types
+      siteDetails = {};
+    }
+
+    print('siteDetails type: ${siteDetails.runtimeType}');
+    print('siteDetails keys: ${siteDetails.keys}');
+    print('siteDetails: $siteDetails');
+    print('======================================');
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -104,21 +149,21 @@ class SiteMeasurementsDisplay extends StatelessWidget {
                     child: _buildDetailColumn(
                       responsive,
                       'Total Plot Area',
-                      '${siteMeasurements['totalPlotArea'] ?? 'N/A'} sq.ft',
+                      '${_safeGetValue(siteDetails, 'totalPlotAreaSqFt', 'N/A')} sq.ft',
                     ),
                   ),
                   Expanded(
                     child: _buildDetailColumn(
                       responsive,
                       'Built-up Area',
-                      '${siteMeasurements['builtUpArea'] ?? 'N/A'} sq.ft',
+                      '${_safeGetValue(siteDetails, 'builtUpAreaSqFt', 'N/A')} sq.ft',
                     ),
                   ),
                   Expanded(
                     child: _buildDetailColumn(
                       responsive,
                       'Road Facing',
-                      siteMeasurements['roadFacing'] == true
+                      _safeGetBool(siteDetails, 'roadFacing', false)
                           ? 'Yes'
                           : 'Not mentioned',
                     ),
@@ -127,7 +172,7 @@ class SiteMeasurementsDisplay extends StatelessWidget {
                     child: _buildDetailColumn(
                       responsive,
                       'Number of Floors',
-                      '${siteMeasurements['numberOfFloors'] ?? 'N/A'}',
+                      '${_safeGetValue(siteDetails, 'numberOfFloors', 'N/A')}',
                     ),
                   ),
                 ],
@@ -150,14 +195,14 @@ class SiteMeasurementsDisplay extends StatelessWidget {
                     child: _buildDetailColumn(
                       responsive,
                       'Is having Slope',
-                      siteMeasurements['hasSlope'] == true ? 'YES' : 'NO',
+                      _safeGetBool(siteDetails, 'hasSlope', false) ? 'YES' : 'NO',
                     ),
                   ),
                   Expanded(
                     child: _buildDetailColumn(
                       responsive,
                       'Is Boundary Wall exists',
-                      siteMeasurements['boundaryWallExists'] == true
+                      _safeGetBool(siteDetails, 'boundaryWallExists', false)
                           ? 'YES'
                           : 'NO',
                     ),
@@ -166,7 +211,7 @@ class SiteMeasurementsDisplay extends StatelessWidget {
                     child: _buildDetailColumn(
                       responsive,
                       'Additional Notes',
-                      '${siteMeasurements['additionalNotes'] ?? 'Not mentioned'}',
+                      '${_safeGetValue(siteDetails, 'additionalNotes', 'Not mentioned')}',
                     ),
                   ),
                 ],

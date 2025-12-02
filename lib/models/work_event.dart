@@ -39,20 +39,32 @@ class WorkEvent {
   
   String _convertDateToISO(String dateStr) {
     try {
+      // If already in ISO format, return as-is
+      if (dateStr.contains('T') && dateStr.contains('Z')) {
+        return dateStr;
+      }
+      
       // Handle different date formats
-      if (dateStr.contains('-') && dateStr.length == 10) {
-        // Format: dd-mm-yyyy or yyyy-mm-dd
+      if (dateStr.contains('-')) {
         final parts = dateStr.split('-');
-        if (parts[0].length == 4) {
-          // Already yyyy-mm-dd format
-          return '${dateStr}T00:00:00.000Z';
-        } else {
-          // Convert dd-mm-yyyy to yyyy-mm-dd
-          return '${parts[2]}-${parts[1].padLeft(2, '0')}-${parts[0].padLeft(2, '0')}T00:00:00.000Z';
+        if (parts.length == 3) {
+          // Check if first part is year (4 digits)
+          if (parts[0].length == 4) {
+            // Already yyyy-mm-dd format
+            return '${parts[0]}-${parts[1].padLeft(2, '0')}-${parts[2].padLeft(2, '0')}T00:00:00.000Z';
+          } else {
+            // Convert dd-mm-yyyy to yyyy-mm-dd
+            // parts[0] = day, parts[1] = month, parts[2] = year
+            return '${parts[2]}-${parts[1].padLeft(2, '0')}-${parts[0].padLeft(2, '0')}T00:00:00.000Z';
+          }
         }
       }
-      return dateStr; // Return as-is if already in correct format
+      
+      // Try to parse as DateTime if it's a valid date string
+      final parsed = DateTime.parse(dateStr);
+      return parsed.toIso8601String();
     } catch (e) {
+      // If all else fails, return current date
       return DateTime.now().toIso8601String();
     }
   }

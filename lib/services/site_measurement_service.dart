@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:dio/dio.dart';
-import 'api_logger.dart';
-import 'api_service_auth.dart';
+
+import 'core/api_service_auth.dart';
 
 class SiteMeasurementService {
   static Dio get _dio => ApiService.dio;
@@ -29,21 +29,93 @@ class SiteMeasurementService {
         data: formData,
         options: Options(
           validateStatus: (status) => status != null && status < 500,
-          sendTimeout: const Duration(minutes: 5),
-          receiveTimeout: const Duration(minutes: 5),
+          sendTimeout: const Duration(seconds: 30),
+          receiveTimeout: const Duration(seconds: 45),
         ),
       );
 
       return ApiResponse.fromJson(response.data, response.statusCode!);
     } on DioException catch (e) {
+      print('SiteMeasurementService.uploadFiles - DioException:');
+      print('Status code: ${e.response?.statusCode}');
+      print('Response data type: ${e.response?.data?.runtimeType}');
+      print('Response data: ${e.response?.data}');
+      print('Error message: ${e.message}');
+
+      String errorMessage = 'Failed to upload files';
+      
+      // Handle 504 Gateway Timeout specifically
+      if (e.response?.statusCode == 504) {
+        return ApiResponse(
+          success: false,
+          statusCode: 504,
+          message: 'Upload timeout. Please try uploading fewer images at once or check your internet connection.',
+        );
+      }
+
+      try {
+        if (e.response?.data != null) {
+          final data = e.response!.data;
+          if (data is Map<String, dynamic> && data.containsKey('message')) {
+            errorMessage = data['message']?.toString() ?? 'Failed to upload files';
+          } else if (data is String) {
+            // Check if it's an HTML error page or 504 error
+            if (data.contains('<html>') || data.contains('<title>') || data.contains('Gateway Time-out') || data.contains('504')) {
+              errorMessage = 'Server timeout. Please try uploading fewer images at once or try again later.';
+            } else {
+              errorMessage = data;
+            }
+          } else {
+            errorMessage = 'Upload failed with status ${e.response?.statusCode}';
+          }
+        } else if (e.message != null) {
+          errorMessage = e.message!;
+        }
+      } catch (parseError) {
+        print('Error parsing DioException response: $parseError');
+        errorMessage = 'Upload failed: ${e.message ?? 'Unknown error'}';
+      }
+
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.response?.data?['message'] ?? e.message ??
-            'Failed to upload files',
+        message: errorMessage,
       );
     }
   }
+
+  /// POST: Upload single file to specific room
+  // static Future<ApiResponse<Map<String, dynamic>>> uploadRoomFile({
+  //   required String projectId,
+  //   required String roomId,
+  //   required File file,
+  // }) async {
+  //   try {
+  //     final formData = FormData();
+  //     formData.files.add(MapEntry(
+  //       'file',
+  //       await MultipartFile.fromFile(file.path, filename: file.path.split('/').last),
+  //     ));
+  //
+  //     final response = await _dio.post(
+  //       '/api/sitemeasurement/uploadroom/$projectId/$roomId',
+  //       data: formData,
+  //       options: Options(
+  //         validateStatus: (status) => status != null && status < 500,
+  //         sendTimeout: const Duration(minutes: 5),
+  //         receiveTimeout: const Duration(minutes: 5),
+  //       ),
+  //     );
+  //
+  //     return ApiResponse.fromJson(response.data, response.statusCode!);
+  //   } on DioException catch (e) {
+  //     return ApiResponse(
+  //       success: false,
+  //       statusCode: e.response?.statusCode ?? 0,
+  //       message: e.message ?? 'Failed to upload room file',
+  //     );
+  //   }
+  // }
 
   /// POST: Upload files to specific room
   static Future<ApiResponse<Map<String, dynamic>>> uploadRoomFiles({
@@ -75,11 +147,11 @@ class SiteMeasurementService {
 
       return ApiResponse.fromJson(response.data, response.statusCode!);
     } on DioException catch (e) {
+      final errorMessage = ApiService.getDetailedErrorMessage(e);
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.response?.data?['message'] ?? e.message ??
-            'Failed to upload room files',
+        message: errorMessage,
       );
     }
   }
@@ -96,10 +168,11 @@ class SiteMeasurementService {
       );
       return ApiResponse.fromJson(response.data, response.statusCode!);
     } on DioException catch (e) {
+      final errorMessage = ApiService.getDetailedErrorMessage(e);
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.message ?? 'Failed to delete file',
+        message: errorMessage,
       );
     }
   }
@@ -119,10 +192,11 @@ class SiteMeasurementService {
       );
       return ApiResponse.fromJson(response.data, response.statusCode!);
     } on DioException catch (e) {
+      final errorMessage = ApiService.getDetailedErrorMessage(e);
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.message ?? 'Failed to update category name',
+        message: errorMessage,
       );
     }
   }
@@ -279,10 +353,11 @@ class SiteMeasurementService {
       );
     } on DioException catch (e) {
       print('🚫 Delete room error: ${e.response?.statusCode} - ${e.response?.data}');
+      final errorMessage = ApiService.getDetailedErrorMessage(e);
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.response?.data?['message'] ?? e.message ?? 'Failed to delete room',
+        message: errorMessage,
       );
     }
   }
@@ -370,6 +445,19 @@ class SiteMeasurementService {
       );
       print('✅ Complete Response: ${response.statusCode} - ${response.data}');
       
+      // Handle "Already completed" as success
+      if (response.statusCode == 400 && response.data is Map) {
+        final message = response.data['message']?.toString().toLowerCase() ?? '';
+        if (message.contains('already completed')) {
+          return ApiResponse(
+            success: true,
+            statusCode: 200,
+            message: 'Stage already completed',
+            data: response.data is Map ? Map<String, dynamic>.from(response.data) : {},
+          );
+        }
+      }
+      
       if (response.data is String) {
         return ApiResponse(
           success: response.statusCode == 200,
@@ -384,6 +472,19 @@ class SiteMeasurementService {
       print('❌ Complete Site Measurement Error: ${e.response?.statusCode}');
       print('❌ Error Data: ${e.response?.data}');
       
+      // Handle "Already completed" as success even in exceptions
+      if (e.response?.statusCode == 400 && e.response?.data is Map<String, dynamic>) {
+        final message = (e.response!.data as Map<String, dynamic>)['message']?.toString().toLowerCase() ?? '';
+        if (message.contains('already completed')) {
+          return ApiResponse(
+            success: true,
+            statusCode: 200,
+            message: 'Stage already completed',
+            data: e.response?.data is Map ? Map<String, dynamic>.from(e.response!.data) : {},
+          );
+        }
+      }
+      
       String userFriendlyMessage;
       if (e.type == DioExceptionType.receiveTimeout || e.type == DioExceptionType.sendTimeout) {
         userFriendlyMessage = 'Operation is taking longer than expected. Please check your internet connection and try again.';
@@ -394,7 +495,11 @@ class SiteMeasurementService {
       } else if (e.response?.statusCode == 404) {
         userFriendlyMessage = 'Project not found. Please refresh and try again.';
       } else {
-        userFriendlyMessage = e.response?.data?['message'] ?? 'Failed to complete site measurement. Please try again.';
+        if (e.response?.data != null && e.response!.data is Map<String, dynamic>) {
+          userFriendlyMessage = (e.response!.data as Map<String, dynamic>)['message']?.toString() ?? 'Failed to complete site measurement. Please try again.';
+        } else {
+          userFriendlyMessage = 'Failed to complete site measurement. Please try again.';
+        }
       }
       
       return ApiResponse(

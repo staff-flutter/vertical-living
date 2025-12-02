@@ -156,6 +156,16 @@ class ResponsiveHelper {
       horizontal: basePadding + (isLandscape && isMobile ? safeAreaPadding.left : 0),
     );
   }
+  double fs(double x) {
+    final width = MediaQuery.of(context).size.width;
+    // Responsive font size
+    return width >= 800 ? x + 2 : width >= 480 ? x + 0.5 : x;
+  }
+
+  double space(double x) {
+    final width = MediaQuery.of(context).size.width;
+    return width >= 800 ? x * 1.2 : x;
+  }
   double sp(double x) => isMobile ? x - 2 : x;
   double gap(double x) => isMobile ? x * 0.8 : x;
   

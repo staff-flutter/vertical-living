@@ -5,34 +5,40 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:vertical_living/views/sample_design_file_page.dart';
 import 'package:vertical_living/widgets/add_site_details_dialog.dart';
-import '../../utiils/responsive_helper.dart';
-import '../../utiils/toast_helper.dart';
-import '../../models/organization.dart';
-import '../../models/project.dart';
-import '../../models/user_role.dart';
-import '../bloc/project_stage/project_stage_bloc.dart';
-import '../bloc/project_stage/project_stage_event.dart';
-import '../bloc/project_stage/project_stage_state.dart';
-import '../widgets/project_detail_page_drawer.dart';
-import '../widgets/back_button_widget.dart';
+import 'package:vertical_living/utils/responsive_helper.dart';
+import 'package:vertical_living/utils/toast_helper.dart';
+import 'package:vertical_living/models/organization.dart';
+import 'package:vertical_living/models/project.dart';
+import 'package:vertical_living/models/user_role.dart';
+import 'package:vertical_living/bloc/project_stage/project_stage_bloc.dart';
+import 'package:vertical_living/bloc/project_stage/project_stage_event.dart';
+import 'package:vertical_living/bloc/project_stage/project_stage_state.dart';
+import 'package:vertical_living/widgets/project_detail_page_drawer.dart';
+import 'package:vertical_living/widgets/back_button_widget.dart';
 import 'client_requirments.dart';
-import '../widgets/site_measurements_display.dart';
-import '../services/api_service_auth.dart';
-import '../utils/stage_completion_helper.dart';
-import '../widgets/project_progress_bar.dart';
-import '../widgets/stage_timing_widget.dart';
-import '../services/requirement_form_service.dart';
-import '../services/site_measurement_service.dart';
-import '../services/stage_reset_service.dart';
-import '../services/stage_management_service.dart';
-import '../utils/reset_helper.dart';
-import '../widgets/staff_assignment_widget.dart';
+import 'package:vertical_living/widgets/site_measurements_display.dart';
+import 'package:vertical_living/services/core/api_service_auth.dart';
+import 'package:vertical_living/utils/stage_completion_helper.dart';
+import 'package:vertical_living/widgets/project_progress_bar.dart';
+import 'package:vertical_living/widgets/stage_timing_widget.dart';
+import 'package:vertical_living/services/project/requirement_form_service.dart';
+import 'package:vertical_living/services/site_measurement_service.dart';
+import 'package:vertical_living/utils/reset_helper.dart';
+import 'package:vertical_living/utils/error_helper.dart';
+import 'package:vertical_living/widgets/staff_assignment_widget.dart';
+import 'package:vertical_living/widgets/stage_completion_button.dart';
+import 'package:vertical_living/widgets/stage_error_box.dart';
+import 'package:vertical_living/widgets/reset_stage_button.dart';
+import 'package:vertical_living/widgets/stage_timings_widget.dart';
 
-import '../models/room_item.dart';
-import '../widgets/file_upload_widget.dart';
-import '../bloc/project_stage/project_stage_event.dart';
+import 'package:vertical_living/models/room_item.dart';
+import 'package:vertical_living/widgets/file_upload_widget.dart';
+import 'package:vertical_living/bloc/project_stage/project_stage_event.dart';
 import 'dart:io';
 import 'dart:async';
+import 'package:file_picker/file_picker.dart';
+import 'package:vertical_living/services/work/work_schedule_apis.dart';
+import 'package:vertical_living/widgets/image_gallery_viewer.dart';
 
 
 class SiteMeasurementPage extends StatefulWidget {
@@ -286,11 +292,9 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
     
     return BlocBuilder<ProjectStageBloc, ProjectStageBlocState>(
       builder: (context, state) {
-        bool canAccess = false;
+        bool canAccess = true;
         
-        if (state is ProjectStageLoaded) {
-          canAccess = state.stageState.prerequisitesCompleted && state.stageState.clientRequirementsCompleted;
-        }
+
 
         return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
@@ -309,7 +313,7 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
                     project: widget.project,
                     organization: widget.organization,
                     userRole: widget.userRole,
-                    selectedPrerequisites: [],
+
                   ),
                 ),
               );
@@ -359,138 +363,73 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
                       isCompleted = stageState.stageState.siteMeasurementCompleted;
                     }
                     
-                    if (_loadingStageInfo) {
-                      return SizedBox(
-                        width: double.infinity,
-                        height: responsive.getButtonHeight(),
-                        child: ElevatedButton.icon(
-                          onPressed: null,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFFD1D5DB),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                            elevation: 0,
-                          ),
-                          icon: SizedBox(
-                            width: responsive.getIconSize(18),
-                            height: responsive.getIconSize(18),
-                            child: const CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                          ),
-                          label: Text(
-                            'Loading...',
-                            style: TextStyle(fontSize: responsive.getFontSize(16), fontWeight: FontWeight.w600, color: Colors.white),
-                          ),
-                        ),
-                      );
-                    }
-
                     final completedAt = _stageInfo?['completedAt'];
                     final isStageCompleted = completedAt != null;
 
-                    return SizedBox(
-                      width: double.infinity,
-                      height: responsive.getButtonHeight(),
-                      child: ElevatedButton.icon(
-                        onPressed: !canAccess
-                            ? null
-                            : isStageCompleted
-                                ? () {
-                                    Navigator.pushReplacement(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (context) => SampleDesignFilesPage(
-                                          project: widget.project,
-                                          organization: widget.organization,
-                                          userRole: widget.userRole,
-                                          siteMeasurementCompleted: true,
-                                        ),
-                                      ),
-                                    );
-                                  }
-                                : () async {
-                          final response = await SiteMeasurementService.completeSiteMeasurement(projectId: widget.project.id);
-                          if (response.success) {
-                            context.read<ProjectStageBloc>().add(CompleteStage(widget.project.id, 2));
-                            await _loadStageInfo();
-                            ToastHelper.showSuccess('Site Measurement marked as complete');
-                            
-                            Navigator.pushReplacement(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => SampleDesignFilesPage(
-                                  project: widget.project,
-                                  organization: widget.organization,
-                                  userRole: widget.userRole,
-                                  siteMeasurementCompleted: true,
+                    return StageCompletionButton(
+                      isCompleted: isStageCompleted,
+                      isLoading: _loadingStageInfo,
+                      canAccess: canAccess,
+                      onPressed: isStageCompleted
+                          ? () {
+                              Navigator.pushReplacement(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => SampleDesignFilesPage(
+                                    project: widget.project,
+                                    organization: widget.organization,
+                                    userRole: widget.userRole,
+                                    siteMeasurementCompleted: true,
+                                  ),
                                 ),
-                              ),
-                            );
-                          } else {
-                            ToastHelper.showError(response.message);
-                          }
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: isStageCompleted 
-                              ? const Color(0xFF059669)
-                              : !canAccess 
-                                  ? const Color(0xFFD1D5DB) 
-                                  : const Color(0xFF10B981),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          elevation: 0,
-                        ),
-                        icon: Icon(
-                          isStageCompleted ? Icons.check_circle : Icons.check_circle_outline,
-                          size: responsive.getIconSize(20)
-                        ),
-                        label: Text(
-                          isStageCompleted ? 'Completed ✓' : 'Mark Complete',
-                          style: TextStyle(fontSize: responsive.getFontSize(16), fontWeight: FontWeight.w600, color: Colors.white),
-                        ),
-                      ),
+                              );
+                            }
+                          : () async {
+                              final response = await SiteMeasurementService.completeSiteMeasurement(projectId: widget.project.id);
+                              if (response.success) {
+                                context.read<ProjectStageBloc>().add(CompleteStage(widget.project.id, 2));
+                                await _loadStageInfo();
+                                ToastHelper.showSuccess('Site Measurement marked as complete');
+                                
+                                Navigator.pushReplacement(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => SampleDesignFilesPage(
+                                      project: widget.project,
+                                      organization: widget.organization,
+                                      userRole: widget.userRole,
+                                      siteMeasurementCompleted: true,
+                                    ),
+                                  ),
+                                );
+                              } else {
+                                ToastHelper.showError(response.message);
+                              }
+                            },
                     );
                   },
                 ),
                 SizedBox(height: responsive.getSpacing(12)),
-                SizedBox(
-                  width: double.infinity,
-                  height: responsive.getButtonHeight(),
-                  child: ElevatedButton.icon(
-                    onPressed: !canAccess ? null : () async {
-                      // Print current stage status
-                      final state = context.read<ProjectStageBloc>().state;
-                      if (state is ProjectStageLoaded) {
-                        final s = state.stageState;
-                        print('📊 Before Reset - Prerequisites: ${s.prerequisitesCompleted}, Client: ${s.clientRequirementsCompleted}, Site: ${s.siteMeasurementCompleted}');
-                      }
-                      
-                      final success = await ResetHelper.resetWithConfirmation(
-                        context,
-                        widget.project.id,
-                        2,
-                        'Site Measurement',
-                      );
-                      
-                      if (success) {
-                        // Only update state after successful reset
-                        context.read<ProjectStageBloc>().add(ResetStage(widget.project.id, 2));
-                        setState(() {
-                          _siteMeasurements = null;
-                          _commonFiles = [];
-                          _rooms = [];
-                        });
-                        await _loadAllData();
-                      }
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: !canAccess ? const Color(0xFFD1D5DB) : const Color(0xFFDC2626),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      elevation: 0,
-                    ),
-                    icon: Icon(Icons.restart_alt, size: responsive.getIconSize(20)),
-                    label: Text(
-                      'Reset Stage',
-                      style: TextStyle(fontSize: responsive.getFontSize(16), fontWeight: FontWeight.w600, color: Colors.white),
-                    ),
-                  ),
+                ResetStageButton(
+                  canAccess: canAccess,
+                  onPressed: () async {
+                    final success = await ResetHelper.resetWithConfirmation(
+                      context,
+                      widget.project.id,
+                      2,
+                      'Site Measurement',
+                    );
+                    
+                    if (success) {
+                      context.read<ProjectStageBloc>().add(ResetStage(widget.project.id, 2));
+                      setState(() {
+                        _siteMeasurements = null;
+                        _commonFiles = [];
+                        _rooms = [];
+                      });
+                      await _loadAllData();
+                    }
+                  },
                 ),
                 SizedBox(height: responsive.getSpacing(12)),
                 SizedBox(
@@ -518,14 +457,14 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
                 else
                   Column(
                     children: [
-                      StageTimingWidget(
-                        projectId: widget.project.id,
-                        stageName: 'sitemeasurement',
-                        isCompleted: state is ProjectStageLoaded ? state.stageState.siteMeasurementCompleted : false,
-                        canStart: canAccess,
+
+                      StageTimingsWidget(
+                        responsive: responsive,
+                        timer: _siteTimer,
+                        stageInfo: _stageInfo,
+                        formId: _formId,
+                        onDeadlineEdit: _editDeadline,
                       ),
-                      SizedBox(height: responsive.getSpacing(16)),
-                      _buildStageTimings(responsive),
                       SizedBox(height: responsive.getSpacing(16)),
                       _buildStaffMember(responsive),
                       SizedBox(height: responsive.getSpacing(16)),
@@ -592,80 +531,6 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
     );
   }
 
-  Widget _buildStageTimings(ResponsiveHelper responsive) {
-    final deadline = _siteTimer != null && _siteTimer!['deadLine'] != null 
-        ? DateTime.parse(_siteTimer!['deadLine']) 
-        : DateTime.now().add(const Duration(days: 15));
-    final remaining = deadline.difference(DateTime.now());
-    final remainingText = remaining.isNegative ? 'Overdue' : '${remaining.inDays}d ${remaining.inHours % 24}h ${remaining.inMinutes % 60}m';
-    
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF2563EB), width: 2),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 4, offset: const Offset(0, 2))],
-      ),
-      padding: EdgeInsets.all(responsive.getSpacing(16)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.schedule, color: const Color(0xFF2563EB), size: responsive.getIconSize(24)),
-              SizedBox(width: responsive.getSpacing(12)),
-              Text('Stage Timings', style: TextStyle(fontSize: responsive.getFontSize(16), fontWeight: FontWeight.w700, color: const Color(0xFF1F2937))),
-            ],
-          ),
-          SizedBox(height: responsive.getSpacing(16)),
-
-          _buildTimingItem(responsive, Icons.play_circle, 'Started On', 
-            _siteTimer?['startedAt'] != null ? DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.parse(_siteTimer!['startedAt'])) : 'Not Started', 0xFF3B82F6),
-          SizedBox(height: responsive.getSpacing(12)),
-          _buildTimingItem(responsive, Icons.check_circle, 'Completed On', 
-            _stageInfo?['completedAt'] != null ? DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.parse(_stageInfo!['completedAt'])) : 'Not Available', 0xFF10B981),
-          SizedBox(height: responsive.getSpacing(12)),
-          _buildTimingItem(responsive, Icons.calendar_today, 'Deadline', 
-            DateFormat('dd MMM yyyy, hh:mm a').format(deadline), 0xFFA855F7),
-          SizedBox(height: responsive.getSpacing(12)),
-          _buildTimingItem(responsive, Icons.access_time, 'Remaining', remainingText, 0xFFF59E0B),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTimingItem(ResponsiveHelper responsive, IconData icon, String label, String value, int colorValue) {
-    Color color = Color(colorValue);
-    bool showEditButton = (label == 'Deadline') && _formId != null;
-    
-    return Row(
-      children: [
-        Icon(icon, size: responsive.getIconSize(20), color: color),
-        SizedBox(width: responsive.getSpacing(12)),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Text(label, style: TextStyle(fontSize: responsive.getFontSize(12), fontWeight: FontWeight.w600, color: const Color(0xFF1F2937))),
-                  if (showEditButton) ...[
-                    SizedBox(width: responsive.getSpacing(8)),
-                    GestureDetector(
-                      onTap: _editDeadline,
-                      child: Icon(Icons.edit, size: responsive.getIconSize(14), color: const Color(0xFF3B82F6)),
-                    ),
-                  ],
-                ],
-              ),
-              SizedBox(height: responsive.getSpacing(2)),
-              Text(value, style: TextStyle(fontSize: responsive.getFontSize(13), fontWeight: FontWeight.w500, color: const Color(0xFF6B7280))),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
 
   Widget _buildStaffMember(ResponsiveHelper responsive) {
     return StaffAssignmentWidget(
@@ -1121,6 +986,9 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
   }
 
   Widget _buildRoomFileUpload(ProjectRoom room, ResponsiveHelper responsive) {
+    final imageFiles = room.files.where((f) => f.fileType.toLowerCase().contains('image')).toList();
+    final imageUrls = imageFiles.map((file) => file.fileUrl).toList();
+    
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -1135,18 +1003,51 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
             children: [
               Icon(Icons.upload_file, color: const Color(0xFF2563EB), size: responsive.getIconSize(20)),
               SizedBox(width: responsive.getSpacing(8)),
-              Text(
-                '${room.roomName} Files (${room.files.length})',
-                style: TextStyle(
-                  fontSize: responsive.getFontSize(14),
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFF1F2937),
+              Expanded(
+                child: Text(
+                  '${room.roomName} Files (${room.files.length})',
+                  style: TextStyle(
+                    fontSize: responsive.getFontSize(14),
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF1F2937),
+                  ),
                 ),
               ),
-
+              IconButton(
+                onPressed: () => _uploadRoomImage(room.id),
+                icon: const Icon(Icons.add_photo_alternate),
+                tooltip: 'Upload Images',
+              ),
             ],
           ),
           SizedBox(height: responsive.getSpacing(8)),
+          if (imageUrls.isNotEmpty) ...[
+            Text(
+              'Images (${imageUrls.length})',
+              style: TextStyle(
+                fontSize: responsive.getFontSize(12),
+                fontWeight: FontWeight.w500,
+                color: const Color(0xFF6B7280),
+              ),
+            ),
+            SizedBox(height: responsive.getSpacing(8)),
+            SizedBox(
+              height: 100,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: imageUrls.length,
+                itemBuilder: (context, index) {
+                  return _ImageTile(
+                    imageUrl: imageUrls[index],
+                    onTap: () => _viewImages(imageUrls, index),
+                    onDownload: () => _downloadImage(imageUrls[index]),
+                    onDelete: () => _deleteRoomFile(room, imageFiles[index]),
+                  );
+                },
+              ),
+            ),
+            SizedBox(height: responsive.getSpacing(8)),
+          ],
           if (room.files.isEmpty)
             Text(
               'No files available',
@@ -1155,31 +1056,45 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
                 color: const Color(0xFF9CA3AF),
               ),
             )
-          else
-            ...room.files.map((file) => Container(
-              margin: EdgeInsets.only(bottom: responsive.getSpacing(4)),
-              padding: EdgeInsets.all(responsive.getSpacing(8)),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF9FAFB),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.attach_file, size: responsive.getIconSize(16)),
-                  SizedBox(width: responsive.getSpacing(8)),
-                  Expanded(
-                    child: Text(
-                      file.fileName,
-                      style: TextStyle(
-                        fontSize: responsive.getFontSize(12),
-                        color: const Color(0xFF1F2937),
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
+          else if (room.files.length > imageFiles.length)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Other Files (${room.files.length - imageFiles.length})',
+                  style: TextStyle(
+                    fontSize: responsive.getFontSize(12),
+                    fontWeight: FontWeight.w500,
+                    color: const Color(0xFF6B7280),
                   ),
-                ],
-              ),
-            )).toList(),
+                ),
+                SizedBox(height: responsive.getSpacing(4)),
+                ...room.files.where((f) => !f.fileType.toLowerCase().contains('image')).map((file) => Container(
+                  margin: EdgeInsets.only(bottom: responsive.getSpacing(4)),
+                  padding: EdgeInsets.all(responsive.getSpacing(8)),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF9FAFB),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.attach_file, size: responsive.getIconSize(16)),
+                      SizedBox(width: responsive.getSpacing(8)),
+                      Expanded(
+                        child: Text(
+                          file.fileName,
+                          style: TextStyle(
+                            fontSize: responsive.getFontSize(12),
+                            color: const Color(0xFF1F2937),
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                )).toList(),
+              ],
+            ),
         ],
       ),
     );
@@ -1194,70 +1109,187 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
       );
       
       if (response.success) {
-        await _loadRooms();
+        await _loadAllData();
         ToastHelper.showSuccess('File deleted successfully');
       } else {
         ToastHelper.showError(response.message);
       }
     } catch (e) {
-      ToastHelper.showError('Error deleting file: ${e.toString()}');
+      ToastHelper.showError('Failed to delete file');
     }
   }
 
   void _showAddRoomDialog() {
-    final nameController = TextEditingController();
+    String? selectedRoomType;
+    final List<String> roomTypes = [
+      'Living Room',
+      'Bedroom',
+      'Kitchen',
+      'Dining Room',
+      'Balcony',
+      'Foyer Area',
+      'Terrace',
+      'Study Room',
+      'Car Parking',
+      'Garden',
+      'Storage Room',
+      'Entertainment Room',
+      'Home Gym',
+    ];
     final lengthController = TextEditingController();
     final breadthController = TextEditingController();
     final heightController = TextEditingController();
+    List<File> selectedImages = [];
+    bool isCreating = false;
 
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Add Room'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameController,
-              decoration: const InputDecoration(labelText: 'Room Name'),
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: const Text('Add Room'),
+          content: SizedBox(
+            width: 400,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  value: selectedRoomType,
+                  decoration: const InputDecoration(
+                    labelText: 'Select Room Type',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: roomTypes.map((type) => DropdownMenuItem(
+                    value: type,
+                    child: Text(type),
+                  )).toList(),
+                  onChanged: (value) {
+                    setState(() => selectedRoomType = value);
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: lengthController,
+                  decoration: const InputDecoration(labelText: 'Length (ft)'),
+                  keyboardType: TextInputType.number,
+                ),
+                TextField(
+                  controller: breadthController,
+                  decoration: const InputDecoration(labelText: 'Breadth (ft)'),
+                  keyboardType: TextInputType.number,
+                ),
+                TextField(
+                  controller: heightController,
+                  decoration: const InputDecoration(labelText: 'Height (ft)'),
+                  keyboardType: TextInputType.number,
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    ElevatedButton.icon(
+                      onPressed: () async {
+                        final result = await FilePicker.platform.pickFiles(
+                          type: FileType.image,
+                          allowMultiple: true,
+                        );
+                        if (result != null) {
+                          setState(() {
+                            selectedImages.addAll(
+                              result.paths.map((path) => File(path!)).toList(),
+                            );
+                          });
+                        }
+                      },
+                      icon: const Icon(Icons.add_photo_alternate),
+                      label: const Text('Add Images'),
+                    ),
+                    const SizedBox(width: 8),
+                    Text('${selectedImages.length} selected'),
+                  ],
+                ),
+                if (selectedImages.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 80,
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: selectedImages.length,
+                      itemBuilder: (context, index) {
+                        return Container(
+                          margin: const EdgeInsets.only(right: 8),
+                          child: Stack(
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: Image.file(
+                                  selectedImages[index],
+                                  width: 80,
+                                  height: 80,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                              Positioned(
+                                top: 4,
+                                right: 4,
+                                child: GestureDetector(
+                                  onTap: () {
+                                    setState(() {
+                                      selectedImages.removeAt(index);
+                                    });
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.all(2),
+                                    decoration: const BoxDecoration(
+                                      color: Colors.red,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(
+                                      Icons.close,
+                                      color: Colors.white,
+                                      size: 16,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ],
             ),
-            TextField(
-              controller: lengthController,
-              decoration: const InputDecoration(labelText: 'Length (ft)'),
-              keyboardType: TextInputType.number,
-            ),
-            TextField(
-              controller: breadthController,
-              decoration: const InputDecoration(labelText: 'Breadth (ft)'),
-              keyboardType: TextInputType.number,
-            ),
-            TextField(
-              controller: heightController,
-              decoration: const InputDecoration(labelText: 'Height (ft)'),
-              keyboardType: TextInputType.number,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
           ),
-          ElevatedButton(
-            onPressed: () async {
-              if (nameController.text.isNotEmpty) {
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: isCreating || selectedRoomType == null ? null : () async {
+                setState(() => isCreating = true);
                 Navigator.pop(ctx);
-                await _createRoom(
-                  nameController.text,
+                await _createRoomWithImages(
+                  selectedRoomType!,
                   double.tryParse(lengthController.text) ?? 0,
                   double.tryParse(breadthController.text) ?? 0,
                   double.tryParse(heightController.text) ?? 0,
+                  selectedImages,
                 );
-              }
-            },
-            child: const Text('Add'),
-          ),
-        ],
+              },
+              child: isCreating 
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                    ),
+                  )
+                : const Text('Add'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1321,7 +1353,7 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
     );
   }
 
-  Future<void> _createRoom(String name, double length, double breadth, double height) async {
+  Future<void> _createRoomWithImages(String name, double length, double breadth, double height, List<File> images) async {
     try {
       final response = await SiteMeasurementService.createRoom(
         projectId: widget.project.id,
@@ -1333,12 +1365,32 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
 
       if (response.success) {
         await _loadAllData();
+        
+        // Find the newly created room and upload images
+        if (images.isNotEmpty) {
+          final newRoom = _rooms.firstWhere(
+            (room) => room.roomName == name,
+            orElse: () => _rooms.last,
+          );
+          
+          for (final image in images) {
+            await SiteMeasurementService.uploadRoomFiles(
+              projectId: widget.project.id,
+              roomId: newRoom.id,
+              files: [image],
+            );
+          }
+          await _loadAllData();
+        }
+        
         ToastHelper.showSuccess('Room created successfully');
       } else {
-        ToastHelper.showError(response.message);
+        final userFriendlyError = ErrorHelper.getSiteMeasurementError(response.message, response.statusCode);
+        ToastHelper.showError(userFriendlyError);
       }
     } catch (e) {
-      ToastHelper.showError('Error creating room: ${e.toString()}');
+      final userFriendlyError = ErrorHelper.getSiteMeasurementError(e.toString(), null);
+      ToastHelper.showError(userFriendlyError);
     }
   }
 
@@ -1357,10 +1409,12 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
         await _loadAllData();
         ToastHelper.showSuccess('Room updated successfully');
       } else {
-        ToastHelper.showError(response.message);
+        final userFriendlyError = ErrorHelper.getSiteMeasurementError(response.message, response.statusCode);
+        ToastHelper.showError(userFriendlyError);
       }
     } catch (e) {
-      ToastHelper.showError('Error updating room: ${e.toString()}');
+      final userFriendlyError = ErrorHelper.getSiteMeasurementError(e.toString(), null);
+      ToastHelper.showError(userFriendlyError);
     }
   }
 
@@ -1395,11 +1449,13 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
                   ToastHelper.showSuccess('Room deleted successfully');
                 } else {
                   print('Delete failed: ${response.message}');
-                  ToastHelper.showError('Failed to delete room: ${response.message}');
+                  final userFriendlyError = ErrorHelper.getSiteMeasurementError(response.message, response.statusCode);
+                  ToastHelper.showError(userFriendlyError);
                 }
               } catch (e) {
                 print('Delete room exception: $e');
-                ToastHelper.showError('Error deleting room: ${e.toString()}');
+                final userFriendlyError = ErrorHelper.getSiteMeasurementError(e.toString(), null);
+                ToastHelper.showError(userFriendlyError);
               }
             },
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
@@ -1465,11 +1521,74 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
         await _loadRooms();
         ToastHelper.showSuccess('Image category updated successfully');
       } else {
+        final userFriendlyError = ErrorHelper.getSiteMeasurementError(response.message, response.statusCode);
+        ToastHelper.showError(userFriendlyError);
+      }
+    } catch (e) {
+        final userFriendlyError = ErrorHelper.getSiteMeasurementError(e.toString(), null);
+        ToastHelper.showError(userFriendlyError);
+    }
+  }
+
+  Future<void> _uploadRoomImage(String roomId) async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.image,
+      allowMultiple: true,
+    );
+    
+    if (result != null) {
+      for (final path in result.paths) {
+        if (path != null) {
+          final file = File(path);
+          final response = await SiteMeasurementService.uploadRoomFiles(
+            projectId: widget.project.id,
+            roomId: roomId,
+            files: [file],
+          );
+          
+          if (response.success) {
+            ToastHelper.showSuccess('Image uploaded successfully');
+          } else {
+            ToastHelper.showError('Failed to upload image: ${response.message}');
+          }
+        }
+      }
+      await _loadAllData();
+    }
+  }
+
+  Future<void> _downloadImage(String imageUrl) async {
+    try {
+      final uri = Uri.parse(imageUrl);
+      final key = uri.path.startsWith('/') ? uri.path.substring(1) : uri.path;
+      
+      final response = await WorkScheduleService.getDownloadUrl(key);
+      
+      if (response.success) {
+        final downloadUrl = response.data?['url'];
+        if (downloadUrl != null) {
+          ToastHelper.showSuccess('Download started');
+        } else {
+          ToastHelper.showError('No download URL available');
+        }
+      } else {
         ToastHelper.showError(response.message);
       }
     } catch (e) {
-      ToastHelper.showError('Error updating category: ${e.toString()}');
+      ToastHelper.showError('Download failed');
     }
+  }
+
+  void _viewImages(List<String> imageUrls, int initialIndex) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ImageGalleryViewer(
+          imageUrls: imageUrls,
+          initialIndex: initialIndex,
+        ),
+      ),
+    );
   }
 
   Future<void> _editDeadline() async {
@@ -1482,7 +1601,7 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
     print('  Final stageId: $stageId');
     
     if (stageId == null) {
-      ToastHelper.showError('Site measurement ID not available. Please refresh the page.');
+      ToastHelper.showError('Site measurement ID not available. Please refresh the page and try again.');
       return;
     }
 
@@ -1568,15 +1687,143 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
                   // Force UI rebuild
                   setState(() {});
                 } else {
-                  ToastHelper.showError(response.message);
+                  final userFriendlyError = ErrorHelper.getSiteMeasurementError(response.message, null);
+                  ToastHelper.showError(userFriendlyError);
                 }
               } catch (e) {
-                ToastHelper.showError('Failed to update deadline');
+                final userFriendlyError = ErrorHelper.getSiteMeasurementError(e.toString(), null);
+                ToastHelper.showError(userFriendlyError);
               }
             },
             child: const Text('Update Deadline'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ImageTile extends StatefulWidget {
+  final String imageUrl;
+  final VoidCallback onTap;
+  final VoidCallback onDownload;
+  final VoidCallback onDelete;
+
+  const _ImageTile({
+    required this.imageUrl,
+    required this.onTap,
+    required this.onDownload,
+    required this.onDelete,
+  });
+
+  @override
+  State<_ImageTile> createState() => _ImageTileState();
+}
+
+class _ImageTileState extends State<_ImageTile> {
+  bool _isHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(right: 8),
+      child: MouseRegion(
+        onEnter: (_) {
+          print('🐭 Mouse entered image tile');
+          setState(() => _isHovered = true);
+        },
+        onExit: (_) {
+          print('🐭 Mouse exited image tile');
+          setState(() => _isHovered = false);
+        },
+        child: Stack(
+          children: [
+            GestureDetector(
+              onTap: widget.onTap,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.network(
+                  widget.imageUrl,
+                  width: 100,
+                  height: 100,
+                  fit: BoxFit.cover,
+                  loadingBuilder: (context, child, loadingProgress) {
+                    if (loadingProgress == null) return child;
+                    return Container(
+                      width: 100,
+                      height: 100,
+                      color: Colors.grey[200],
+                      child: const Center(
+                        child: CircularProgressIndicator(),
+                      ),
+                    );
+                  },
+                  errorBuilder: (context, error, stackTrace) {
+                    return Container(
+                      width: 100,
+                      height: 100,
+                      color: Colors.grey[200],
+                      child: const Icon(Icons.error),
+                    );
+                  },
+                ),
+              ),
+            ),
+            // Always show buttons for testing - remove this later
+            Positioned(
+              top: 4,
+              right: 4,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: _isHovered ? Colors.black.withOpacity(0.7) : Colors.black.withOpacity(0.3),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    GestureDetector(
+                      onTap: () {
+                        print('🔽 Download button tapped!');
+                        widget.onDownload();
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: Colors.blue.withOpacity(0.9),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: const Icon(
+                          Icons.download,
+                          color: Colors.white,
+                          size: 16,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    GestureDetector(
+                      onTap: () {
+                        print('🗑️ Delete button tapped!');
+                        widget.onDelete();
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: Colors.red.withOpacity(0.9),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: const Icon(
+                          Icons.delete,
+                          color: Colors.white,
+                          size: 16,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

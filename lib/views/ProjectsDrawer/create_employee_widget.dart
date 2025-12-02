@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../services/employee_service.dart';
-import '../../utiils/toast_helper.dart';
+import 'package:vertical_living/services/staff/employee_service.dart';
+import 'package:vertical_living/utils/toast_helper.dart';
 
 class CreateEmployeePage extends StatefulWidget {
   final String organizationId;

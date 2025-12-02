@@ -2,33 +2,38 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
-import '../../utiils/responsive_helper.dart';
-import '../../utiils/toast_helper.dart';
-import '../../models/organization.dart';
-import '../../models/project.dart';
-import '../../models/user_role.dart';
+import 'package:vertical_living/utiils/responsive_helper.dart';
+import 'package:vertical_living/utiils/toast_helper.dart';
+import 'package:vertical_living/models/organization.dart';
+import 'package:vertical_living/models/project.dart';
+import 'package:vertical_living/models/user_role.dart';
 
-import '../bloc/project_stage/project_stage_bloc.dart';
-import '../bloc/project_stage/project_stage_event.dart';
-import '../bloc/project_stage/project_stage_state.dart';
-import '../services/api_service_auth.dart';
-import '../services/requirement_form_service.dart';
-import '../services/site_measurement_service.dart';
-import '../services/stage_reset_service.dart';
-import '../widgets/project_detail_page_drawer.dart';
-import '../widgets/back_button_widget.dart';
+import 'package:vertical_living/bloc/project_stage/project_stage_bloc.dart';
+import 'package:vertical_living/bloc/project_stage/project_stage_event.dart';
+import 'package:vertical_living/bloc/project_stage/project_stage_state.dart';
+
+import 'package:vertical_living/services/site_measurement_service.dart';
+import 'package:vertical_living/views/schedule/work_schedule_overview_page.dart';
+
+import 'package:vertical_living/widgets/project_detail_page_drawer.dart';
+import 'package:vertical_living/widgets/back_button_widget.dart';
+import '../services/design/sample_design_service.dart';
+import '../services/project/requirement_form_service.dart';
+import '../services/stage/stage_reset_service.dart';
+import '../services/core/api_service_auth.dart';
+import 'package:dio/dio.dart';
 import 'site_measurement_page.dart';
-import '../widgets/project_progress_bar.dart';
-import '../utils/stage_completion_helper.dart';
-import '../services/sample_design_service.dart';
-import '../models/room_item.dart';
-import '../widgets/sample_design_file_upload.dart';
-import '../widgets/stage_timing_widget.dart';
-import '../widgets/stage_timings_card.dart';
-import '../widgets/staff_assignment_widget.dart';
+import 'package:vertical_living/widgets/project_progress_bar.dart';
+import 'package:vertical_living/utiils/stage_completion_helper.dart';
+import 'package:vertical_living/models/room_item.dart';
+import 'package:vertical_living/widgets/sample_design_file_upload.dart';
+import 'package:vertical_living/widgets/stage_timing_widget.dart';
+import 'package:vertical_living/widgets/stage_timings_card.dart';
+import 'package:vertical_living/widgets/staff_assignment_widget.dart';
+import 'package:vertical_living/widgets/stage_completion_button.dart';
+import 'package:vertical_living/widgets/stage_error_box.dart';
+import 'package:vertical_living/widgets/reset_stage_button.dart';
 import 'dart:async';
-
-import 'work_schedule_overview_page.dart';
 import 'shortlist_image.dart';
 
 class SampleDesignFilesPage extends StatefulWidget {
@@ -57,32 +62,98 @@ class _SampleDesignFilesPageState extends State<SampleDesignFilesPage> {
   Map<String, dynamic>? _timer;
   String? _assignedStaffId;
   String? _assignedStaffName;
+  Map<String, dynamic>? _siteTimer;
   Map<String, dynamic>? _stageInfo;
   bool _loadingStageInfo = true;
+  DateTime? _siteCompletedAt;
+  Map<String, dynamic>? _siteMeasurements;
+  Map<String, dynamic>? _siteMeasurementDetails;
+  bool _loadingSiteMeasurementStatus = true;
+  late DateTime _startDate;
 
   @override
   void initState() {
     super.initState();
     context.read<ProjectStageBloc>().add(LoadProjectStage(widget.project.id));
+    _loadSiteMeasurementStatus();
     _loadStageInfo();
     _loadRooms();
     _loadTimer();
   }
 
+  Future<void> _loadSiteMeasurementStatus() async {
+    setState(() => _loadingSiteMeasurementStatus = true);
+    try {
+      final response = await SiteMeasurementService.getSiteMeasurements(projectId: widget.project.id);
+      if (response.success && response.data != null) {
+        _siteMeasurementDetails = response.data;
+        print('[SampleDesign] Site measurement status: ${_siteMeasurementDetails?['completedAt']}');
+      } else {
+        _siteMeasurementDetails = {};
+      }
+    } catch (e) {
+      print('[SampleDesign] Failed to load site measurement status: $e');
+      _siteMeasurementDetails = {};
+    }
+    setState(() => _loadingSiteMeasurementStatus = false);
+  }
+
   Future<void> _loadStageInfo() async {
     setState(() => _loadingStageInfo = true);
     try {
-      final response = await SampleDesignService.getSampleDesign(projectId: widget.project.id);
-      if (mounted && response.success && response.data != null) {
-        setState(() {
-          _stageInfo = response.data;
-          _loadingStageInfo = false;
-        });
-      }
+      final response =
+      await SampleDesignService.getSampleDesign(projectId: widget.project.id);
+
+      if (!mounted) return;
+
+      setState(() {
+        if (response.success && response.data != null) {
+          // normalize to Map
+          final data = Map<String, dynamic>.from(response.data! as Map);
+          _stageInfo = data;                      // <-- use this for completedAt
+          _siteMeasurements = data;
+
+          final completedAtStr = data['completedAt'] as String?;
+          _siteCompletedAt =
+          completedAtStr != null ? DateTime.tryParse(completedAtStr) : null;
+
+          final timer = data['timer'] as Map<String, dynamic>?;
+          if (timer != null) {
+            if (timer['deadLine'] != null) {
+              _deadline = DateTime.parse(timer['deadLine']);
+            }
+            if (timer['startedAt'] != null) {
+              _startDate = DateTime.parse(timer['startedAt']);
+            }
+          }
+
+          final assignedTo = data['assignedTo'] as Map<String, dynamic>?;
+          if (assignedTo != null) {
+            _assignedStaffId = assignedTo['_id']?.toString();
+            _assignedStaffName = assignedTo['staffName']?.toString();
+          } else {
+            _assignedStaffId = null;
+            _assignedStaffName = null;
+          }
+        } else {
+          _stageInfo = null;
+          _siteMeasurements = null;
+          _siteCompletedAt = null;
+          _assignedStaffId = null;
+          _assignedStaffName = null;
+        }
+        _loadingStageInfo = false;                // <-- important
+      });
     } catch (e) {
-      if (mounted) {
-        setState(() => _loadingStageInfo = false);
-      }
+      if (!mounted) return;
+      setState(() {
+        _stageInfo = null;
+        _siteMeasurements = null;
+        _siteCompletedAt = null;
+        _assignedStaffId = null;
+        _assignedStaffName = null;
+        _loadingStageInfo = false;                // <-- important
+      });
     }
   }
 
@@ -164,30 +235,6 @@ class _SampleDesignFilesPageState extends State<SampleDesignFilesPage> {
     }
   }
 
-  Future<void> _setDeadline() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _deadline ?? DateTime.now().add(const Duration(days: 7)),
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
-    );
-    if (picked != null && _formId != null) {
-      final response = await SampleDesignService.updateDeadline(
-        projectId: widget.project.id,
-        formId: _formId!,
-        deadline: picked,
-      );
-      if (response.success) {
-        if (mounted) {
-          setState(() => _deadline = picked);
-        }
-        ToastHelper.showSuccess('Deadline set successfully');
-      } else {
-        ToastHelper.showError(response.message);
-      }
-    }
-  }
-
   Future<void> _addRoom() async {
     showDialog(
       context: context,
@@ -238,9 +285,11 @@ class _SampleDesignFilesPageState extends State<SampleDesignFilesPage> {
     return BlocBuilder<ProjectStageBloc, ProjectStageBlocState>(
       builder: (context, state) {
         bool canAccess = false;
+        bool isLoading = state is ProjectStageLoading;
         
         if (state is ProjectStageLoaded) {
           canAccess = state.stageState.siteMeasurementCompleted;
+          print('[SampleDesign] BLoC state - Site measurement completed: $canAccess');
         }
 
     return Scaffold(
@@ -292,39 +341,16 @@ class _SampleDesignFilesPageState extends State<SampleDesignFilesPage> {
         userRole: widget.userRole,
       ),
       body: SafeArea(
-        child: SingleChildScrollView(
+        child: isLoading || _loadingSiteMeasurementStatus
+            ? Center(child: CircularProgressIndicator())
+            : !canAccess
+            ? _buildSiteMeasurementErrorBox(responsive)
+            : SingleChildScrollView(
           padding: EdgeInsets.all(responsive.getSpacing(16)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Deadline Display
-              if (_deadline != null)
-                Container(
-                  padding: EdgeInsets.all(responsive.getSpacing(12)),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFF2563EB)),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.timer, color: const Color(0xFF2563EB), size: responsive.getIconSize(20)),
-                      SizedBox(width: responsive.getSpacing(8)),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Deadline', style: TextStyle(fontSize: responsive.getFontSize(12), color: const Color(0xFF6B7280))),
-                            Text('${_deadline!.day}/${_deadline!.month}/${_deadline!.year}', style: TextStyle(fontSize: responsive.getFontSize(14), fontWeight: FontWeight.w600)),
-                          ],
-                        ),
-                      ),
-                      IconButton(icon: Icon(Icons.edit, size: responsive.getIconSize(18)), onPressed: _setDeadline),
-                    ],
-                  ),
-                ),
-              SizedBox(height: responsive.getSpacing(12)),
-              
+
               // Action Buttons
               BlocBuilder<ProjectStageBloc, ProjectStageBlocState>(
                 builder: (context, stageState) {
@@ -350,23 +376,7 @@ class _SampleDesignFilesPageState extends State<SampleDesignFilesPage> {
                           ),
                         ),
                       ),
-                      SizedBox(width: responsive.getSpacing(8)),
-                      Expanded(
-                        child: SizedBox(
-                          height: responsive.getButtonHeight(),
-                          child: ElevatedButton.icon(
-                            onPressed: !canAccess ? null : _setDeadline,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: !canAccess ? const Color(0xFFD1D5DB) : const Color(0xFFF59E0B),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                              elevation: 0,
-                            ),
-                            icon: Icon(Icons.timer, size: responsive.getIconSize(18)),
-                            label: Text('Deadline', style: TextStyle(fontSize: responsive.getFontSize(13), fontWeight: FontWeight.w600, color: Colors.white)),
-                          ),
-                        ),
-                      ),
-                      SizedBox(width: responsive.getSpacing(8)),
+                      const Spacer(),
                       Expanded(
                         child: SizedBox(
                           height: responsive.getButtonHeight(),
@@ -399,49 +409,24 @@ class _SampleDesignFilesPageState extends State<SampleDesignFilesPage> {
               SizedBox(height: responsive.getSpacing(12)),
               BlocBuilder<ProjectStageBloc, ProjectStageBlocState>(
                 builder: (context, stageState) {
-                  if (_loadingStageInfo) {
-                    return SizedBox(
-                      width: double.infinity,
-                      height: responsive.getButtonHeight(),
-                      child: ElevatedButton.icon(
-                        onPressed: null,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFD1D5DB),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          elevation: 0,
-                        ),
-                        icon: SizedBox(
-                          width: responsive.getIconSize(18),
-                          height: responsive.getIconSize(18),
-                          child: const CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                        ),
-                        label: Text(
-                          'Loading...',
-                          style: TextStyle(fontSize: responsive.getFontSize(16), fontWeight: FontWeight.w600, color: Colors.white),
-                        ),
-                      ),
-                    );
-                  }
-
                   final completedAt = _stageInfo?['completedAt'];
                   final isStageCompleted = completedAt != null;
 
-                  return SizedBox(
-                    width: double.infinity,
-                    height: responsive.getButtonHeight(),
-                    child: ElevatedButton.icon(
-                      onPressed: !canAccess
-                          ? null
-                          : isStageCompleted
-                              ? null
-                              : () async {
+                  return StageCompletionButton(
+                    isCompleted: isStageCompleted,
+                    isLoading: _loadingStageInfo,
+                    canAccess: canAccess,
+                    onPressed: isStageCompleted ? null : () async {
+                      try {
                         final response = await SampleDesignService.markCompleted(projectId: widget.project.id);
-                        if (response.success) {
+
+                        // Accept both success and 400 (already completed) as valid
+                        if (response.success || response.statusCode == 400) {
                           context.read<ProjectStageBloc>().add(CompleteStage(widget.project.id, 3));
-                          await _loadStageInfo();
                           ToastHelper.showSuccess('Sample Design marked as complete');
 
-                          Navigator.push(
+                          // Navigate immediately without delays
+                          Navigator.pushReplacement(
                             context,
                             MaterialPageRoute(
                               builder: (context) => WorkScheduleOverviewPage(
@@ -453,64 +438,40 @@ class _SampleDesignFilesPageState extends State<SampleDesignFilesPage> {
                             ),
                           );
                         } else {
-                          ToastHelper.showError(response.message);
+                          ToastHelper.showError(response.message ?? 'Failed to complete stage');
                         }
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: isStageCompleted
-                            ? const Color(0xFF059669)
-                            : !canAccess
-                            ? const Color(0xFFD1D5DB)
-                            : const Color(0xFF10B981),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        elevation: 0,
-                      ),
-                      icon: Icon(
-                          isStageCompleted ? Icons.check_circle : Icons.check_circle_outline,
-                          size: responsive.getIconSize(20)
-                      ),
-                      label: Text(
-                        isStageCompleted ? 'Completed ✓' : 'Mark Complete',
-                        style: TextStyle(fontSize: responsive.getFontSize(16), fontWeight: FontWeight.w600, color: Colors.white),
-                      ),
-                    ),
+                      } catch (e) {
+                        final errorMessage = e is DioException 
+                            ? ApiService.getDetailedErrorMessage(e)
+                            : (e.toString().contains('Exception: ') 
+                                ? e.toString().replaceFirst('Exception: ', '') 
+                                : 'Error completing stage. Please try again.');
+                        ToastHelper.showError(errorMessage);
+                      }
+                    },
                   );
                 },
               ),
 
               SizedBox(height: responsive.getSpacing(12)),
-              SizedBox(
-                width: double.infinity,
-                height: responsive.getButtonHeight(),
-                child: ElevatedButton.icon(
-                  onPressed: !canAccess ? null : () async{
-                    try {
-                      final response = await StageResetService.resetSampleDesign(
-                        projectId: widget.project.id,
-                      );
+              ResetStageButton(
+                canAccess: canAccess,
+                onPressed: () async {
+                  try {
+                    final response = await StageResetService.resetSampleDesign(
+                      projectId: widget.project.id,
+                    );
 
-                      if (response.success) {
-                        // Only update state after successful API call
-                        context.read<ProjectStageBloc>().add(ResetStage(widget.project.id, 3));
-                        ToastHelper.showSuccess('Sample Design stage reset successfully');
-                      } else {
-                        ToastHelper.showError('Failed to reset stage: ${response.message}');
-                      }
-                    } catch (e) {
-                      ToastHelper.showError('Error resetting stage: ${e.toString()}');
+                    if (response.success) {
+                      context.read<ProjectStageBloc>().add(ResetStage(widget.project.id, 3));
+                      ToastHelper.showSuccess('Sample Design stage reset successfully');
+                    } else {
+                      ToastHelper.showError('Failed to reset stage: ${response.message}');
                     }
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: !canAccess ? const Color(0xFFD1D5DB) : const Color(0xFFDC2626),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    elevation: 0,
-                  ),
-                  icon: Icon(Icons.restart_alt, size: responsive.getIconSize(18)),
-                  label: Text(
-                    'Reset Stage',
-                    style: TextStyle(fontSize: responsive.getFontSize(13), fontWeight: FontWeight.w600, color: Colors.white),
-                  ),
-                ),
+                  } catch (e) {
+                    ToastHelper.showError('Error resetting stage: ${e.toString()}');
+                  }
+                },
               ),
               SizedBox(height: responsive.getSpacing(16)),
 
@@ -530,12 +491,7 @@ class _SampleDesignFilesPageState extends State<SampleDesignFilesPage> {
                 },
               ),
               SizedBox(height: responsive.getSpacing(16)),
-              StageTimingsCard(
-                stageName: 'Sample Design',
-                projectId: widget.project.id,
-                startedAt: DateTime.now(),
-                deadline: _deadline ?? DateTime.now().add(const Duration(days: 7)),
-              ),
+             _buildStageTimings(responsive),
               SizedBox(height: responsive.getSpacing(16)),
               
               // Image Upload Gallery
@@ -610,7 +566,7 @@ class _SampleDesignFilesPageState extends State<SampleDesignFilesPage> {
             _timer?['startedAt'] != null ? DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.parse(_timer!['startedAt'])) : 'Not Started', 0xFF3B82F6),
           SizedBox(height: responsive.getSpacing(12)),
           _buildTimingItem(responsive, Icons.check_circle, 'Completed On', 
-            'Not Available', 0xFF10B981),
+            'In Progress', 0xFF10B981),
           SizedBox(height: responsive.getSpacing(12)),
           _buildTimingItem(responsive, Icons.calendar_today, 'Deadline', 
             DateFormat('dd MMM yyyy, hh:mm a').format(deadline), 0xFFA855F7),
@@ -623,6 +579,8 @@ class _SampleDesignFilesPageState extends State<SampleDesignFilesPage> {
 
   Widget _buildTimingItem(ResponsiveHelper responsive, IconData icon, String label, String value, int colorValue) {
     Color color = Color(colorValue);
+    bool showEditButton = (label == 'Deadline') && _formId != null;
+
     return Row(
       children: [
         Icon(icon, size: responsive.getIconSize(20), color: color),
@@ -631,7 +589,18 @@ class _SampleDesignFilesPageState extends State<SampleDesignFilesPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: TextStyle(fontSize: responsive.getFontSize(12), fontWeight: FontWeight.w600, color: const Color(0xFF1F2937))),
+              Row(
+                children: [
+                  Text(label, style: TextStyle(fontSize: responsive.getFontSize(12), fontWeight: FontWeight.w600, color: const Color(0xFF1F2937))),
+                  if (showEditButton) ...[
+                    SizedBox(width: responsive.getSpacing(8)),
+                    GestureDetector(
+                      onTap: _editDeadline,
+                      child: Icon(Icons.edit, size: responsive.getIconSize(14), color: const Color(0xFF3B82F6)),
+                    ),
+                  ],
+                ],
+              ),
               SizedBox(height: responsive.getSpacing(2)),
               Text(value, style: TextStyle(fontSize: responsive.getFontSize(13), fontWeight: FontWeight.w500, color: const Color(0xFF6B7280))),
             ],
@@ -640,6 +609,114 @@ class _SampleDesignFilesPageState extends State<SampleDesignFilesPage> {
       ],
     );
   }
+  Future<void> _editDeadline() async {
+
+
+    // Use the site measurement _id from the response as formId
+    final stageId = _formId ?? _siteMeasurements?['_id'];
+    print('  Final stageId: $stageId');
+
+    if (stageId == null) {
+      ToastHelper.showError('Site measurement ID not available. Please refresh the page.');
+      return;
+    }
+
+    final currentDeadline = _siteTimer != null && _siteTimer!['deadLine'] != null
+        ? DateTime.parse(_siteTimer!['deadLine'])
+        : DateTime.now().add(const Duration(days: 15));
+
+    final now = DateTime.now();
+    DateTime selectedDateTime = currentDeadline.isBefore(now) ? now : currentDeadline;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit Deadline'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('Current Deadline: ${currentDeadline.toString().substring(0, 16)}'),
+            const SizedBox(height: 16),
+            StatefulBuilder(
+              builder: (context, setState) => Column(
+                children: [
+                  Text('Selected: ${selectedDateTime.toString().substring(0, 16)}'),
+                  const SizedBox(height: 8),
+                  ElevatedButton(
+                    onPressed: () async {
+                      final date = await showDatePicker(
+                        context: context,
+                        initialDate: selectedDateTime.isBefore(now) ? now : selectedDateTime,
+                        firstDate: now,
+                        lastDate: now.add(const Duration(days: 365)),
+                      );
+                      if (date != null) {
+                        final time = await showTimePicker(
+                          context: context,
+                          initialTime: TimeOfDay.fromDateTime(selectedDateTime),
+                        );
+                        if (time != null) {
+                          setState(() {
+                            selectedDateTime = DateTime(
+                              date.year,
+                              date.month,
+                              date.day,
+                              time.hour,
+                              time.minute,
+                            );
+                          });
+                        }
+                      }
+                    },
+                    child: const Text('Select Date & Time'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              try {
+                print('📅 Making API call with:');
+                print('  Project ID: ${widget.project.id}');
+                print('  Stage ID: $stageId');
+                print('  New Deadline: $selectedDateTime');
+
+                final response = await SiteMeasurementService.updateSiteMeasurementDeadline(
+                  projectId: widget.project.id,
+                  formId: stageId,
+                  deadLine: selectedDateTime,
+                );
+
+                if (response.success) {
+                  ToastHelper.showSuccess('Deadline updated successfully');
+                  // Add small delay to ensure backend is updated
+                  await Future.delayed(Duration(milliseconds: 500));
+                  await _loadingStageInfo;
+                  // Force UI rebuild
+                  setState(() {});
+                } else {
+                  ToastHelper.showError(response.message);
+                }
+              } catch (e) {
+                ToastHelper.showError('Failed to update deadline');
+              }
+            },
+            child: const Text('Update Deadline'),
+          ),
+        ],
+      ),
+    );
+  }
+
+
 
 
 
@@ -908,6 +985,28 @@ class _SampleDesignFilesPageState extends State<SampleDesignFilesPage> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildSiteMeasurementErrorBox(ResponsiveHelper responsive) {
+    return StageErrorBox(
+      title: 'Site Measurement Not Completed',
+      message: 'Site measurement must be completed before starting sample design.',
+      icon: Icons.straighten_outlined,
+      actionText: 'Back to Site Measurement',
+      onActionPressed: () {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => SiteMeasurementPage(
+              project: widget.project,
+              organization: widget.organization,
+              userRole: widget.userRole,
+              prerequisitesCompleted: true,
+            ),
+          ),
+        );
+      },
     );
   }
 }

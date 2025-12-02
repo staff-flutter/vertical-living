@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import '../../utiils/responsive_helper.dart';
-import '../../services/employee_service.dart';
-import '../../utiils/toast_helper.dart';
+import 'package:vertical_living/utils/responsive_helper.dart';
+import 'package:vertical_living/services/staff/employee_service.dart';
+import 'package:vertical_living/utils/toast_helper.dart';
 import 'create_employee_widget.dart';
 
 // Minimal responsive helper used for spacing/font sizing
@@ -62,6 +62,7 @@ class _HumanResourcesPageState extends State<HumanResourcesPage> {
 
   Future<void> _loadEmployees() async {
     print('🔄 Loading employees with organizationId: ${widget.organizationId}, department: $_deptFilter');
+    if (!mounted) return;
     setState(() => _isLoading = true);
     try {
       final response = await EmployeeService.getAllEmployees(
@@ -70,32 +71,44 @@ class _HumanResourcesPageState extends State<HumanResourcesPage> {
       );
       print('📡 API Response - Success: ${response.success}');
       print('📡 API Response - Data: ${response.data}');
-      
+
+      if (!mounted) return;
+
       if (response.success && response.data != null) {
         final employeesData = response.data['data'] as List;
         print('👥 Raw employees data count: ${employeesData.length}');
         print('👥 Raw employees data: $employeesData');
-        
+
         setState(() {
-          allEmployees = employeesData.map((emp) => Employee(
+          allEmployees = employeesData
+              .map((emp) => Employee(
             name: emp['personalInfo']['empName'] ?? '',
             email: emp['personalInfo']['email'] ?? '',
             phone: emp['personalInfo']['phoneNo'] ?? '',
             department: emp['employment']['department'] ?? 'Unknown',
-            type: emp['empRole'] == 'organization_staff' ? EmpType.organization : EmpType.nonOrganization,
-          )).toList();
+            type: emp['empRole'] == 'organization_staff'
+                ? EmpType.organization
+                : EmpType.nonOrganization,
+          ))
+              .toList();
         });
         print('✅ Parsed employees count: ${allEmployees.length}');
       } else {
         print('❌ API call failed or no data: ${response.message}');
+        ToastHelper.showError(response.message ?? 'Failed to load employees');
       }
     } catch (e) {
       print('💥 Exception loading employees: $e');
-      ToastHelper.showError('Failed to load employees: $e');
+      if (mounted) {
+        ToastHelper.showError('Failed to load employees: $e');
+      }
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
+
 
   List<Employee> get filteredEmployees {
     final q = _searchCtrl.text.trim().toLowerCase();
@@ -191,12 +204,14 @@ class _HumanResourcesPageState extends State<HumanResourcesPage> {
                         ),
                       ),
                     );
-                    
+
+                    if (!mounted) return;
                     print('🔙 Returned from CreateEmployeePage with result: $result');
                     if (result == true) {
                       print('♾️ Refreshing employee list...');
-                      _loadEmployees(); // Refresh the list
+                      _loadEmployees();
                     }
+
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: primary,

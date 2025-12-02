@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import '../services/ticket_service.dart';
-import '../utiils/responsive_helper.dart';
-import '../views/tickets/tickets_operation.dart';
-import '../models/organization.dart';
-import '../models/project.dart';
-import '../models/user_role.dart';
+import 'package:vertical_living/services/core/ticket_service.dart';
+import 'package:vertical_living/utils/responsive_helper.dart';
+import 'package:vertical_living/views/tickets/tickets_operation.dart';
+import 'package:vertical_living/models/organization.dart';
+import 'package:vertical_living/models/project.dart';
+import 'package:vertical_living/models/user_role.dart';
 
 class TicketIconWidget extends StatefulWidget {
   final String organizationId;
@@ -84,6 +84,7 @@ class _TicketIconWidgetState extends State<TicketIconWidget> {
                       priority: 'medium',
                       status: 'Active',
                       durationDays:0, createdAt: DateTime.now(), updatedAt: DateTime.now(),
+                      completionPercentage: 0,
                     ),
                     organization: widget.organization,
                     userRole: widget.userRole,

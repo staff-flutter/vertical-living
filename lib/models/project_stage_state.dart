@@ -1,3 +1,4 @@
+
 class ProjectStageState {
   final String projectId;
   final int currentStage;
@@ -37,8 +38,15 @@ class ProjectStageState {
   final bool modularUnitsCompleted;
   final bool orderingMaterialCompleted;
   final bool materialArrivalCompleted;
+  final bool productDeliveryCompleted;
+  final bool installationCompleted;
+  final bool QualityCheckCompleted;
+  final bool CleaningCompleted;
 
   // Stage completion dates
+  final DateTime? CleaningCompletedDate;
+  final DateTime? QualityCheckCompletedDate;
+  final DateTime? installationCompletedDate;
   final DateTime? prerequisitesCompletedDate;
   final DateTime? clientRequirementsCompletedDate;
   final DateTime? siteMeasurementCompletedDate;
@@ -50,8 +58,9 @@ class ProjectStageState {
   final DateTime? orderingMaterialCompletedDate;
   final DateTime? materialArrivalCompletedDate;
   final DateTime? ticketsOperationCompletedDate;
+  final DateTime? productDeliveryCompletedDate;
 
-  ProjectStageState({
+  const ProjectStageState( {
     required this.projectId,
     this.currentStage = 0,
     this.selectedPrerequisites = const {},
@@ -69,10 +78,17 @@ class ProjectStageState {
     this.sampleDesignCompleted = false,
     this.workScheduleCompleted = false,
     this.techConsultationCompleted = false,
+    this.ticketsOperationCompleted = false,
     this.paymentCompleted = false,
     this.modularUnitsCompleted = false,
     this.orderingMaterialCompleted = false,
     this.materialArrivalCompleted = false,
+    this.productDeliveryCompleted = false,
+    this.installationCompleted = false,
+    this.QualityCheckCompleted = false,
+    this.CleaningCompleted = false,
+    this.CleaningCompletedDate,
+    this.QualityCheckCompletedDate, this.installationCompletedDate,
     this.prerequisitesCompletedDate,
     this.clientRequirementsCompletedDate,
     this.siteMeasurementCompletedDate,
@@ -82,9 +98,66 @@ class ProjectStageState {
     this.paymentCompletedDate,
     this.modularUnitsCompletedDate,
     this.orderingMaterialCompletedDate,
-    this.materialArrivalCompletedDate,this.ticketsOperationCompleted=false,
+    this.materialArrivalCompletedDate,
     this.ticketsOperationCompletedDate,
+    this.productDeliveryCompletedDate,
   });
+
+  // ✅ ================== ADD THIS FACTORY CONSTRUCTOR ==================
+  factory ProjectStageState.fromJson(Map<String, dynamic> json) {
+    // Helper function to safely parse dates
+    DateTime? _parseDate(String? dateString) {
+      return dateString == null ? null : DateTime.tryParse(dateString);
+    }
+
+    return ProjectStageState(
+      projectId: json['projectId'] ?? '',
+      currentStage: json['currentStage'] ?? 0,
+      selectedPrerequisites: Map<String, bool>.from(json['selectedPrerequisites'] ?? {}),
+      prerequisitesData: Map<String, dynamic>.from(json['prerequisitesData'] ?? {}),
+      siteMeasurementFiles: List<String>.from(json['siteMeasurementFiles'] ?? []),
+      designRooms: List<Map<String, dynamic>>.from(json['designRooms'] ?? []),
+      clientRequirements: Map<String, dynamic>.from(json['clientRequirements'] ?? {}),
+      projectWorkers: List<Map<String, dynamic>>.from(json['projectWorkers'] ?? []),
+      projectClients: List<Map<String, dynamic>>.from(json['projectClients'] ?? []),
+      techConsultationData: Map<String, dynamic>.from(json['techConsultationData'] ?? {}),
+      workScheduleData: Map<String, dynamic>.from(json['workScheduleData'] ?? {}),
+
+      // --- FIX: Add '?? false' to all boolean fields to prevent the null error ---
+      prerequisitesCompleted: json['prerequisitesCompleted'] ?? false,
+      clientRequirementsCompleted: json['clientRequirementsCompleted'] ?? false,
+      siteMeasurementCompleted: json['siteMeasurementCompleted'] ?? false,
+      sampleDesignCompleted: json['sampleDesignCompleted'] ?? false,
+      workScheduleCompleted: json['workScheduleCompleted'] ?? false,
+      techConsultationCompleted: json['techConsultationCompleted'] ?? false,
+      ticketsOperationCompleted: json['ticketsOperationCompleted'] ?? false,
+      paymentCompleted: json['paymentCompleted'] ?? false,
+      modularUnitsCompleted: json['modularUnitsCompleted'] ?? false,
+      orderingMaterialCompleted: json['orderingMaterialCompleted'] ?? false,
+      materialArrivalCompleted: json['materialArrivalCompleted'] ?? false,
+      productDeliveryCompleted: json['productDeliveryCompleted'] ?? false,
+      installationCompleted: json['installationCompleted'] ?? false,
+      QualityCheckCompleted: json['QualityCheckCompleted'] ?? false,
+      CleaningCompleted: json['CleaningCompleted'] ?? false,
+      // Safely parse all date fields
+      prerequisitesCompletedDate: _parseDate(json['prerequisitesCompletedDate']),
+      clientRequirementsCompletedDate: _parseDate(json['clientRequirementsCompletedDate']),
+      siteMeasurementCompletedDate: _parseDate(json['siteMeasurementCompletedDate']),
+      sampleDesignCompletedDate: _parseDate(json['sampleDesignCompletedDate']),
+      workScheduleCompletedDate: _parseDate(json['workScheduleCompletedDate']),
+      techConsultationCompletedDate: _parseDate(json['techConsultationCompletedDate']),
+      paymentCompletedDate: _parseDate(json['paymentCompletedDate']),
+      modularUnitsCompletedDate: _parseDate(json['modularUnitsCompletedDate']),
+      orderingMaterialCompletedDate: _parseDate(json['orderingMaterialCompletedDate']),
+      materialArrivalCompletedDate: _parseDate(json['materialArrivalCompletedDate']),
+      ticketsOperationCompletedDate: _parseDate(json['ticketsOperationCompletedDate']),
+      productDeliveryCompletedDate: _parseDate(json['productDeliveryCompletedDate']),
+      installationCompletedDate: _parseDate(json['installationCompletedDate']),
+      CleaningCompletedDate: _parseDate(json['CleaningCompletedDate']),
+      QualityCheckCompletedDate: _parseDate(json['QualityCheckCompletedDate'])
+    );
+  }
+  // ✅ ================== END OF ADDED CODE ==================
 
   ProjectStageState copyWith({
     String? projectId,
@@ -104,10 +177,18 @@ class ProjectStageState {
     bool? sampleDesignCompleted,
     bool? workScheduleCompleted,
     bool? techConsultationCompleted,
+    bool? ticketsOperationCompleted,
     bool? paymentCompleted,
     bool? modularUnitsCompleted,
     bool? orderingMaterialCompleted,
     bool? materialArrivalCompleted,
+    bool? productDeliveryCompleted,
+    bool? installationCompleted,
+    bool? CleaningCompleted,
+    bool? QualityCheckCompleted,
+    DateTime? installationCompletedDate,
+    DateTime? CleaningCompletedDate,
+    DateTime? QualityCheckCompletedDate,
     DateTime? prerequisitesCompletedDate,
     DateTime? clientRequirementsCompletedDate,
     DateTime? siteMeasurementCompletedDate,
@@ -118,11 +199,14 @@ class ProjectStageState {
     DateTime? modularUnitsCompletedDate,
     DateTime? orderingMaterialCompletedDate,
     DateTime? materialArrivalCompletedDate,
+    DateTime? ticketsOperationCompletedDate,
+    DateTime? productDeliveryCompletedDate,
   }) {
     return ProjectStageState(
       projectId: projectId ?? this.projectId,
       currentStage: currentStage ?? this.currentStage,
-      selectedPrerequisites: selectedPrerequisites ?? this.selectedPrerequisites,
+      selectedPrerequisites:
+      selectedPrerequisites ?? this.selectedPrerequisites,
       prerequisitesData: prerequisitesData ?? this.prerequisitesData,
       siteMeasurementFiles: siteMeasurementFiles ?? this.siteMeasurementFiles,
       designRooms: designRooms ?? this.designRooms,
@@ -131,27 +215,61 @@ class ProjectStageState {
       projectClients: projectClients ?? this.projectClients,
       techConsultationData: techConsultationData ?? this.techConsultationData,
       workScheduleData: workScheduleData ?? this.workScheduleData,
-      prerequisitesCompleted: prerequisitesCompleted ?? this.prerequisitesCompleted,
-      clientRequirementsCompleted: clientRequirementsCompleted ?? this.clientRequirementsCompleted,
-      siteMeasurementCompleted: siteMeasurementCompleted ?? this.siteMeasurementCompleted,
-      sampleDesignCompleted: sampleDesignCompleted ?? this.sampleDesignCompleted,
-      workScheduleCompleted: workScheduleCompleted ?? this.workScheduleCompleted,
-      techConsultationCompleted: techConsultationCompleted ?? this.techConsultationCompleted,
-      ticketsOperationCompleted: ticketsOperationCompleted ?? this.ticketsOperationCompleted,
+      prerequisitesCompleted:
+      prerequisitesCompleted ?? this.prerequisitesCompleted,
+      clientRequirementsCompleted:
+      clientRequirementsCompleted ?? this.clientRequirementsCompleted,
+      siteMeasurementCompleted:
+      siteMeasurementCompleted ?? this.siteMeasurementCompleted,
+      sampleDesignCompleted:
+      sampleDesignCompleted ?? this.sampleDesignCompleted,
+      workScheduleCompleted:
+      workScheduleCompleted ?? this.workScheduleCompleted,
+      techConsultationCompleted:
+      techConsultationCompleted ?? this.techConsultationCompleted,
+      ticketsOperationCompleted:
+      ticketsOperationCompleted ?? this.ticketsOperationCompleted,
       paymentCompleted: paymentCompleted ?? this.paymentCompleted,
-      modularUnitsCompleted: modularUnitsCompleted ?? this.modularUnitsCompleted,
-      orderingMaterialCompleted: orderingMaterialCompleted ?? this.orderingMaterialCompleted,
-      materialArrivalCompleted: materialArrivalCompleted ?? this.materialArrivalCompleted,
-      prerequisitesCompletedDate: prerequisitesCompletedDate ?? this.prerequisitesCompletedDate,
-      clientRequirementsCompletedDate: clientRequirementsCompletedDate ?? this.clientRequirementsCompletedDate,
-      siteMeasurementCompletedDate: siteMeasurementCompletedDate ?? this.siteMeasurementCompletedDate,
-      sampleDesignCompletedDate: sampleDesignCompletedDate ?? this.sampleDesignCompletedDate,
-      workScheduleCompletedDate: workScheduleCompletedDate ?? this.workScheduleCompletedDate,
-      techConsultationCompletedDate: techConsultationCompletedDate ?? this.techConsultationCompletedDate,
-      paymentCompletedDate: paymentCompletedDate ?? this.paymentCompletedDate,
-      modularUnitsCompletedDate: modularUnitsCompletedDate ?? this.modularUnitsCompletedDate,
-      orderingMaterialCompletedDate: orderingMaterialCompletedDate ?? this.orderingMaterialCompletedDate,
-      materialArrivalCompletedDate: materialArrivalCompletedDate ?? this.materialArrivalCompletedDate,
+      modularUnitsCompleted:
+      modularUnitsCompleted ?? this.modularUnitsCompleted,
+      orderingMaterialCompleted:
+      orderingMaterialCompleted ?? this.orderingMaterialCompleted,
+      materialArrivalCompleted:
+      materialArrivalCompleted ?? this.materialArrivalCompleted,
+      productDeliveryCompleted:
+      productDeliveryCompleted ?? this.productDeliveryCompleted,
+      prerequisitesCompletedDate:
+      prerequisitesCompletedDate ?? this.prerequisitesCompletedDate,
+      clientRequirementsCompletedDate:
+      clientRequirementsCompletedDate ??
+          this.clientRequirementsCompletedDate,
+      siteMeasurementCompletedDate:
+      siteMeasurementCompletedDate ?? this.siteMeasurementCompletedDate,
+      sampleDesignCompletedDate:
+      sampleDesignCompletedDate ?? this.sampleDesignCompletedDate,
+      workScheduleCompletedDate:
+      workScheduleCompletedDate ?? this.workScheduleCompletedDate,
+      techConsultationCompletedDate:
+      techConsultationCompletedDate ??
+          this.techConsultationCompletedDate,
+      paymentCompletedDate:
+      paymentCompletedDate ?? this.paymentCompletedDate,
+      modularUnitsCompletedDate:
+      modularUnitsCompletedDate ?? this.modularUnitsCompletedDate,
+      orderingMaterialCompletedDate: orderingMaterialCompletedDate ??
+          this.orderingMaterialCompletedDate,
+      materialArrivalCompletedDate:
+      materialArrivalCompletedDate ?? this.materialArrivalCompletedDate,
+      ticketsOperationCompletedDate:
+      ticketsOperationCompletedDate ?? this.ticketsOperationCompletedDate,
+      productDeliveryCompletedDate:
+      productDeliveryCompletedDate ?? this.productDeliveryCompletedDate,
+      installationCompleted: installationCompleted ?? this.installationCompleted,
+      installationCompletedDate: installationCompletedDate ?? this.installationCompletedDate,
+      QualityCheckCompleted: QualityCheckCompleted ?? this.QualityCheckCompleted,
+      QualityCheckCompletedDate: QualityCheckCompletedDate ?? this.QualityCheckCompletedDate,
+      CleaningCompleted: CleaningCompleted ?? this.CleaningCompleted,
+      CleaningCompletedDate: CleaningCompletedDate ?? this.CleaningCompletedDate,
     );
   }
 }

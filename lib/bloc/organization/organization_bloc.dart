@@ -2,8 +2,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 
-import '../../models/organization.dart';
-import '../../services/api_service_auth.dart';
+import 'package:vertical_living/models/organization.dart';
+import 'package:vertical_living/services/core/api_service_auth.dart';
 import 'organization_event.dart';
 import 'organization_state.dart';
 

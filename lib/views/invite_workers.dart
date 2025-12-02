@@ -3,17 +3,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:vertical_living/widgets/project_detail_page_drawer.dart';
-import '../bloc/project/project_bloc.dart';
-import '../bloc/project/project_event.dart';
-import '../bloc/project/project_state.dart';
-import '../bloc/project_stage/project_stage_bloc.dart';
-import '../bloc/project_stage/project_stage_event.dart';
-import '../bloc/project_stage/project_stage_state.dart';
-import '../models/organization.dart';
-import '../models/project.dart';
-import '../models/user_role.dart';
-import '../utiils/responsive_helper.dart';
-import '../utiils/toast_helper.dart';
+import 'package:vertical_living/bloc/project/project_bloc.dart';
+import 'package:vertical_living/bloc/project/project_event.dart';
+import 'package:vertical_living/bloc/project/project_state.dart';
+import 'package:vertical_living/bloc/project_stage/project_stage_bloc.dart';
+import 'package:vertical_living/bloc/project_stage/project_stage_event.dart';
+import 'package:vertical_living/bloc/project_stage/project_stage_state.dart';
+import 'package:vertical_living/models/organization.dart';
+import 'package:vertical_living/models/project.dart';
+import 'package:vertical_living/models/user_role.dart';
+import 'package:vertical_living/utils/responsive_helper.dart';
+import 'package:vertical_living/utils/toast_helper.dart';
 
 
 class InviteWorkersPage extends StatefulWidget {

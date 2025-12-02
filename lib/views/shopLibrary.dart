@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:vertical_living/views/shopdetailsPage.dart';
+import 'package:vertical_living/models/user_role.dart';
+import 'package:vertical_living/services/core/api_service_auth.dart';
 
-import '../models/user_role.dart';
-import '../services/api_service_auth.dart';
-import '../services/shop_library_service.dart';
+import '../services/core/shop_library_service.dart';
+import 'common/shopdetailsPage.dart';
 // For getCurrentUserRole
 
 class ShopLibraryPage extends StatefulWidget {
