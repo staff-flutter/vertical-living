@@ -5,12 +5,12 @@ import 'package:open_filex/open_filex.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:path_provider/path_provider.dart';
 import 'dart:io';
-import '../services/api_service_auth.dart';
-import '../services/reference_Design_apis.dart';
-import '../services/work_schedule_apis.dart';
-import '../utiils/toast_helper.dart';
+import 'package:vertical_living/services/core/api_service_auth.dart';
+import 'package:vertical_living/services/design/reference_Design_apis.dart';
+import 'package:vertical_living/services/work/work_schedule_apis.dart';
+import 'package:vertical_living/utils/toast_helper.dart';
 import 'dart:async';
-import '../widgets/safe_network_image.dart';
+import 'package:vertical_living/widgets/safe_network_image.dart';
 
 class ReferenceDesignsPage extends StatefulWidget {
   final String organizationId;
@@ -34,7 +34,6 @@ class _ReferenceDesignsPageState extends State<ReferenceDesignsPage> {
     super.initState();
     _service = ReferenceDesignService(ApiService.dio);
     _loadImages();
-    
 
   }
 
@@ -42,49 +41,42 @@ class _ReferenceDesignsPageState extends State<ReferenceDesignsPage> {
     setState(() => _loading = true);
     try {
       final response = await _service.getReferenceImages(organizationId: widget.organizationId);
-      print('=== Load Images Response ===');
-      print('Full Response: ${response.data}');
-      print('Response Type: ${response.data.runtimeType}');
-      
+
       if (response.data['ok'] == true) {
         final data = response.data['data'];
-        print('Data field: $data');
-        print('Data type: ${data.runtimeType}');
-        
+
         List<Map<String, dynamic>> loadedImages = [];
         List<Map<String, dynamic>> loadedPdfs = [];
         
         if (data is Map) {
-          print('Data is Map, checking for referenceImages field');
+          
           if (data['referenceImages'] is List) {
-            print('Found referenceImages list with ${(data['referenceImages'] as List).length} items');
+            
             final allFiles = List<Map<String, dynamic>>.from(data['referenceImages']);
             loadedImages = allFiles.where((file) => _isImageFile(file['url'] ?? '')).toList();
             loadedPdfs = allFiles.where((file) => _isPdfFile(file['url'] ?? '')).toList();
           } else if (data['uploads'] is List) {
-            print('Found uploads list with ${(data['uploads'] as List).length} items');
+            
             final allFiles = List<Map<String, dynamic>>.from(data['uploads']);
             loadedImages = allFiles.where((file) => _isImageFile(file['url'] ?? '')).toList();
             loadedPdfs = allFiles.where((file) => _isPdfFile(file['url'] ?? '')).toList();
           }
         } else if (data is List) {
-          print('Data is List with ${data.length} items');
+          
           final allFiles = List<Map<String, dynamic>>.from(data);
           loadedImages = allFiles.where((file) => _isImageFile(file['url'] ?? '')).toList();
           loadedPdfs = allFiles.where((file) => _isPdfFile(file['url'] ?? '')).toList();
         }
-        
-        print('Setting ${loadedImages.length} images and ${loadedPdfs.length} PDFs to state');
+
         setState(() {
           images = loadedImages;
           pdfs = loadedPdfs;
         });
       } else {
-        print('Response ok is not true');
+        
       }
     } catch (e, stackTrace) {
-      print('Load Images Error: $e');
-      print('Stack trace: $stackTrace');
+
       ToastHelper.showError('Failed to load images');
     } finally {
       setState(() => _loading = false);
@@ -120,13 +112,13 @@ class _ReferenceDesignsPageState extends State<ReferenceDesignsPage> {
     setState(() => _uploading = true);
     try {
       final multipartFiles = await Future.wait(files.map((f) => MultipartFile.fromFile(f.path!, filename: f.name)));
-      print('Uploading ${multipartFiles.length} ${isPdf ? 'PDFs' : 'images'} with tags: $categories');
+      
       final response = await _service.uploadReferenceImages(
         organizationId: widget.organizationId,
         files: multipartFiles,
         tags: categories.isEmpty ? ['general'] : categories,
       );
-      print('Upload Response: ${response.data}');
+      
       if (response.data['ok'] == true) {
         ToastHelper.showSuccess('${isPdf ? 'PDFs' : 'Images'} uploaded successfully');
         setState(() => categories.clear());
@@ -137,7 +129,7 @@ class _ReferenceDesignsPageState extends State<ReferenceDesignsPage> {
         ToastHelper.showError(response.data['message'] ?? 'Upload failed');
       }
     } catch (e) {
-      print('Upload Error: $e');
+      
       ToastHelper.showError('Failed to upload images');
     } finally {
       setState(() => _uploading = false);
@@ -152,67 +144,26 @@ class _ReferenceDesignsPageState extends State<ReferenceDesignsPage> {
         // Force immediate refresh
         await Future.delayed(Duration(milliseconds: 300));
         await _loadImages();
-      }
-    } catch (e) {
-      ToastHelper.showError('Failed to delete file');
-    }
-  }
-
-  Future<void> _viewPdf(String url, String fileName) async {
-    try {
-      print('📄 VIEW PDF DEBUG:');
-      print('  - URL: $url');
-      print('  - File Name: $fileName');
-      print('  - Platform: ${Platform.operatingSystem}');
-      
-      ToastHelper.showSuccess('Opening PDF...');
-      final uri = Uri.parse(url);
-      print('  - Parsed URI: $uri');
-      
-      final canLaunch = await canLaunchUrl(uri);
-      print('  - Can launch URL: $canLaunch');
-      
-      if (canLaunch) {
-        print('  - Launching URL in external app...');
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-        print('  - ✅ PDF opened successfully');
       } else {
-        print('  - ❌ Cannot launch URL');
-        ToastHelper.showError('Cannot open PDF');
+        final errorMessage = response.data['message'] ?? 'Failed to delete file';
+        ToastHelper.showError(errorMessage);
       }
     } catch (e) {
-      print('  - ❌ PDF view error: $e');
-      ToastHelper.showError('Failed to open PDF');
+      final errorMessage = e is Exception ? e.toString().replaceFirst('Exception: ', '') : 'Failed to delete file';
+      ToastHelper.showError(errorMessage);
     }
   }
 
-  Future<void> _downloadPdf(String url, String fileName) async {
+  Future<void> _viewPdf(String url, String fileName) async => _openPdf(url);
+
+  Future<void> _downloadPdf(String url, [String? fileName]) async {
     try {
-      print('📥 DOWNLOAD PDF DEBUG:');
-      print('  - URL: $url');
-      print('  - File Name: $fileName');
       
-      ToastHelper.showSuccess('Getting download URL...');
+      ToastHelper.showSuccess('Starting download...');
       
-      // Extract key from URL for download API
-      final uri = Uri.parse(url);
-      final key = uri.pathSegments.last;
-      print('  - Extracted key: $key');
-      
-      // Get download URL from API
-      final downloadResponse = await WorkScheduleService.getDownloadUrl(key);
-      if (!downloadResponse.success) {
-        ToastHelper.showError('Failed to get download URL');
-        return;
-      }
-      
-      final downloadUrl = downloadResponse.data?['url'] ?? url;
-      print('  - Download URL: $downloadUrl');
-      
-      ToastHelper.showSuccess('Downloading PDF...');
       final dio = Dio();
+      final finalFileName = fileName ?? 'document_${DateTime.now().millisecondsSinceEpoch}.pdf';
       
-      // Use Downloads directory for mobile
       Directory? dir;
       if (Platform.isAndroid) {
         dir = Directory('/storage/emulated/0/Download');
@@ -223,36 +174,51 @@ class _ReferenceDesignsPageState extends State<ReferenceDesignsPage> {
         dir = await getApplicationDocumentsDirectory();
       }
       
-      final filePath = '${dir!.path}/$fileName';
-      print('  - Download path: $filePath');
-      
-      await dio.download(downloadUrl, filePath);
+      final filePath = '${dir!.path}/$finalFileName';
+
+      await dio.download(url, filePath);
       ToastHelper.showSuccess('PDF downloaded successfully');
       
       // Try to open the downloaded file
       final result = await OpenFilex.open(filePath);
       if (result.type != ResultType.done) {
-        ToastHelper.showError('PDF downloaded but cannot open automatically');
+        
+        ToastHelper.showError('PDF downloaded but cannot open: ${result.message}');
       }
     } catch (e) {
-      print('  - ❌ PDF download error: $e');
-      ToastHelper.showError('Failed to download PDF');
+      
+      ToastHelper.showError('Failed to download PDF: ${e.toString()}');
+    }
+  }
+
+  Future<void> _openPdf(String url) async {
+    try {
+      
+      final uri = Uri.parse(url);
+      
+      if (await canLaunchUrl(uri)) {
+        final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+        if (launched) {
+          ToastHelper.showSuccess('PDF opened');
+        } else {
+          ToastHelper.showError('Failed to open PDF');
+        }
+      } else {
+        ToastHelper.showError('Cannot open PDF - no app available');
+      }
+    } catch (e) {
+      
+      ToastHelper.showError('Failed to open PDF: ${e.toString()}');
     }
   }
 
   void _openImageGallery(int initialIndex) {
-    print('🖼️ IMAGE GALLERY DEBUG:');
-    print('  - Initial index: $initialIndex');
-    print('  - Total images: ${images.length}');
-    
+
     final imageUrls = images.map((img) => img['url']?.toString() ?? '').where((url) => url.isNotEmpty).toList();
     final imageTitles = images.map((img) => img['name']?.toString() ?? 'Reference Image ${images.indexOf(img) + 1}').toList();
-    
-    print('  - Valid image URLs: ${imageUrls.length}');
-    print('  - Image URLs: $imageUrls');
-    
+
     if (imageUrls.isNotEmpty) {
-      print('  - Opening gallery modal...');
+      
       ToastHelper.showSuccess('Opening image gallery');
       showModalBottomSheet(
         context: context,
@@ -454,8 +420,7 @@ class _ReferenceDesignsPageState extends State<ReferenceDesignsPage> {
                                       image['url'] ?? '',
                                       fit: BoxFit.cover,
                                       errorBuilder: (context, error, stackTrace) {
-                                        print('Image load error: $error');
-                                        print('Image URL: ${image['url']}');
+
                                         return Container(
                                           color: Colors.grey[300],
                                           child: Column(
@@ -540,7 +505,7 @@ class _ReferenceDesignsPageState extends State<ReferenceDesignsPage> {
                         itemBuilder: (context, index) {
                           final pdf = pdfs[index];
                           final pdfId = pdf['_id']?.toString() ?? '';
-                          final fileName = pdf['name']?.toString() ?? 'Document ${index + 1}.pdf';
+                          final fileName = pdf['fileName']?.toString() ?? pdf['name']?.toString() ?? 'Document ${index + 1}.pdf';
                           final url = pdf['url']?.toString() ?? '';
                           
                           return Container(
@@ -574,20 +539,12 @@ class _ReferenceDesignsPageState extends State<ReferenceDesignsPage> {
                                   ),
                                 ),
                                 IconButton(
-                                  onPressed: () {
-                                    print('🔍 VIEW button pressed for: $fileName');
-                                    ToastHelper.showSuccess('View button clicked');
-                                    _viewPdf(url, fileName);
-                                  },
+                                  onPressed: url.isEmpty ? null : () => _openPdf(url),
                                   icon: Icon(Icons.visibility, color: Colors.blue.shade600),
                                   tooltip: 'View PDF',
                                 ),
                                 IconButton(
-                                  onPressed: () {
-                                    print('📥 DOWNLOAD button pressed for: $fileName');
-                                    ToastHelper.showSuccess('Download button clicked');
-                                    _downloadPdf(url, fileName);
-                                  },
+                                  onPressed: url.isEmpty ? null : () => _downloadPdf(url, fileName),
                                   icon: Icon(Icons.download, color: Colors.green.shade600),
                                   tooltip: 'Download PDF',
                                 ),

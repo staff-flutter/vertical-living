@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:vertical_living/views/reference_designs.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../utiils/responsive_helper.dart';
-import '../services/api_service_auth.dart';
-import '../services/shortlist_siteimages.dart';
-import '../utiils/toast_helper.dart';
-import '../widgets/image_gallery_viewer.dart';
-import '../widgets/safe_network_image.dart';
+import 'package:vertical_living/utils/responsive_helper.dart';
+import 'package:vertical_living/services/core/api_service_auth.dart';
+import 'package:vertical_living/services/design/shortlist_siteimages.dart';
+import 'package:vertical_living/utils/toast_helper.dart';
+import 'package:vertical_living/widgets/image_gallery_viewer.dart';
+import 'package:vertical_living/widgets/safe_network_image.dart';
+import 'dart:io';
+import 'package:dio/dio.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:open_filex/open_filex.dart';
 
 class ShortlistingPage extends StatefulWidget {
   final String projectId;
@@ -34,6 +38,7 @@ class _ShortlistingPageState extends State<ShortlistingPage> {
   List<Map<String, dynamic>> _referenceImages = [];
   List<Map<String, dynamic>> _generatedPdfs = [];
   int? _currentSiteIndex;
+  int _currentRefIndex = 0;
   
   final Map<String, Set<String>> _selections = {};
 
@@ -61,7 +66,7 @@ class _ShortlistingPageState extends State<ShortlistingPage> {
         setState(() => _generatedPdfs = List<Map<String, dynamic>>.from(response.data['data'] ?? []));
       }
     } catch (e) {
-      print('Failed to load PDFs: $e');
+      
     }
   }
 
@@ -94,6 +99,7 @@ class _ShortlistingPageState extends State<ShortlistingPage> {
       if (response.data['ok'] == true) {
         setState(() {
           _referenceImages = List<Map<String, dynamic>>.from(response.data['data'] ?? []);
+          _currentRefIndex = 0;
         });
       }
     } catch (e) {
@@ -146,7 +152,7 @@ class _ShortlistingPageState extends State<ShortlistingPage> {
         projectId: widget.projectId,
         selections: selections,
       );
-      print('PDF Response: ${response.data}');
+      
       if (response.data['ok'] == true) {
         ToastHelper.showSuccess('PDF generated successfully');
         await _loadGeneratedPdfs();
@@ -155,7 +161,7 @@ class _ShortlistingPageState extends State<ShortlistingPage> {
         ToastHelper.showError(response.data['message'] ?? 'Failed to generate PDF');
       }
     } catch (e) {
-      print('PDF Error: $e');
+      
       ToastHelper.showError('Error generating PDF');
     } finally {
       setState(() => _submitting = false);
@@ -175,53 +181,54 @@ class _ShortlistingPageState extends State<ShortlistingPage> {
   }
 
   Future<void> _openPdf(String url) async {
-    final uri = Uri.parse(url);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } else {
-      ToastHelper.showError('Cannot open PDF');
+    try {
+      
+      final uri = Uri.parse(url);
+      
+      final launched = await launchUrl(uri, mode: LaunchMode.platformDefault);
+      if (launched) {
+        ToastHelper.showSuccess('PDF opened in browser');
+      } else {
+        ToastHelper.showError('Failed to open PDF');
+      }
+    } catch (e) {
+      
+      ToastHelper.showError('Failed to open PDF: ${e.toString()}');
     }
   }
 
   Future<void> _downloadPdf(String url) async {
-    final uri = Uri.parse(url);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-      ToastHelper.showSuccess('Opening PDF for download');
-    } else {
-      ToastHelper.showError('Cannot download PDF');
-    }
-  }
+    try {
+      
+      ToastHelper.showSuccess('Starting download...');
+      
+      final dio = Dio();
+      final fileName = 'shortlisted_design_${DateTime.now().millisecondsSinceEpoch}.pdf';
+      
+      Directory? dir;
+      if (Platform.isAndroid) {
+        dir = Directory('/storage/emulated/0/Download');
+        if (!await dir.exists()) {
+          dir = await getExternalStorageDirectory();
+        }
+      } else {
+        dir = await getApplicationDocumentsDirectory();
+      }
+      
+      final filePath = '${dir!.path}/$fileName';
 
-  void _openSiteImageGallery(int index) {
-    final urls = _siteImages.map((img) => img['url']?.toString() ?? '').where((url) => url.isNotEmpty).toList();
-    if (urls.isNotEmpty) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => ImageGalleryViewer(
-            imageUrls: urls,
-            initialIndex: index,
-            imageTitles: _siteImages.map((img) => 'Site Image ${_siteImages.indexOf(img) + 1}').toList(),
-          ),
-        ),
-      );
-    }
-  }
-
-  void _openReferenceImageGallery(int index) {
-    final urls = _referenceImages.map((img) => img['url']?.toString() ?? '').where((url) => url.isNotEmpty).toList();
-    if (urls.isNotEmpty) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => ImageGalleryViewer(
-            imageUrls: urls,
-            initialIndex: index,
-            imageTitles: _referenceImages.map((img) => img['name']?.toString() ?? 'Reference Image ${_referenceImages.indexOf(img) + 1}').toList(),
-          ),
-        ),
-      );
+      await dio.download(url, filePath);
+      ToastHelper.showSuccess('PDF downloaded successfully');
+      
+      // Try to open the downloaded file, but don't show error if it fails
+      try {
+        await OpenFilex.open(filePath);
+      } catch (e) {
+        
+      }
+    } catch (e) {
+      
+      ToastHelper.showError('Failed to download PDF: ${e.toString()}');
     }
   }
 
@@ -291,61 +298,83 @@ class _ShortlistingPageState extends State<ShortlistingPage> {
 
             Text('Site Images', style: TextStyle(fontSize: r.getFontSize(14), fontWeight: FontWeight.w800)),
             SizedBox(height: r.getSpacing(8)),
-            SizedBox(
-              height: 110,
+            Container(
+              height: 200,
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFE5E7EB))),
               child: _loadingSite
                   ? const Center(child: CircularProgressIndicator())
                   : _siteImages.isEmpty
-                      ? Container(
-                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFE5E7EB))),
-                          child: const Center(child: Text('No site images')),
-                        )
-                      : ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: _siteImages.length,
-                          separatorBuilder: (_, __) => SizedBox(width: r.getSpacing(8)),
-                          itemBuilder: (_, i) {
-                            final s = _siteImages[i];
-                            final selected = _currentSiteIndex == i;
-                            final count = _selections[s['_id']]?.length ?? 0;
-                            return GestureDetector(
-                              onTap: () => setState(() => _currentSiteIndex = i),
-                              child: Stack(
+                      ? const Center(child: Text('No site images'))
+                      : Stack(
+                          children: [
+                            Center(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: SafeNetworkImage(
+                                  imageUrl: _siteImages[_currentSiteIndex ?? 0]['url'] ?? '',
+                                  width: double.infinity,
+                                  height: 180,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                            ),
+                            if (_siteImages.length > 1) ...[
+                              Positioned(
+                                left: 8,
+                                top: 0,
+                                bottom: 0,
+                                child: Center(
+                                  child: IconButton(
+                                    onPressed: () {
+                                      if (_currentSiteIndex! > 0) {
+                                        setState(() => _currentSiteIndex = _currentSiteIndex! - 1);
+                                      }
+                                    },
+                                    icon: Icon(Icons.arrow_back_ios, color: Colors.white),
+                                    style: IconButton.styleFrom(backgroundColor: Colors.black54),
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                right: 8,
+                                top: 0,
+                                bottom: 0,
+                                child: Center(
+                                  child: IconButton(
+                                    onPressed: () {
+                                      if (_currentSiteIndex! < _siteImages.length - 1) {
+                                        setState(() => _currentSiteIndex = _currentSiteIndex! + 1);
+                                      }
+                                    },
+                                    icon: Icon(Icons.arrow_forward_ios, color: Colors.white),
+                                    style: IconButton.styleFrom(backgroundColor: Colors.black54),
+                                  ),
+                                ),
+                              ),
+                            ],
+                            Positioned(
+                              bottom: 8,
+                              left: 0,
+                              right: 0,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   Container(
-                                    width: 110,
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(color: selected ? const Color(0xFF2563EB) : const Color(0xFFE5E7EB), width: selected ? 2 : 1),
-                                    ),
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(10),
-                                      child: SafeNetworkImage(
-                                        imageUrl: s['url'] ?? '',
-                                        width: 110,
-                                        height: 110,
-                                        fit: BoxFit.cover,
-                                        galleryUrls: _siteImages.map((img) => img['url']?.toString() ?? '').where((url) => url.isNotEmpty).toList(),
-                                        galleryIndex: i,
-                                        galleryTitles: _siteImages.map((img) => 'Site Image ${_siteImages.indexOf(img) + 1}').toList(),
-                                        onTap: () => setState(() => _currentSiteIndex = i),
-                                      ),
-                                    ),
+                                    padding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                                    decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(20)),
+                                    child: Text('${(_currentSiteIndex ?? 0) + 1} / ${_siteImages.length}', style: TextStyle(color: Colors.white, fontSize: 12)),
                                   ),
-                                  if (count > 0)
-                                    Positioned(
-                                      right: 6,
-                                      top: 6,
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                        decoration: BoxDecoration(color: const Color(0xFF2563EB), borderRadius: BorderRadius.circular(20)),
-                                        child: Text('$count', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
-                                      ),
+                                  SizedBox(width: 8),
+                                  if (_selections[_currentSiteId]?.isNotEmpty == true)
+                                    Container(
+                                      padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                      decoration: BoxDecoration(color: const Color(0xFF2563EB), borderRadius: BorderRadius.circular(20)),
+                                      child: Text('${_selections[_currentSiteId]?.length ?? 0} selected', style: TextStyle(color: Colors.white, fontSize: 12)),
                                     ),
                                 ],
                               ),
-                            );
-                          },
+                            ),
+                          ],
                         ),
             ),
 
@@ -354,63 +383,99 @@ class _ShortlistingPageState extends State<ShortlistingPage> {
             Text('Reference Designs', style: TextStyle(fontSize: r.getFontSize(14), fontWeight: FontWeight.w800)),
             SizedBox(height: r.getSpacing(8)),
             Container(
+              height: 250,
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFE5E7EB))),
-              padding: EdgeInsets.all(r.getSpacing(10)),
               child: _loadingRefs
                   ? const Center(child: CircularProgressIndicator())
                   : _referenceImages.isEmpty
-                  ? _buildReferenceDesignsEmpty(r, context) : GridView.builder(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: _referenceImages.length,
-                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 3,
-                            mainAxisSpacing: r.getSpacing(8),
-                            crossAxisSpacing: r.getSpacing(8),
-                            childAspectRatio: 1,
-                          ),
-                          itemBuilder: (_, i) {
-                            final ref = _referenceImages[i];
-                            final refId = ref['_id']?.toString() ?? '';
-                            final sel = _selectedForCurrentSite.contains(refId);
-                            return GestureDetector(
-                              onTap: () => _toggleRef(refId),
-                              child: Stack(
-                                children: [
-                                  Container(
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(color: sel ? const Color(0xFF2563EB) : const Color(0xFFE5E7EB), width: sel ? 2 : 1),
-                                    ),
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(10),
-                                      child: SafeNetworkImage(
-                                        imageUrl: ref['url'] ?? '',
-                                        fit: BoxFit.cover,
-                                        galleryUrls: _referenceImages.map((img) => img['url']?.toString() ?? '').where((url) => url.isNotEmpty).toList(),
-                                        galleryIndex: i,
-                                        galleryTitles: _referenceImages.map((img) => img['name']?.toString() ?? 'Reference Image ${_referenceImages.indexOf(img) + 1}').toList(),
-                                        onTap: () => _toggleRef(refId),
-                                      ),
-                                    ),
-                                  ),
-                                  Positioned(
-                                    right: 6,
-                                    top: 6,
-                                    child: Container(
-                                      padding: const EdgeInsets.all(6),
-                                      decoration: BoxDecoration(
-                                        color: sel ? const Color(0xFF2563EB) : Colors.white,
-                                        borderRadius: BorderRadius.circular(20),
-                                        border: Border.all(color: const Color(0xFFE5E7EB)),
-                                      ),
-                                      child: Icon(Icons.check, size: 14, color: sel ? Colors.white : const Color(0xFF9CA3AF)),
-                                    ),
-                                  ),
-                                ],
+                      ? _buildReferenceDesignsEmpty(r, context)
+                      : Stack(
+                          children: [
+                            Center(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: SafeNetworkImage(
+                                  imageUrl: _referenceImages[_currentRefIndex]['url'] ?? '',
+                                  width: double.infinity,
+                                  height: 200,
+                                  fit: BoxFit.cover,
+                                ),
                               ),
-                            );
-                          },
+                            ),
+                            if (_referenceImages.length > 1) ...[
+                              Positioned(
+                                left: 8,
+                                top: 0,
+                                bottom: 50,
+                                child: Center(
+                                  child: IconButton(
+                                    onPressed: () {
+                                      if (_currentRefIndex > 0) {
+                                        setState(() => _currentRefIndex--);
+                                      }
+                                    },
+                                    icon: Icon(Icons.arrow_back_ios, color: Colors.white),
+                                    style: IconButton.styleFrom(backgroundColor: Colors.black54),
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                right: 8,
+                                top: 0,
+                                bottom: 50,
+                                child: Center(
+                                  child: IconButton(
+                                    onPressed: () {
+                                      if (_currentRefIndex < _referenceImages.length - 1) {
+                                        setState(() => _currentRefIndex++);
+                                      }
+                                    },
+                                    icon: Icon(Icons.arrow_forward_ios, color: Colors.white),
+                                    style: IconButton.styleFrom(backgroundColor: Colors.black54),
+                                  ),
+                                ),
+                              ),
+                            ],
+                            Positioned(
+                              top: 8,
+                              right: 8,
+                              child: GestureDetector(
+                                onTap: () {
+                                  final refId = _referenceImages[_currentRefIndex]['_id']?.toString() ?? '';
+                                  _toggleRef(refId);
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: _selectedForCurrentSite.contains(_referenceImages[_currentRefIndex]['_id']?.toString() ?? '') 
+                                        ? const Color(0xFF2563EB) 
+                                        : Colors.white.withOpacity(0.9),
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(color: const Color(0xFFE5E7EB)),
+                                  ),
+                                  child: Icon(
+                                    Icons.check, 
+                                    size: 16, 
+                                    color: _selectedForCurrentSite.contains(_referenceImages[_currentRefIndex]['_id']?.toString() ?? '') 
+                                        ? Colors.white 
+                                        : const Color(0xFF9CA3AF)
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              bottom: 8,
+                              left: 0,
+                              right: 0,
+                              child: Center(
+                                child: Container(
+                                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                                  decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(20)),
+                                  child: Text('${_currentRefIndex + 1} / ${_referenceImages.length}', style: TextStyle(color: Colors.white, fontSize: 12)),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
             ),
 
@@ -422,7 +487,7 @@ class _ShortlistingPageState extends State<ShortlistingPage> {
                 onPressed: _submitting ? null : _generatePdf,
                 style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
                 icon: _submitting ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : const Icon(Icons.picture_as_pdf),
-                label: Text(_submitting ? 'Generating...' : 'Generate Shortlist PDF'),
+                label: Text(_submitting ? 'Generating...' : 'Generate Shortlist PDF',style: TextStyle(color: Colors.white, fontSize: r.getFontSize(14), fontWeight: FontWeight.w600),),
               ),
             ),
             
@@ -430,13 +495,19 @@ class _ShortlistingPageState extends State<ShortlistingPage> {
               SizedBox(height: r.getSpacing(24)),
               Text('Generated PDFs', style: TextStyle(fontSize: r.getFontSize(14), fontWeight: FontWeight.w800)),
               SizedBox(height: r.getSpacing(8)),
+
               ListView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: _generatedPdfs.length,
                 itemBuilder: (_, i) {
                   final pdf = _generatedPdfs[i];
-                  final pdfUrl = pdf['pdfUrl'] ?? pdf['url'] ?? '';
+
+                  // Handle nested data structure from API response
+                  final pdfData = pdf['pdfLink'];
+                  final name = pdfData['originalName']?.toString() ?? 'Shortlisted PDF ${i + 1}';
+                  final pdfUrl = pdfData['url']?.toString() ?? '';
+
                   return Container(
                     margin: EdgeInsets.only(bottom: r.getSpacing(8)),
                     padding: EdgeInsets.all(r.getSpacing(12)),
@@ -453,7 +524,7 @@ class _ShortlistingPageState extends State<ShortlistingPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Shortlist PDF', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                              Text(name, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                               if (pdf['createdAt'] != null)
                                 Text(pdf['createdAt'].toString().substring(0, 10), style: TextStyle(fontSize: 12, color: Colors.grey)),
                             ],

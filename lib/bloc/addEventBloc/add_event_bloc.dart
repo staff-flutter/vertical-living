@@ -1,5 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../models/work_event.dart';
+import 'package:vertical_living/models/work_event.dart';
 
 class AddEventState {
   final List<WorkEvent> events;

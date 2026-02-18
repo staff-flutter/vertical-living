@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
-import '../models/task.dart';
-import '../views/createReport.dart';
-import '../services/work_report_service.dart';
-import '../utiils/toast_helper.dart';
-import '../utils/image_helper.dart';
+import 'package:vertical_living/models/task.dart';
+import 'package:vertical_living/services/work/work_report_service.dart';
+import 'package:vertical_living/utils/toast_helper.dart';
+import 'package:vertical_living/utils/image_helper.dart';
+import 'package:vertical_living/views/reports/createReport.dart';
 
 class TaskDetailsDialog extends StatefulWidget {
   final Task task;
@@ -29,72 +29,53 @@ class _TaskDetailsDialogState extends State<TaskDetailsDialog> {
   bool _isUploading = false;
 
   Future<void> _pickImages() async {
-    print('📸 TaskDetailsDialog _pickImages() called');
-    print('📸 Starting image picker...');
+
     final List<XFile> images = await _picker.pickMultiImage();
-    print('📸 Selected ${images.length} images');
-    
+
     if (images.isNotEmpty) {
       setState(() => _isUploading = true);
-      print('📤 Starting upload process...');
-      
+
       for (XFile xfile in images) {
-        print('📤 Uploading: ${xfile.name} (${xfile.path})');
-        final response = await WorkReportService.uploadImage(imageFile: File(xfile.path));
-        print('📤 Upload response: success=${response.success}, message=${response.message}');
         
+        final response = await WorkReportService.uploadImage(imageFile: File(xfile.path));
+
         if (response.success && response.data != null) {
-          print('✅ Upload successful: ${response.data!['url']}');
+          
           setState(() {
             _uploadedImages.add({
               'url': response.data!['url'],
               'originalName': xfile.name,
             });
           });
-          print('📸 Total uploaded images: ${_uploadedImages.length}');
+          
         } else {
-          print('❌ Upload failed: ${response.message}');
+          
           ToastHelper.showError('Failed to upload ${xfile.name}');
         }
       }
       
       setState(() => _isUploading = false);
-      print('📤 Upload process completed. Total images: ${_uploadedImages.length}');
+      
     } else {
-      print('📸 No images selected');
+      
     }
   }
 
   void _removeImage(int index) {
-    print('🗑️ Removing image at index $index');
-    print('🗑️ Image being removed: ${_uploadedImages[index]}');
+
     setState(() {
       _uploadedImages.removeAt(index);
     });
-    print('🗑️ Remaining images: ${_uploadedImages.length}');
+    
   }
 
   @override
   Widget build(BuildContext context) {
-    print('🔥 UPDATED TaskDetailsDialog build method called');
-    print('=== TaskDetailsDialog Debug ===');
-    print('Task ID: ${widget.task.id}');
-    print('Task Title: ${widget.task.title}');
-    print('Task Description: ${widget.task.description}');
-    print('Task Status: ${widget.task.status}');
-    print('Task Priority: ${widget.task.priority}');
-    print('Task Due Date: ${widget.task.dueDate}');
-    print('Task Department: ${widget.task.department}');
-    print('Task Project: ${widget.task.project}');
-    print('Task Assigned To: ${widget.task.assignedTo}');
-    print('Project ID: ${widget.projectId}');
-    print('Organization ID: ${widget.organizationId}');
-    print('Uploaded Images Count: ${_uploadedImages.length}');
+
     for (int i = 0; i < _uploadedImages.length; i++) {
-      print('Image $i: ${_uploadedImages[i]}');
+      
     }
-    print('===============================');
-    
+
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Container(

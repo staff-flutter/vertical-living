@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../models/organization.dart';
-import '../models/project.dart';
-import '../models/user_role.dart';
-import '../services/staff assignment service.dart';
-import '../bloc/organization/organization_bloc.dart';
-import '../bloc/organization/organization_event.dart';
-import '../bloc/organization/organization_state.dart';
-import '../utiils/responsive_helper.dart';
-import '../utiils/toast_helper.dart';
+import 'package:vertical_living/models/organization.dart';
+import 'package:vertical_living/models/project.dart';
+import 'package:vertical_living/models/user_role.dart';
+import 'package:vertical_living/bloc/organization/organization_bloc.dart';
+import 'package:vertical_living/bloc/organization/organization_event.dart';
+import 'package:vertical_living/bloc/organization/organization_state.dart';
+import 'package:vertical_living/services/staff/staff assignment service.dart';
+import 'package:vertical_living/utils/responsive_helper.dart';
+import 'package:vertical_living/utils/toast_helper.dart';
 
 class StaffAssignmentWidget extends StatefulWidget {
   final Project project;
@@ -102,7 +102,7 @@ class _StaffAssignmentWidgetState extends State<StaffAssignmentWidget> {
           }
           
           return AlertDialog(
-            title: Text('Assign Staff to ${widget.stageName}'),
+            title: Text(' Assign Staff to ${widget.stageName}'),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -126,34 +126,49 @@ class _StaffAssignmentWidgetState extends State<StaffAssignmentWidget> {
                       labelText: 'Select Staff Member',
                       border: OutlineInputBorder(),
                     ),
-                    selectedItemBuilder: (context) {
-                      return currentStaffList.map((staff) {
-                        final name = staff['staffName'] as String? ?? 'Unknown';
-                        return Text(name);
-                      }).toList();
-                    },
-                    items: currentStaffList.map((staff) {
-                      final name = staff['staffName'] as String? ?? 'Unknown';
-                      final email = staff['email'] as String? ?? '';
-                      return DropdownMenuItem<String>(
-                        value: staff['_id'] as String,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
+                    items: [
+                      // Add "Select Assignment" option
+                      const DropdownMenuItem<String>(
+                        value: 'SELECT_ASSIGNMENT',
+                        child: Row(
                           children: [
+                            Icon(Icons.assignment, color: Colors.grey, size: 20),
+                            SizedBox(width: 8),
                             Text(
-                              name,
-                              style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.black),
+                              'Select Assignment',
+                              style: TextStyle(color: Colors.grey, fontWeight: FontWeight.w600),
                             ),
-                            if (email.isNotEmpty)
-                              Text(
-                                email,
-                                style: const TextStyle(fontSize: 12, color: Colors.grey),
-                              ),
                           ],
                         ),
-                      );
-                    }).toList(),
+                      ),
+                      // Add remove option if staff is currently assigned
+                      // if (widget.assignedStaffId != null)
+                      //   const DropdownMenuItem<String>(
+                      //     value: 'REMOVE_ASSIGNMENT',
+                      //     child: Row(
+                      //       children: [
+                      //         Icon(Icons.remove_circle, color: Colors.red, size: 20),
+                      //         SizedBox(width: 8),
+                      //         Text(
+                      //           'Remove Assignment',
+                      //           style: TextStyle(color: Colors.red, fontWeight: FontWeight.w600),
+                      //         ),
+                      //       ],
+                      //     ),
+                      //   ),
+                      // Add staff members
+                      ...currentStaffList.map((staff) {
+                        final name = staff['staffName'] as String? ?? 'Unknown';
+                        final email = staff['email'] as String? ?? '';
+                        return DropdownMenuItem<String>(
+                          value: staff['_id'] as String,
+                          child: Text(
+                            name,
+                            style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.black),
+                          ),
+                        );
+                      }).toList(),
+                    ],
                     onChanged: (value) {
                       selectedStaffId = value;
                     },
@@ -169,10 +184,14 @@ class _StaffAssignmentWidgetState extends State<StaffAssignmentWidget> {
                 onPressed: () async {
                   if (selectedStaffId != null) {
                     Navigator.pop(ctx);
-                    await _assignStaff(selectedStaffId!);
+                    if (selectedStaffId == 'REMOVE_ASSIGNMENT' || selectedStaffId == 'SELECT_ASSIGNMENT') {
+                      await _removeStaffAssignment();
+                    } else {
+                      await _assignStaff(selectedStaffId!);
+                    }
                   }
                 },
-                child: const Text('Assign'),
+                child: Text((selectedStaffId == 'REMOVE_ASSIGNMENT' || selectedStaffId == 'SELECT_ASSIGNMENT') ? 'Remove' : 'Assign'),
               ),
             ],
           );
@@ -219,6 +238,33 @@ class _StaffAssignmentWidgetState extends State<StaffAssignmentWidget> {
       }
     } catch (e) {
       ToastHelper.showError('Failed to assign staff: $e');
+    }
+  }
+
+  Future<void> _removeStaffAssignment() async {
+    try {
+      final service = StaffAssignmentService();
+      
+      final response = await service.assignStaff(
+        projectId: widget.project.id,
+        staffId: 'null',
+        stageName: widget.stageName,
+        callingUserRole: widget.userRole.name,
+      );
+      
+      if (response.success) {
+        await service.removeStageAssignment(
+          projectId: widget.project.id,
+          stageName: widget.stageName,
+        );
+        
+        widget.onStaffAssigned('', 'Not Assigned');
+        ToastHelper.showSuccess('Staff assignment removed');
+      } else {
+        ToastHelper.showError(response.message);
+      }
+    } catch (e) {
+      ToastHelper.showError('Failed to remove assignment: $e');
     }
   }
 }

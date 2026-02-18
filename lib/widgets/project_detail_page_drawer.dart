@@ -1,30 +1,47 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:vertical_living/views/invite_clients_page.dart';
+import 'package:vertical_living/views/installation_page.dart';
+
 import 'package:vertical_living/views/invite_workers.dart';
-import 'package:vertical_living/views/material_check.dart';
-import 'package:vertical_living/views/modular_units_page.dart';
-import 'package:vertical_living/views/order_material.dart';
-import 'package:vertical_living/views/payment_page.dart';
-import '../services/ticket_service.dart';
-import '../bloc/project_stage/project_stage_bloc.dart';
-import '../bloc/project_stage/project_stage_event.dart';
-import '../bloc/project_stage/project_stage_state.dart';
-import '../models/organization.dart';
-import '../models/project.dart';
-import '../models/project_stage_state.dart';
-import '../models/user_role.dart';
-import '../utiils/responsive_helper.dart';
-import '../utiils/toast_helper.dart';
-import '../views/client_requirments.dart';
-import '../views/prerequisites_page.dart';
-import '../views/sample_design_file_page.dart';
-import '../views/site_measurement_page.dart';
-import '../views/technical_consultation_page.dart';
-import '../views/work_schedule_overview_page.dart';
-import '../widgets/logout_widget.dart';
-import '../widgets/stage_timing_widget.dart';
-import '../widgets/ticket_icon_widget.dart';
+import 'package:vertical_living/views/project/material_check.dart';
+
+import 'package:vertical_living/views/project/order_material.dart';
+
+import 'package:vertical_living/views/project/project_delivery.dart';
+import 'package:vertical_living/views/project/projects_page.dart';
+
+import 'package:vertical_living/bloc/project_stage/project_stage_bloc.dart';
+import 'package:vertical_living/bloc/project_stage/project_stage_event.dart';
+import 'package:vertical_living/bloc/project_stage/project_stage_state.dart';
+import 'package:vertical_living/models/organization.dart';
+import 'package:vertical_living/models/project.dart';
+import 'package:vertical_living/models/project_stage_state.dart';
+import 'package:vertical_living/models/user_role.dart';
+import 'package:vertical_living/utils/responsive_helper.dart';
+import 'package:vertical_living/utils/toast_helper.dart';
+import 'package:vertical_living/views/client/invite_clients.dart';
+// import 'package:vertical_living/views/client_requirments.dart';
+import 'package:vertical_living/views/project/Quality_check_page.dart';
+import 'package:vertical_living/views/project/cleaning_sanitation.dart';
+import 'package:vertical_living/views/project/modular_units_page.dart';
+import 'package:vertical_living/views/project/payment_page.dart';
+import 'package:vertical_living/views/project/prerequisites_page.dart';
+
+// import 'package:vertical_living/views/site_measurement_page.dart';
+// import 'package:vertical_living/views/technical_consultation_page.dart';
+import 'package:vertical_living/views/project/reference_designs_page.dart';
+import 'package:vertical_living/widgets/logout_widget.dart';
+import 'package:vertical_living/widgets/stage_timing_widget.dart';
+import 'package:vertical_living/widgets/ticket_icon_widget.dart';
+
+import '../views/profile/account_data_deletion_page.dart';
+import '../views/profile/privacy_policy_page.dart';
+import '../views/project/client_requirments.dart';
+import '../views/project/sample_design_file_page.dart';
+import '../views/project/site_measurement_page.dart';
+import '../views/project/technical_consultation_page.dart';
+import '../views/schedule/work_schedule_overview_page.dart';
+import 'notification_icon_widget.dart';
 
 class ProjectDetailPageDrawer extends StatefulWidget {
   final Project project;
@@ -53,8 +70,6 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
     context.read<ProjectStageBloc>().add(LoadProjectStage(widget.project.id));
   }
 
-
-
   @override
   Widget build(BuildContext context) {
     final responsive = ResponsiveHelper(context);
@@ -62,6 +77,7 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
     return BlocListener<ProjectStageBloc, ProjectStageBlocState>(
       listener: (context, state) {
         if (state is ProjectStageLoaded) {
+          //DEBUG
           setState(() {
             _stageState = state.stageState;
           });
@@ -81,6 +97,24 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
               child: ListView(
                 padding: EdgeInsets.zero,
                 children: [
+                  // _buildNavItem(
+                  //   context,
+                  //   responsive,
+                  //   'Reference Designs',
+                  //   Icons.photo_library,
+                  //       () {
+                  //     Navigator.pop(context);
+                  //     Navigator.push(
+                  //       context,
+                  //       MaterialPageRoute(
+                  //         builder: (_) => ReferenceDesignsPage(
+                  //           projectId: widget.project.id,
+                  //           organizationId: widget.organization.id,
+                  //         ),
+                  //       ),
+                  //     );
+                  //   },
+                  // ),
                   _buildNavItem(
                     context,
                     responsive,
@@ -137,11 +171,11 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
                     'Prerequisites',
                     Icons.checklist,
                     'prerequisites',
-                    _stageState?.prerequisitesCompleted ?? false,
+                    true,
                     true,
                         () {
                       Navigator.pop(context);
-                      Navigator.pushReplacement(
+                      Navigator.push(
                         context,
                         MaterialPageRoute(
                           builder: (_) => ProjectPrerequisitesPage(
@@ -160,27 +194,17 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
                     'Requirement Form',
                     Icons.assignment,
                     'requirementform',
-                    _stageState?.clientRequirementsCompleted ?? false,
-                    _stageState?.prerequisitesCompleted ?? false,
+                    true,
+                    true,
                         () {
-                      final currentState = ProjectStageBloc.getCurrentState(widget.project.id);
-                      if (currentState?.prerequisitesCompleted != true) {
-                        Navigator.pop(context);
-                        ToastHelper.showError('Please complete Prerequisites first');
-                        return;
-                      }
                       Navigator.pop(context);
-                      Navigator.pushReplacement(
+                      Navigator.push(
                         context,
                         MaterialPageRoute(
                           builder: (_) => ClientRequirementPage(
                             project: widget.project,
                             organization: widget.organization,
                             userRole: widget.userRole,
-                            selectedPrerequisites: currentState?.selectedPrerequisites.entries
-                                .where((e) => e.value)
-                                .map((e) => e.key)
-                                .toList() ?? [],
 
                           ),
                         ),
@@ -193,24 +217,18 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
                     'Site Measurement',
                     Icons.straighten,
                     'sitemeasurement',
-                    _stageState?.siteMeasurementCompleted ?? false,
-                    _stageState?.prerequisitesCompleted ?? false,
+                    true,
+                    true,
                         () {
-                      final currentState = ProjectStageBloc.getCurrentState(widget.project.id);
-                      if (currentState?.prerequisitesCompleted != true) {
-                        Navigator.pop(context);
-                        ToastHelper.showError('Please complete Prerequisites first');
-                        return;
-                      }
+
                       Navigator.pop(context);
-                      Navigator.pushReplacement(
+                      Navigator.push(
                         context,
                         MaterialPageRoute(
                           builder: (_) => SiteMeasurementPage(
                             project: widget.project,
                             organization: widget.organization,
                             userRole: widget.userRole,
-                            prerequisitesCompleted: currentState?.prerequisitesCompleted ?? false,
                           ),
                         ),
                       );
@@ -226,13 +244,13 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
                     _stageState?.siteMeasurementCompleted ?? false,
                         () {
                       final currentState = ProjectStageBloc.getCurrentState(widget.project.id);
-                      if (currentState?.prerequisitesCompleted != true) {
-                        Navigator.pop(context);
-                        ToastHelper.showError('Please complete Prerequisites first');
-                        return;
-                      }
+                      // if (currentState?.siteMeasurementCompleted != true) {
+                      //   Navigator.pop(context);
+                      //   ToastHelper.showError('Cannot proceed: The previous stage is not completed. Please complete the previous stage first.');
+                      //   return;
+                      // }
                       Navigator.pop(context);
-                      Navigator.pushReplacement(
+                      Navigator.push(
                         context,
                         MaterialPageRoute(
                           builder: (_) => SampleDesignFilesPage(
@@ -255,13 +273,8 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
                     _stageState?.sampleDesignCompleted ?? false,
                         () {
                       final currentState = ProjectStageBloc.getCurrentState(widget.project.id);
-                      if (currentState?.prerequisitesCompleted != true) {
-                        Navigator.pop(context);
-                        ToastHelper.showError('Please complete Prerequisites first');
-                        return;
-                      }
                       Navigator.pop(context);
-                      Navigator.pushReplacement(
+                      Navigator.push(
                         context,
                         MaterialPageRoute(
                           builder: (_) => WorkScheduleOverviewPage(
@@ -280,25 +293,19 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
                     'Technical Consultant',
                     Icons.engineering,
                     'technicalconsultation',
-                    _stageState?.techConsultationCompleted ?? false,
-                    _stageState?.workScheduleCompleted ?? false,
+                    true,
+                    true,
                         () {
-                      final currentState = ProjectStageBloc.getCurrentState(widget.project.id);
-                      if (currentState?.prerequisitesCompleted != true) {
-                        Navigator.pop(context);
-                        ToastHelper.showError('Please complete Prerequisites first');
-                        return;
-                      }
+
                       Navigator.pop(context);
-                      Navigator.pushReplacement(
+                      Navigator.push(
                         context,
                         MaterialPageRoute(
                           builder: (_) => TechnicalConsultationPage(
                             project: widget.project,
                             organization: widget.organization,
                             userRole: widget.userRole,
-                            workScheduleCompleted: currentState?.workScheduleCompleted ?? false,
-                          ),
+                             ),
                         ),
                       );
                     },
@@ -310,8 +317,8 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
                     'Payment Stage',
                     Icons.payment,
                     'payment',
-                    _stageState?.paymentCompleted ?? false,
-                    _stageState?.techConsultationCompleted ?? false,
+                    true,
+                    true,
                         () {
                       // final currentState = ProjectStageBloc.getCurrentState(widget.project.id);
                       // if (currentState?.techConsultationCompleted != true) {
@@ -320,7 +327,7 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
                       //   return;
                       // }
                       Navigator.pop(context);
-                      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_)=>
+                      Navigator.push(context, MaterialPageRoute(builder: (_)=>
                       PaymentPage(project: widget.project,
                           organization: widget.organization,
                           userRole: widget.userRole)
@@ -333,17 +340,12 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
                     'Modular Units',
                     Icons.view_module,
                     'modularunits',
-                    _stageState?.modularUnitsCompleted ?? false,
-                    _stageState?.paymentCompleted ?? false,
+                    true,
+                    true,
                         () {
-                      final currentState = ProjectStageBloc.getCurrentState(widget.project.id);
-                      if (currentState?.paymentCompleted != true) {
-                        Navigator.pop(context);
-                        ToastHelper.showError('Please complete Payment Stage first');
-                        return;
-                      }
+
                       Navigator.pop(context);
-                      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_)=>
+                      Navigator.push(context, MaterialPageRoute(builder: (_)=>
                           ModularUnitsPage(project: widget.project,
                               organization: widget.organization,
                               userRole: widget.userRole)
@@ -357,17 +359,52 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
                     Icons.shopping_cart,
                     'orderingmaterial',
                     _stageState?.orderingMaterialCompleted ?? false,
-                    _stageState?.modularUnitsCompleted ?? false,
+                    true,
                         () {
-                      final currentState = ProjectStageBloc.getCurrentState(widget.project.id);
-                      if (currentState?.modularUnitsCompleted != true) {
-                        Navigator.pop(context);
-                        ToastHelper.showError('Please complete Modular Units first');
-                        return;
-                      }
                       Navigator.pop(context);
-                      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_)=>
-                          OrderMaterialPage(project: widget.project,
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => OrderMaterialPage(
+                            project: widget.project,
+                            organization: widget.organization,
+                            userRole: widget.userRole,
+                            paymentCompleted: true,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+
+                  _buildStageNavItem(
+                    context,
+                    responsive,
+                    'Material Arrival',
+                    Icons.local_shipping,
+                    'materialarrival',
+                    _stageState?.materialArrivalCompleted ?? false,
+                    true,
+                        () {
+                      Navigator.pop(context);
+                      Navigator.push(context, MaterialPageRoute(builder: (_)=>
+                          MaterialCheckPage(project: widget.project,
+                              organization: widget.organization,
+                              userRole: widget.userRole,ordermaterailCompleted: true)
+                      ));
+                    },
+                  ),
+                  _buildStageNavItem(
+                    context,
+                    responsive,
+                    'Installation & Execution',
+                    Icons.view_module,
+                    'installationpage',
+                    _stageState?.installationCompleted ?? false,
+                    true,
+                        () {
+                      Navigator.pop(context);
+                      Navigator.push(context, MaterialPageRoute(builder: (_)=>
+                          InstallationPage(project: widget.project,
                               organization: widget.organization,
                               userRole: widget.userRole)
                       ));
@@ -376,96 +413,133 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
                   _buildStageNavItem(
                     context,
                     responsive,
-                    'Material Arrival',
-                    Icons.local_shipping,
-                    'materialarrival',
-                    _stageState?.materialArrivalCompleted ?? false,
-                    _stageState?.orderingMaterialCompleted ?? false,
+                    'Quality Check',
+                    Icons.check_circle,
+                    'qualityCheck',
+                    true,
+                    true,
                         () {
-                      final currentState = ProjectStageBloc.getCurrentState(widget.project.id);
-                      if (currentState?.orderingMaterialCompleted != true) {
-                        Navigator.pop(context);
-                        ToastHelper.showError('Please complete Ordering Material first');
-                        return;
-                      }
+
                       Navigator.pop(context);
-                      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_)=>
-                          MaterialCheckPage(project: widget.project,
+                      Navigator.push(context, MaterialPageRoute(builder: (_)=>
+                          QualityCheckOverviewPage(project: widget.project,
                               organization: widget.organization,
                               userRole: widget.userRole)
                       ));
                     },
                   ),
-                  _buildNavItem(
+                  _buildStageNavItem(
                     context,
                     responsive,
-                    'Installation & Execution',
-                    Icons.view_module,
+                    'Cleaning And Sanitation',
+                    Icons.cleaning_services_outlined,
+                    'cleaning',
+                    _stageState?.CleaningCompleted ?? false,
+                    _stageState?.QualityCheckCompleted ?? false,
                         () {
+                      final currentState = ProjectStageBloc.getCurrentState(widget.project.id);
+
                       Navigator.pop(context);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Modular Units coming soon')),
-                      );
+                      Navigator.push(context, MaterialPageRoute(builder: (_)=>
+                          CleaningOverviewPage(project: widget.project,
+                              organization: widget.organization,
+                              userRole: widget.userRole)
+                      ));
                     },
                   ),
-                  _buildNavItem(
-                    context,
-                    responsive,
-                    'Quality Check',
-                    Icons.high_quality_outlined,
-                        () {
-                      Navigator.pop(context);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Modular Units coming soon')),
-                      );
-                    },
-                  ),
-                  _buildNavItem(
-                    context,
-                    responsive,
-                    'Cleaning and Sanitation',
-                    Icons.cleaning_services,
-                        () {
-                      Navigator.pop(context);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Modular Units coming soon')),
-                      );
-                    },
-                  ),
-                  _buildNavItem(
+                  _buildStageNavItem(
                     context,
                     responsive,
                     'Project Delivery',
-                    Icons.delivery_dining_outlined,
+                    Icons.production_quantity_limits_sharp,
+                    'project',
+                    _stageState?.productDeliveryCompleted ?? false,
+                    _stageState?.CleaningCompleted ?? false,
                         () {
+                      final currentState = ProjectStageBloc.getCurrentState(widget.project.id);
+
                       Navigator.pop(context);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Modular Units coming soon')),
-                      );
+                      Navigator.push(context, MaterialPageRoute(builder: (_)=>
+                          ProjectDeliveryPage(project: widget.project,
+
+                              userRole: widget.userRole, organizationId: widget.organization,)
+                      ));
                     },
                   ),
+
                 ],
               ),
             ),
             const Divider(height: 1),
 
             // Ticket Icon Button - Available for all user roles
-            TicketIconWidget(
-              organizationId: widget.organization.id,
-              organization: widget.organization,
-              userRole: widget.userRole,
-              project: widget.project,
+            // TicketIconWidget(
+            //   organizationId: widget.organization.id,
+            //   organization: widget.organization,
+            //   userRole: widget.userRole,
+            //   project: widget.project,
+            // ),
+            Row(
+              children: [
+                Expanded(
+                  child: TicketIconWidget(
+                      organizationId: widget.organization.id,
+                      organization: widget.organization,
+                      userRole: widget.userRole,
+                      project: widget.project,
+                    //
+                  ),
+                ),
+                Expanded(
+                    child: TextButton(
+                      onPressed: (){
+                        Navigator.pop(context);
+                        Navigator.push(context, MaterialPageRoute(builder: (_)=> PrivacyPolicyPage()));
+                      },
+                      child:const Text('Privacy Policy',style: TextStyle(color: Colors.blue)),
+                    )
+                ),
+
+              ],
             ),
             const Divider(height: 1),
+            
+            // Notification Button
+
+            // const Expanded(
+            //   child: NotificationIconWidget(),
+            // ),
+            // const Divider(height: 1),
 
             // Logout Button
-            const LogoutButtonWidget(
-              showAsListTile: true,
-              label: 'Logout',
-              icon: Icons.logout,
-              iconColor: Colors.red,
-              textColor: Colors.red,
-              title: '',
+            Row(
+              children: [
+                Expanded(
+                  child:   LogoutButtonWidget(
+                    showAsListTile: true,
+                    label: 'Logout',
+                    icon: Icons.logout,
+                    iconColor: Colors.red,
+                    textColor: Colors.red,
+                    title: '',
+                  ),
+                ),
+                Expanded(
+                  child: TextButton(
+                    onPressed: (){
+                      Navigator.push(context, MaterialPageRoute(builder: (_)=>AccountDataDeletionPage(
+                        organization: widget.organization,
+                        project: widget.project,
+                        userRole: widget.userRole,
+                        drawerType: 'project_detail',
+                      )));
+                    },
+                    child:Text('Delete Account',style: TextStyle(color: Colors.red)),
+                  ),
+                )
+
+
+              ],
             ),
           ],
         ),
@@ -502,24 +576,28 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Vertical Living',
-                      style: TextStyle(
-                        fontSize: responsive.getFontSize(18),
-                        fontWeight: FontWeight.w600,
-                        color: const Color(0xFF333333),
+
+                    TextButton(
+                      onPressed: () {
+                        Navigator.push(context, MaterialPageRoute(builder: (_)=>ProjectsPage(organization: widget.organization, userRole: widget.userRole)));
+                      },
+                      child: Text(
+                        widget.project.name,
+                        style: TextStyle(
+                          fontSize: responsive.getFontSize(20),
+                          color: const Color(0xFF666666),
+                        ),
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    Text(
-                      widget.project.name,
-                      style: TextStyle(
-                        fontSize: responsive.getFontSize(12),
-                        color: const Color(0xFF666666),
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
+
+
                   ],
                 ),
+              ),
+              SizedBox(width: responsive.getSpacing(16)),
+              const Expanded(
+                child: NotificationIconWidget(),
               ),
             ],
           ),
@@ -583,13 +661,7 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
         horizontal: responsive.getSpacing(12),
         vertical: responsive.getSpacing(4),
       ),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: actuallyCompleted ? const Color(0xFF10B981) : const Color(0xFFE5E7EB),
-        ),
-      ),
+
       child: Column(
         children: [
           ListTile(
@@ -600,33 +672,17 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
             leading: Icon(
               icon,
               size: responsive.getIconSize(24),
-              color: actuallyCompleted ? const Color(0xFF10B981) : const Color(0xFF666666),
+              // color: actuallyCompleted ? const Color(0xFF10B981) : const Color(0xFF666666),
             ),
             title: Text(
               title,
               style: TextStyle(
                 fontSize: responsive.getFontSize(15),
                 fontWeight: FontWeight.w500,
-                color: actuallyCompleted ? const Color(0xFF10B981) : const Color(0xFF333333),
+                // color: actuallyCompleted ? const Color(0xFF10B981) : const Color(0xFF333333),
               ),
             ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (actuallyCompleted)
-                  Icon(
-                    Icons.check_circle,
-                    size: responsive.getIconSize(20),
-                    color: const Color(0xFF10B981),
-                  ),
-                SizedBox(width: responsive.getSpacing(8)),
-                Icon(
-                  Icons.chevron_right,
-                  size: responsive.getIconSize(20),
-                  color: const Color(0xFF999999),
-                ),
-              ],
-            ),
+
             onTap: onTap,
           ),
           Padding(
@@ -636,17 +692,16 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
               responsive.getSpacing(16),
               responsive.getSpacing(12),
             ),
-            child: StageTimingWidget(
-              projectId: widget.project.id,
-              stageName: stageName,
-              isCompleted: actuallyCompleted,
-              canStart: canStart,
-            ),
+            // child: StageTimingWidget(
+            //   projectId: widget.project.id,
+            //   stageName: stageName,
+            //   isCompleted: actuallyCompleted,
+            //   canStart: canStart,
+            // ),
           ),
         ],
       ),
     );
   }
-
 
 }

@@ -29,7 +29,7 @@
 
 // import 'package:dio/dio.dart';
 // import 'package:flutter/material.dart';
-// import 'package:vertical_living/services/api_service_auth.dart';
+// import 'package:vertical_living/services/core/api_service_auth.dart';
 // import 'package:vertical_living/views/organization_dashboard.dart';
 // import 'package:vertical_living/views/role_selection_page.dart';
 // import 'models/user_role.dart';
@@ -76,19 +76,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:vertical_living/bloc/loading/loading_bloc.dart';
+import 'package:vertical_living/bloc/loading/loading_manager.dart';
 import 'package:vertical_living/bloc/organization/organization_bloc.dart';
 import 'package:vertical_living/bloc/project/project_bloc.dart';
 import 'package:vertical_living/bloc/project_stage/project_stage_bloc.dart';
-import 'package:vertical_living/services/api_service_auth.dart';
-import 'package:vertical_living/views/organization_dashboard.dart';
-import 'package:vertical_living/views/registration_page.dart';
+import 'package:vertical_living/services/core/api_service_auth.dart';
+import 'package:vertical_living/services/core/session_manager.dart';
+import 'package:vertical_living/views/dashboard/organization_dashboard.dart';
+import 'package:vertical_living/views/auth/common_login_page.dart';
 import 'package:vertical_living/models/user_role.dart';
+import 'package:vertical_living/widgets/loading_overlay.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await ApiService.initialize();
-
+  // Initialize ProjectStageBloc states from storage
+  await ProjectStageBloc.initializeStates();
   final prefs = await SharedPreferences.getInstance();
   final savedIsLoggedIn = prefs.getBool('is_logged_in') ?? false;
   final userRoleString = prefs.getString('user_role');
@@ -97,36 +102,10 @@ void main() async {
   UserRole userRole = UserRole.owner; // default
   if (userRoleString != null) {
     userRole = _parseRole(userRoleString);
-  }
-
-  // Attempt refresh token login and auth check with API
-
-
-  bool isValidSession = false;
-  if (savedIsLoggedIn) {
-    final refreshResult = await ApiService.refreshToken(userRole);
-    if (refreshResult.success) {
-      // Use role-specific authentication check
-      ApiResponse<Map<String, dynamic>> authResult;
-      switch (userRole) {
-        case UserRole.cto:
-          authResult = await ApiService.isAuthenticatedCTO();
-          break;
-        case UserRole.staff:
-          authResult = await ApiService.isAuthenticatedStaff();
-          break;
-        case UserRole.worker:
-          authResult = await ApiService.isAuthenticatedWorker();
-          break;
-        case UserRole.client:
-          authResult = await ApiService.isAuthenticatedClient();
-          break;
-        default:
-          authResult = await ApiService.isAuthenticated();
-      }
-      isValidSession = authResult.success && authResult.data?['isauthenticated'] == true;
     }
-  }
+
+  // Use saved login state - let API interceptor handle token refresh when needed
+  bool isValidSession = savedIsLoggedIn;
 
   runApp(MyApp(
     isLoggedIn: isValidSession,
@@ -143,7 +122,7 @@ UserRole _parseRole(String roleString) {
   return UserRole.owner;
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   final bool isLoggedIn;
   final UserRole userRole;
 
@@ -154,9 +133,121 @@ class MyApp extends StatelessWidget {
   }) : super(key: key);
 
   @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
+  bool _currentIsLoggedIn = false;
+  UserRole _currentUserRole = UserRole.owner;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentIsLoggedIn = widget.isLoggedIn;
+    _currentUserRole = widget.userRole;
+    WidgetsBinding.instance.addObserver(this);
+    }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    // Check session data during lifecycle changes
+    _debugSessionData(state.toString());
+    
+    if (state == AppLifecycleState.resumed) {
+      _checkSession();
+    }
+  }
+  
+  Future<void> _debugSessionData(String context) async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedIsLoggedIn = prefs.getBool('is_logged_in') ?? false;
+    final userRoleString = prefs.getString('user_role');
+    }
+
+  Future<void> _checkSession() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final savedIsLoggedIn = prefs.getBool('is_logged_in') ?? false;
+      final userRoleString = prefs.getString('user_role');
+      
+      if (!savedIsLoggedIn || userRoleString == null) {
+        // No saved session, redirect to login
+        _redirectToLogin();
+        return;
+      }
+      
+      final userRole = _parseRole(userRoleString);
+      
+      // Check if session validation is needed
+      if (await SessionManager.needsValidation()) {
+        print('🔐 Main: Validating session...');
+        final isValidSession = await SessionManager.validateAndUpdateSession();
+        
+        if (!isValidSession) {
+          print('🔐 Main: Session validation failed - redirecting to login');
+          _redirectToLogin();
+          return;
+        }
+        print('✅ Main: Session validation successful');
+      }
+      
+      // Update state if needed
+      if (savedIsLoggedIn != _currentIsLoggedIn || userRole != _currentUserRole) {
+        if (mounted) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              setState(() {
+                _currentIsLoggedIn = savedIsLoggedIn;
+                _currentUserRole = userRole;
+              });
+            }
+          });
+        }
+      }
+    } catch (e, stackTrace) {
+      print('⚠️ Main: Session check failed - $e');
+      _redirectToLogin();
+    }
+  }
+  
+  void _redirectToLogin() {
+    if (mounted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          setState(() {
+            _currentIsLoggedIn = false;
+            _currentUserRole = UserRole.owner;
+          });
+        }
+      });
+    }
+  }
+
+  UserRole _parseRole(String roleString) {
+    for (var role in UserRole.values) {
+      if (role.toString().split('.').last == roleString) {
+        return role;
+      }
+    }
+    return UserRole.owner;
+  }
+
+  @override
   Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
+        BlocProvider(create: (_) {
+          final loadingBloc = LoadingBloc();
+          LoadingManager.initialize(loadingBloc);
+          return loadingBloc;
+        }),
         BlocProvider(create: (_) => OrganizationBloc()),
         BlocProvider(create: (_) => ProjectBloc()),
         BlocProvider(create: (_) => ProjectStageBloc()),
@@ -191,9 +282,11 @@ class MyApp extends StatelessWidget {
             ),
           ),
         ),
-        home: isLoggedIn
-            ? OrganizationDashboardPage(userRole: userRole)
-            : RegistrationPage(),
+        home: LoadingOverlay(
+          child: _currentIsLoggedIn 
+            ? OrganizationDashboardPage(userRole: _currentUserRole)
+            : const CommonLoginPage(),
+        ),
       ),
     );
   }

@@ -2,8 +2,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 
-import '../../models/organization.dart';
-import '../../services/api_service_auth.dart';
+import 'package:vertical_living/models/organization.dart';
+import 'package:vertical_living/services/core/api_service_auth.dart';
 import 'organization_event.dart';
 import 'organization_state.dart';
 
@@ -45,27 +45,53 @@ class OrganizationBloc extends Bloc<OrganizationEvent, OrganizationState> {
       LoadOrganizations event,
       Emitter<OrganizationState> emit,
       ) async {
+    print('🔄 OrganizationBloc: Loading organizations started');
     emit(OrganizationLoading());
     try {
+      print('📡 OrganizationBloc: Making API call to get organizations');
       final response = await apiService.getOrganizations();
+      print('📡 OrganizationBloc: API response received - success: ${response.success}');
 
-      // ✅ ONLY show real data if API succeeds
       if (response.success && response.data != null) {
         final orgList = response.data as List<dynamic>;
         final organizations = orgList
             .map((e) => Organization.fromJson(e as Map<String, dynamic>))
             .toList();
+        print('✅ OrganizationBloc: ${organizations.length} organizations loaded successfully');
 
         if (organizations.isEmpty) {
+          print('📭 OrganizationBloc: No organizations found - emitting OrganizationEmpty');
           emit(OrganizationEmpty());
         } else {
+          print('📋 OrganizationBloc: Emitting OrganizationLoaded with ${organizations.length} organizations');
           emit(OrganizationLoaded(organizations));
         }
       } else {
-        emit(OrganizationEmpty());
+        print('❌ OrganizationBloc: API call failed - ${response.message}');
+        
+        // Check if it's a session expiry error
+        if (response.message.toLowerCase().contains('session expired') ||
+            response.message.toLowerCase().contains('unauthorized') ||
+            response.message.toLowerCase().contains('401')) {
+          print('🔐 OrganizationBloc: Session expired detected');
+          emit(OrganizationError('Session expired. Please login again.'));
+        } else {
+          emit(OrganizationError(response.message));
+        }
       }
     } catch (e) {
-      emit(OrganizationEmpty());
+      print('💥 OrganizationBloc: Exception occurred - ${e.toString()}');
+      
+      // Check if it's a session expiry error
+      final errorMessage = e.toString();
+      if (errorMessage.toLowerCase().contains('session expired') ||
+          errorMessage.toLowerCase().contains('unauthorized') ||
+          errorMessage.toLowerCase().contains('401')) {
+        print('🔐 OrganizationBloc: Session expired detected in exception');
+        emit(OrganizationError('Session expired. Please login again.'));
+      } else {
+        emit(OrganizationError('Failed to load organizations: $e'));
+      }
     }
   }
 
@@ -204,7 +230,6 @@ class OrganizationBloc extends Bloc<OrganizationEvent, OrganizationState> {
       emit(StaffLoaded(cachedData ?? []));
     }
   }
-
 
   Future<void> _onInviteStaffToOrganization(
       InviteStaffToOrganization event,

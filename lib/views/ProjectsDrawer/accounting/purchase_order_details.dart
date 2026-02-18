@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import '../../../services/purchase_order_service.dart';
-
+import '../../../services/procurement/purchase_order_service.dart';
 
 class PurchaseOrderDetailsPage extends StatefulWidget {
   final String orderId;

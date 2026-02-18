@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../utils/image_helper.dart';
-import '../utiils/responsive_helper.dart';
+import 'package:vertical_living/utils/image_helper.dart';
+import 'package:vertical_living/utils/responsive_helper.dart';
 
 class WorkReportCard extends StatelessWidget {
   final Map<String, dynamic> report;

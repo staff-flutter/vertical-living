@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import '../services/api_service_auth.dart';
-import '../services/site_measurement_service.dart';
-import '../utiils/responsive_helper.dart';
-import '../utiils/toast_helper.dart';
+import 'package:vertical_living/services/core/api_service_auth.dart';
+import 'package:vertical_living/services/site_measurement_service.dart';
+import 'package:vertical_living/utils/responsive_helper.dart';
+import 'package:vertical_living/utils/toast_helper.dart';
 
 class StageTimingWidget extends StatefulWidget {
   final String projectId;
@@ -57,7 +57,7 @@ class _StageTimingWidgetState extends State<StageTimingWidget> {
         }
       }
     } catch (e) {
-      print('Timer loading failed: $e');
+      
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -247,22 +247,28 @@ class _StageTimingWidgetState extends State<StageTimingWidget> {
                   ],
                 ),
                 SizedBox(height: responsive.getSpacing(8)),
-                ElevatedButton.icon(
-                  onPressed: _startTimer,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF3B82F6),
-                    minimumSize: Size(0, responsive.getSpacing(32)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                  ),
-                  icon: Icon(Icons.play_arrow, size: responsive.getIconSize(16)),
-                  label: Text(
-                    'Start Timer',
-                    style: TextStyle(
-                      fontSize: responsive.getFontSize(12),
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: _startTimer,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF3B82F6),
+                          minimumSize: Size(0, responsive.getSpacing(32)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                        ),
+                        icon: Icon(Icons.play_arrow, size: responsive.getIconSize(16)),
+                        label: Text(
+                          'Start Timer',
+                          style: TextStyle(
+                            fontSize: responsive.getFontSize(12),
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
 
               ],
@@ -333,7 +339,7 @@ class _StageTimingWidgetState extends State<StageTimingWidget> {
             ),
           ),
           Text(
-            ApiService.formatServerDateTime(dateTime),
+            ApiService.formatServerDateTime(dateTime!),
             style: TextStyle(
               fontSize: responsive.getFontSize(12),
               color: const Color(0xFF64748B),

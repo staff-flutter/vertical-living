@@ -59,6 +59,28 @@ class ProjectRoom {
     this.height,
   });
 
+  ProjectRoom copyWith({
+    String? id,
+    String? roomName,
+    List<RoomItem>? items,
+    List<UploadedFile>? files,
+    DateTime? createdAt,
+    double? length,
+    double? breadth,
+    double? height,
+  }) {
+    return ProjectRoom(
+      id: id ?? this.id,
+      roomName: roomName ?? this.roomName,
+      items: items ?? this.items,
+      files: files ?? this.files,
+      createdAt: createdAt ?? this.createdAt,
+      length: length ?? this.length,
+      breadth: breadth ?? this.breadth,
+      height: height ?? this.height,
+    );
+  }
+
   factory ProjectRoom.fromMap(dynamic map) {
     if (map is! Map<String, dynamic>) {
       throw ArgumentError('Expected Map<String, dynamic>, got ${map.runtimeType}');
@@ -74,7 +96,7 @@ class ProjectRoom {
             .toList();
       }
     } catch (e) {
-      print('Error parsing files: $e');
+      
     }
     
     return ProjectRoom(
@@ -90,6 +112,8 @@ class ProjectRoom {
       height: map['height']?.toDouble(),
     );
   }
+
+  factory ProjectRoom.fromJson(Map<String, dynamic> json) => ProjectRoom.fromMap(json);
 
   Map<String, dynamic> toMap() {
     return {
@@ -132,6 +156,8 @@ class UploadedFile {
       uploadedAt: map['uploadedAt'] != null ? DateTime.tryParse(map['uploadedAt']) : null,
     );
   }
+
+  factory UploadedFile.fromJson(Map<String, dynamic> json) => UploadedFile.fromMap(json);
 
   Map<String, dynamic> toMap() {
     return {

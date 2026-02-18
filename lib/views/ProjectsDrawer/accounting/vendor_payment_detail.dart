@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:vertical_living/services/vendor_payment_service.dart';
+
+import '../../../services/payment/vendor_payment_service.dart';
 
 class VendorPaymentDetail extends StatefulWidget {
   final String paymentId;

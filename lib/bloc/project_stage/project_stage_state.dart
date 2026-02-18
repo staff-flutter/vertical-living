@@ -1,13 +1,3 @@
-// import '../../models/project_stage_state.dart' as model;
-//
-// abstract class ProjectStageBlocState {}
-//
-// class ProjectStageInitial extends ProjectStageBlocState {}
-//
-// class ProjectStageLoaded extends ProjectStageBlocState {
-//   final model.ProjectStageState stageState;
-//   ProjectStageLoaded(this.stageState);
-// }
 
 import '../../models/project_stage_state.dart' as model;
 
@@ -19,11 +9,12 @@ class ProjectStageLoading extends ProjectStageBlocState {}
 
 class ProjectStageLoaded extends ProjectStageBlocState {
   final model.ProjectStageState stageState;
+  final Map<String, String>? apiErrors; // Track API errors per stage
 
-  ProjectStageLoaded(this.stageState);
+  ProjectStageLoaded(this.stageState, {this.apiErrors});
 
   @override
-  String toString() => 'ProjectStageLoaded(projectId: ${stageState.projectId})';
+  String toString() => 'ProjectStageLoaded(projectId: ${stageState.projectId}, errors: ${apiErrors?.length ?? 0})';
 }
 
 class ProjectStageError extends ProjectStageBlocState {

@@ -8,6 +8,7 @@ class Task {
   final String priority ;
   final String dueDate ;
   final String project ;
+  final List<String> dependentTaskIds;
 
   Task({
     required this.priority,
@@ -19,19 +20,41 @@ class Task {
     required this.status,
     required this.department,
     required this.assignedTo,
+    this.dependentTaskIds = const [],
   });
 
   factory Task.fromJson(Map<String, dynamic> json) {
+    String assignedToName = '';
+    if (json['assigneeId'] is Map) {
+      assignedToName = json['assigneeId']['staffName']?.toString() ?? '';
+    } else {
+      assignedToName = json['assignedTo']?.toString() ?? '';
+    }
+    
+    String projectName = '';
+    if (json['projectId'] is Map) {
+      projectName = json['projectId']['projectName']?.toString() ?? '';
+    } else {
+      projectName = json['project']?.toString() ?? '';
+    }
+    
+    // Parse dependentTaskIds
+    List<String> dependentIds = [];
+    if (json['dependentTaskId'] is List) {
+      dependentIds = (json['dependentTaskId'] as List).map((id) => id.toString()).toList();
+    }
+    
     return Task(
-      id: json['id'] ?? '',
-      title: json['title'] ?? '',
-      description: json['description'] ?? '',
-      status: json['status'] ?? 'queued',
-      department: json['department'] ?? 'site',
-      assignedTo: json['assignedTo'] ?? '',
-      priority: json['priority'] ?? 'medium',
-      dueDate: json['dueDate'] ?? '',
-      project: json['project'] ?? '',
+      id: json['_id']?.toString() ?? json['id']?.toString() ?? '',
+      title: json['title']?.toString() ?? '',
+      description: json['description']?.toString() ?? '',
+      status: json['status']?.toString() ?? 'queued',
+      department: json['department']?.toString() ?? 'site',
+      assignedTo: assignedToName,
+      priority: json['priority']?.toString() ?? 'medium',
+      dueDate: json['due']?.toString() ?? json['dueDate']?.toString() ?? '',
+      project: projectName,
+      dependentTaskIds: dependentIds,
     );
   }
 
@@ -46,6 +69,7 @@ class Task {
       'priority': priority,
       'dueDate': dueDate,
       'project': project,
+      'dependentTaskIds': dependentTaskIds,
     };
   }
 }

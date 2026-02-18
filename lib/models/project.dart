@@ -15,6 +15,7 @@ class Project {
   final List<String>? staffList;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final int completionPercentage;
 
   Project({
     required this.id,
@@ -28,6 +29,7 @@ class Project {
     required this.priority,
     required this.status,
     required this.organizationId,
+    required this.completionPercentage,
     this.staffList,
     required this.createdAt,
     required this.updatedAt,
@@ -64,6 +66,7 @@ class Project {
       staffList: json['staffList'] != null ? List<String>.from(json['staffList']) : null,
       createdAt: DateTime.parse(json['createdAt'] as String),
       updatedAt: DateTime.parse(json['updatedAt'] as String),
+      completionPercentage: json['completionPercentage'] as int? ?? 0,
     );
   }
 

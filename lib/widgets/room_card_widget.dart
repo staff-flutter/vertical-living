@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
-import '../models/room_item.dart';
-import '../services/requirement_form_service.dart';
-import '../utiils/responsive_helper.dart';
-import '../utiils/toast_helper.dart';
+import 'package:vertical_living/models/room_item.dart';
+import 'package:vertical_living/services/project/requirement_form_service.dart';
+import 'package:vertical_living/utils/responsive_helper.dart';
+import 'package:vertical_living/utils/toast_helper.dart';
 
 class RoomCardWidget extends StatefulWidget {
   final ProjectRoom room;
   final String projectId;
-  final VoidCallback onRoomUpdated;
+  final Function(ProjectRoom) onRoomUpdated;
+  final VoidCallback onRefresh;
   final VoidCallback? onRoomDeleted;
   final Function(String)? onItemDeleted;
   final bool showActions;
@@ -18,6 +19,7 @@ class RoomCardWidget extends StatefulWidget {
     required this.room,
     required this.projectId,
     required this.onRoomUpdated,
+    required this.onRefresh,
     this.onRoomDeleted,
     this.onItemDeleted,
     this.showActions = true,
@@ -313,9 +315,10 @@ class _RoomCardWidgetState extends State<RoomCardWidget> {
       roomName: newRoomName,
     );
 
-    if (response.success) {
+    if (response.success && response.data != null) {
+      final updatedRoom = ProjectRoom.fromMap(response.data as Map<String, dynamic>);
+      widget.onRoomUpdated(updatedRoom);
       ToastHelper.showSuccess('Room updated successfully');
-      widget.onRoomUpdated();
     } else {
       ToastHelper.showError(response.message);
     }
@@ -325,22 +328,14 @@ class _RoomCardWidgetState extends State<RoomCardWidget> {
 
   Future<void> _deleteRoom() async {
     setState(() => _isOperating = true);
-    
-    print('🗑️ Deleting room: ${widget.room.id} - ${widget.room.roomName}');
-    print('🗑️ Project ID: ${widget.projectId}');
-    
+
     final response = await RequirementFormService.deleteRoom(
       projectId: widget.projectId,
       roomId: widget.room.id,
     );
 
-    print('🗑️ Delete response success: ${response.success}');
-    print('🗑️ Delete response message: ${response.message}');
-    print('🗑️ Delete response data: ${response.data}');
-
     if (response.success) {
       ToastHelper.showSuccess('Room deleted successfully');
-      // Only call onRoomDeleted after successful API response
       if (widget.onRoomDeleted != null) {
         widget.onRoomDeleted!();
       }
@@ -352,30 +347,51 @@ class _RoomCardWidgetState extends State<RoomCardWidget> {
   }
 
   Future<void> _addOrUpdateItem(RoomItem? existingItem, String itemName, int quantity, String unit) async {
-    setState(() => _isOperating = true);
+    final isCreating = existingItem == null;
+    final tempItem = RoomItem(
+      id: isCreating ? 'temp_${DateTime.now().millisecondsSinceEpoch}' : existingItem.id,
+      itemName: itemName,
+      quantity: quantity,
+      unit: unit,
+      // notes: existingItem?.notes ?? '',
+    );
+
+    final originalItems = List<RoomItem>.from(widget.room.items);
     
+    setState(() {
+      final updatedItems = List<RoomItem>.from(widget.room.items);
+      if (isCreating) {
+        updatedItems.add(tempItem);
+      } else {
+        final index = updatedItems.indexWhere((item) => item.id == existingItem.id);
+        if (index != -1) {
+          updatedItems[index] = tempItem;
+        }
+      }
+      widget.onRoomUpdated(widget.room.copyWith(items: updatedItems));
+    });
+
     final response = await RequirementFormService.updateRoomItem(
       projectId: widget.projectId,
       roomId: widget.room.id,
-      itemId: existingItem?.id,
+      itemId: isCreating ? null : existingItem.id,
       itemName: itemName,
       quantity: quantity,
       unit: unit,
     );
 
-    if (response.success) {
-      ToastHelper.showSuccess(existingItem == null ? 'Item added successfully' : 'Item updated successfully');
-      widget.onRoomUpdated();
+    if (response.success && response.data != null) {
+      final updatedRoom = ProjectRoom.fromMap(response.data as Map<String, dynamic>);
+      widget.onRoomUpdated(updatedRoom);
+      ToastHelper.showSuccess(isCreating ? 'Item added successfully' : 'Item updated successfully');
     } else {
       ToastHelper.showError(response.message);
+      // Revert if API fails
+      widget.onRoomUpdated(widget.room.copyWith(items: originalItems));
     }
-    
-    if (mounted) setState(() => _isOperating = false);
   }
 
   Future<void> _deleteItem(RoomItem item) async {
-    setState(() => _isOperating = true);
-    
     if (widget.onItemDeleted != null) {
       widget.onItemDeleted!(item.id);
     }
@@ -389,10 +405,8 @@ class _RoomCardWidgetState extends State<RoomCardWidget> {
 
     if (!response.success) {
       ToastHelper.showError(response.message);
-      widget.onRoomUpdated();
+      widget.onRefresh();
     }
-    
-    if (mounted) setState(() => _isOperating = false);
   }
 
   void _showEditRoomDialog(BuildContext context, ResponsiveHelper responsive) {

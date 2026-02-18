@@ -2,9 +2,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import '../../../services/accounts_service.dart';
-import '../../../services/bills_service.dart';
-
+import '../../../services/accounting/accounts_service.dart';
+import '../../../services/accounting/bills_service.dart';
 
 class CreateBillPage extends StatefulWidget {
   final String organizationId;
@@ -53,36 +52,27 @@ class _CreateBillPageState extends State<CreateBillPage> {
 
   }
   Future<void> _loadVendors() async {
-    print('🚀 Starting to load vendors...');
-    print('🏢 Organization ID: ${widget.organizationId}');
 
     try {
-      print('📞 Calling AccountsService.getAllVendorNames...');
+      
       final response = await AccountsService.getAllVendorNames(
         organizationId: widget.organizationId,
       );
 
-      print('📬 API Response received:');
-      print('  - Success: ${response.success}');
-      print('  - Status Code: ${response.statusCode}');
-      print('  - Message: ${response.message}');
-      print('  - Data: ${response.data}');
-      print('  - Data type: ${response.data.runtimeType}');
-
       if (response.success) {
         final vendorList = response.data ?? [];
-        print('📋 Vendor count: ${vendorList.length}');
+        
         if (vendorList.isNotEmpty) {
-          print('📋 First vendor: ${vendorList.first}');
+          
         }
 
         setState(() {
           _vendors = vendorList;
           _loadingVendors = false;
         });
-        print('✅ Vendors loaded successfully');
+        
       } else {
-        print('❌ API call failed: ${response.message}');
+        
         setState(() {
           _loadingVendors = false;
         });
@@ -91,8 +81,7 @@ class _CreateBillPageState extends State<CreateBillPage> {
         );
       }
     } catch (e, stackTrace) {
-      print('💥 Exception in _loadVendors: $e');
-      print('💥 Stack trace: $stackTrace');
+
       setState(() {
         _loadingVendors = false;
       });

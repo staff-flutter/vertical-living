@@ -2,10 +2,11 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:vertical_living/models/organization.dart';
-import 'package:vertical_living/services/vendor_payment_service.dart';
 import 'package:vertical_living/views/ProjectsDrawer/accounting/createVendorPayment.dart';
 import 'package:vertical_living/views/ProjectsDrawer/accounting/create_order.dart';
 import 'package:vertical_living/views/ProjectsDrawer/accounting/vendor_payment_detail.dart';
+
+import '../../../services/payment/vendor_payment_service.dart';
 
 class VendorsPayment extends StatefulWidget {
   // final String userRole;
@@ -27,10 +28,7 @@ class _VendorsPaymentState extends State<VendorsPayment> {
   DateTime? _toPaymentDate;
   DateTime? _fromPaymentDate;
 
-
-
-
-  final List<String> _sortByOptions = ['Created Date', 'Purchase Date', 'Vendor', 'Amount'];
+  final List<String> _sortByOptions = ['Created Date', 'Purchase Date', 'Vendor Name', 'Total Amount'];
   String _selectedSortBy = 'Created Date';
 
   final List<String> _sortOrderOptions = ['Descending', 'Ascending'];

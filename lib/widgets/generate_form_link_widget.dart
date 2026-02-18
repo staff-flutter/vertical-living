@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
-import '../services/api_service_auth.dart';
-import '../utiils/responsive_helper.dart';
-import '../utiils/toast_helper.dart';
+import 'package:vertical_living/services/core/api_service_auth.dart';
+import 'package:vertical_living/utils/responsive_helper.dart';
+import 'package:vertical_living/utils/toast_helper.dart';
 
 class GenerateFormLinkWidget extends StatefulWidget {
   final String projectId;
+  final VoidCallback? onLinkGenerated;
 
   const GenerateFormLinkWidget({
     Key? key,
     required this.projectId,
+    this.onLinkGenerated,
   }) : super(key: key);
 
   @override
@@ -37,6 +39,7 @@ class _GenerateFormLinkWidgetState extends State<GenerateFormLinkWidget> {
           _isGenerating = false;
         });
         ToastHelper.showSuccess('Form link generated successfully!');
+        widget.onLinkGenerated?.call();
       } else {
         setState(() {
           _isGenerating = false;

@@ -1,10 +1,9 @@
 // ...existing code...
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:vertical_living/services/purchase_order_service.dart';
-import '../../../services/accounts_service.dart';
 
-
+import '../../../services/accounting/accounts_service.dart';
+import '../../../services/procurement/purchase_order_service.dart';
 
 class CreateOrderPage extends StatefulWidget {
   final String organizationId;
@@ -134,19 +133,6 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
       'rate': item['rate'] ?? 0.0,
     }).toList();
 
-    print('🚀 Creating purchase with data:');
-    print('  - vendorId: ${_vendorId ?? ""}');
-    print('  - organizationId: ${widget.organizationId}');
-    print('  - vendorName: $vendor');
-    print('  - deliveryAddress: Default Address');
-    print('  - purchaseDate: $_purchaseDate');
-    print('  - deliveryDate: $_deliveryDate');
-    print('  - items: $apiItems');
-    print('  - totalAmount: $subtotal');
-    print('  - discountPercentage: 0.0');
-    print('  - taxPercentage: 0.0');
-    print('  - notes: ${_notesCtrl.text.trim().isNotEmpty ? _notesCtrl.text.trim() : null}');
-
     try {
       final resp = await PurchaseOrderService.createPurchase(
         vendorId: _vendorId ?? '',
@@ -161,12 +147,7 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
         taxPercentage: 0.0,
         notes: _notesCtrl.text.trim().isNotEmpty ? _notesCtrl.text.trim() : null,
       );
-      
-      print('📬 API Response:');
-      print('  - success: ${resp.success}');
-      print('  - statusCode: ${resp.statusCode}');
-      print('  - message: ${resp.message}');
-      print('  - data: ${resp.data}');
+
       if (resp.success) {
         Navigator.of(context).pop(true);
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Order created successfully')));

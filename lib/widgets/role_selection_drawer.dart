@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
-import '../models/user_role.dart';
-import '../utiils/responsive_helper.dart';
+import 'package:vertical_living/models/user_role.dart';
+import 'package:vertical_living/utils/responsive_helper.dart';
+import 'package:vertical_living/widgets/ticket_icon_widget.dart';
+import '../views/profile/privacy_policy_page.dart';
+import '../views/profile/account_data_deletion_page.dart';
 import 'logout_widget.dart';
- // ✅ Correct import
+import 'notification_icon_widget.dart';
 
 class RoleSelectionDrawer extends StatelessWidget {
   final UserRole currentRole;
@@ -37,15 +40,49 @@ class RoleSelectionDrawer extends StatelessWidget {
                 ],
               ),
             ),
+
+            const Divider(height: 1),
+            Row(
+              children: [
+                const Expanded(
+                  child: NotificationIconWidget(),
+                ),
+                Expanded(
+                  child: TextButton(
+                    onPressed: (){
+                      Navigator.pop(context);
+                      Navigator.push(context, MaterialPageRoute(builder: (_)=> PrivacyPolicyPage()));
+                    },
+                    child:const Text('Privacy Policy',style: TextStyle(color: Colors.blue)),
+                  )
+                ),
+              ],
+            ),
             const Divider(height: 1),
 
             // ✅ FIXED: Use LogoutButtonWidget correctly
-            const LogoutButtonWidget(
-              showAsListTile: true,
-              label: 'Logout',
-              icon: Icons.logout,
-              iconColor: Colors.red,
-              textColor: Colors.red, title: '',
+            Row(
+              children: [
+                Expanded(
+                  child:   LogoutButtonWidget(
+                    showAsListTile: true,
+                    label: 'Logout',
+                    icon: Icons.logout,
+                    iconColor: Colors.red,
+                    textColor: Colors.red,
+                    title: '',
+                  ),
+                ),
+                // Expanded(
+                //   child: TextButton(
+                //     onPressed: (){
+                //       Navigator.push(context, MaterialPageRoute(builder: (_)=>const AccountDataDeletionPage()));
+                //     },
+                //     child:const Text('Delete Account',style: TextStyle(color: Colors.red)),
+                //   ),
+                // )
+
+              ],
             ),
           ],
         ),

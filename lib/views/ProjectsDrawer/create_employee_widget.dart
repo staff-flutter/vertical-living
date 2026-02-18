@@ -1,10 +1,20 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
-import '../../services/employee_service.dart';
-import '../../utiils/toast_helper.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:vertical_living/services/staff/employee_service.dart';
+import 'package:vertical_living/utils/toast_helper.dart';
 
 class CreateEmployeePage extends StatefulWidget {
   final String organizationId;
-  const CreateEmployeePage({Key? key, required this.organizationId}) : super(key: key);
+  final String? empId; // For view/edit mode
+  final List<String> allowedRoles;
+  
+  const CreateEmployeePage({
+    Key? key, 
+    required this.organizationId,
+    this.empId,
+    this.allowedRoles = const ['owner', 'staff', 'cto'],
+  }) : super(key: key);
 
   @override
   State<CreateEmployeePage> createState() => _CreateEmployeePageState();
@@ -26,7 +36,7 @@ class _CreateEmployeePageState extends State<CreateEmployeePage> with SingleTick
   final _city = TextEditingController();
   final _state = TextEditingController();
   final _pincode = TextEditingController();
-  final _country = ValueNotifier<String>('India');
+  final _country = TextEditingController(text: 'India');
   final _emgName = TextEditingController();
   final _emgRel = ValueNotifier<String>('Father');
   final _emgPhone = TextEditingController();
@@ -45,6 +55,20 @@ class _CreateEmployeePageState extends State<CreateEmployeePage> with SingleTick
   final _allow = TextEditingController(text: '0');
   final _role = ValueNotifier<String>('Organization Staff'); // two options
 
+  // Documents
+  List<File> _resumeFiles = [];
+  List<File> _aadharFiles = [];
+  List<File> _panFiles = [];
+  List<File> _passportFiles = [];
+  List<File> _educationFiles = [];
+  List<File> _experienceFiles = [];
+
+  // View/Edit mode
+  Map<String, dynamic>? _employeeData;
+  bool _isViewMode = false;
+  bool _isEditing = false;
+  bool _isLoading = false;
+
   // Forms
   final _personalKey = GlobalKey<FormState>();
   final _employmentKey = GlobalKey<FormState>();
@@ -53,35 +77,102 @@ class _CreateEmployeePageState extends State<CreateEmployeePage> with SingleTick
   void initState() {
     super.initState();
     _tab = TabController(length: 3, vsync: this);
+    _isViewMode = widget.empId != null;
+    if (_isViewMode) {
+      _loadEmployeeData();
+    }
+  }
+
+  Future<void> _loadEmployeeData() async {
+    setState(() => _isLoading = true);
+    try {
+      final response = await EmployeeService.getSingleEmployee(widget.empId!);
+      if (response.success && response.data != null) {
+        setState(() {
+          _employeeData = response.data;
+          _populateFields();
+          _isLoading = false;
+        });
+      } else {
+        ToastHelper.showError(response.message);
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      ToastHelper.showError('Failed to load employee data');
+      Navigator.pop(context);
+    }
+  }
+
+  void _populateFields() {
+    if (_employeeData == null) return;
+    
+    final personalInfo = _employeeData!['personalInfo'] ?? {};
+    final employment = _employeeData!['employment'] ?? {};
+    final address = personalInfo['address'] ?? {};
+    final emergency = personalInfo['emergencyContact'] ?? {};
+    final salary = employment['salary'] ?? {};
+
+    _fullName.text = personalInfo['empName'] ?? '';
+    _email.text = personalInfo['email'] ?? '';
+    _phone.text = personalInfo['phoneNo'] ?? '';
+    _gender.value = (personalInfo['gender'] ?? 'male').toString().toLowerCase() == 'male' ? 'Male' : 'Female';
+    _marital.value = (personalInfo['maritalStatus'] ?? 'unmarried').toString().toLowerCase() == 'married' ? 'Married' : 'UnMarried';
+    
+    _street.text = address['street'] ?? '';
+    _city.text = address['city'] ?? '';
+    _state.text = address['state'] ?? '';
+    _pincode.text = address['pincode'] ?? '';
+    _country.text = address['country'] ?? 'India';
+    
+    _emgName.text = emergency['name'] ?? '';
+    _emgPhone.text = emergency['phone'] ?? '';
+    _emgRel.value = emergency['relationship'] ?? 'Father';
+    
+    _designation.text = employment['designation'] ?? '';
+    final dept = employment['department'] ?? 'Select Department';
+    // Handle both spellings of HR & Administration
+    if (dept == 'HR & Adminstration') {
+      _department.value = 'HR & Adminstration';
+    } else {
+      _department.value = dept;
+    }
+    _empType.value = (employment['employmentType'] ?? 'full_time').toString().replaceAll('_', ' ').split(' ').map((word) => word[0].toUpperCase() + word.substring(1)).join(' ');
+    _workLocation.text = employment['workLocation'] ?? '';
+    
+    _basic.text = (salary['basic'] ?? 0).toString();
+    _hra.text = (salary['hra'] ?? 0).toString();
+    _allow.text = (salary['allowances'] ?? 0).toString();
+    
+    // Parse dates
+    if (personalInfo['dateOfBirth'] != null) {
+      final dob = DateTime.parse(personalInfo['dateOfBirth']);
+      _dob.text = '${dob.day.toString().padLeft(2, '0')}-${dob.month.toString().padLeft(2, '0')}-${dob.year}';
+    }
+    if (employment['joinDate'] != null) {
+      final joinDate = DateTime.parse(employment['joinDate']);
+      _joinDate.text = '${joinDate.day.toString().padLeft(2, '0')}-${joinDate.month.toString().padLeft(2, '0')}-${joinDate.year}';
+    }
   }
 
   @override
   void dispose() {
     _tab.dispose();
     for (final c in [
-      _fullName, _email, _phone, _dob, _street, _city, _state, _pincode, _emgName, _emgPhone,
+      _fullName, _email, _phone, _dob, _street, _city, _state, _pincode, _country, _emgName, _emgPhone,
       _designation, _joinDate, _workLocation, _basic, _hra, _allow
     ]) { c.dispose(); }
     super.dispose();
   }
 
   void _createEmployeeBypass() async {
-    print('⚡ BYPASS VALIDATION - Using form data');
-    
+
     // Use form data with defaults for empty fields
     final name = _fullName.text.trim().isEmpty ? 'Default Name' : _fullName.text.trim();
     final email = _email.text.trim().isEmpty ? 'default@example.com' : _email.text.trim();
     final phone = _phone.text.trim().isEmpty ? '1234567890' : _phone.text.trim();
     final designation = _designation.text.trim().isEmpty ? 'Default Position' : _designation.text.trim();
     final department = _department.value == 'Select Department' ? 'HR & Administration' : _department.value;
-    
-    print('📋 Bypass Form Data:');
-    print('  - Name: "$name"');
-    print('  - Email: "$email"');
-    print('  - Phone: "$phone"');
-    print('  - Designation: "$designation"');
-    print('  - Department: "$department"');
-    
+
     try {
       // Parse dates with defaults
       DateTime? dateOfBirth;
@@ -119,12 +210,6 @@ class _CreateEmployeePageState extends State<CreateEmployeePage> with SingleTick
         joinDate: joinDate,
       );
 
-      print('📡 Bypass API Response:');
-      print('  - Success: ${response.success}');
-      print('  - Message: ${response.message}');
-      print('  - Status Code: ${response.statusCode}');
-      print('  - Data: ${response.data}');
-
       if (response.success) {
         ToastHelper.showSuccess('Employee created successfully!');
         Navigator.pop(context, true);
@@ -132,60 +217,22 @@ class _CreateEmployeePageState extends State<CreateEmployeePage> with SingleTick
         ToastHelper.showError('Failed: ${response.message}');
       }
     } catch (e) {
-      print('💥 Bypass API Exception: $e');
+      
       ToastHelper.showError('Exception: $e');
     }
   }
 
-  void _createEmployee() async {
-    print('🚀 CREATE EMPLOYEE BUTTON CLICKED');
-    print('📍 Current tab: ${_tab.index}');
-    
-    // Validate only current tab
-    bool isCurrentTabValid = false;
-    
-    if (_tab.index == 0) {
-      // Personal Info tab
-      isCurrentTabValid = _personalKey.currentState?.validate() ?? false;
-      print('✅ Personal tab validation: $isCurrentTabValid');
-      
-      if (!isCurrentTabValid) {
-        print('❌ Personal tab validation failed');
-        ToastHelper.showError('Please fill required personal information fields');
-        return;
-      }
-    } else if (_tab.index == 1) {
-      // Employment tab
-      isCurrentTabValid = _employmentKey.currentState?.validate() ?? false;
-      print('✅ Employment tab validation: $isCurrentTabValid');
-      
-      if (!isCurrentTabValid) {
-        print('❌ Employment tab validation failed');
-        ToastHelper.showError('Please fill required employment fields');
-        return;
-      }
-    } else {
-      // Documents tab - no validation needed
-      isCurrentTabValid = true;
-      print('✅ Documents tab - no validation required');
-    }
-    
-    // If current tab is valid, proceed with API call
-    print('✅ Current tab is valid, proceeding with employee creation');
+  Future<void> _saveChanges() async {
+    if (!_isEditing || widget.empId == null) return;
 
-    // Use form data with defaults for missing fields
-    final name = _fullName.text.trim().isEmpty ? 'Employee' : _fullName.text.trim();
-    final email = _email.text.trim().isEmpty ? 'employee@company.com' : _email.text.trim();
-    final phone = _phone.text.trim().isEmpty ? '0000000000' : _phone.text.trim();
-    final designation = _designation.text.trim().isEmpty ? 'Staff' : _designation.text.trim();
-    final department = _department.value == 'Select Department' ? 'HR & Administration' : _department.value;
-    
-    print('📋 Final Form Data:');
-    print('  - Name: "$name"');
-    print('  - Email: "$email"');
-    print('  - Phone: "$phone"');
-    print('  - Designation: "$designation"');
-    print('  - Department: "$department"');
+    // Validate only personal info form (employment has no required fields)
+    bool isPersonalValid = _personalKey.currentState?.validate() ?? false;
+
+    if (!isPersonalValid) {
+      _tab.animateTo(0);
+      ToastHelper.showError('Please fill all required personal information fields');
+      return;
+    }
 
     try {
       // Parse dates
@@ -194,7 +241,6 @@ class _CreateEmployeePageState extends State<CreateEmployeePage> with SingleTick
         final parts = _dob.text.split('-');
         if (parts.length == 3) {
           dateOfBirth = DateTime(int.parse(parts[2]), int.parse(parts[1]), int.parse(parts[0]));
-          print('📅 Parsed DOB: $dateOfBirth');
         }
       }
       
@@ -203,47 +249,231 @@ class _CreateEmployeePageState extends State<CreateEmployeePage> with SingleTick
         final parts = _joinDate.text.split('-');
         if (parts.length == 3) {
           joinDate = DateTime(int.parse(parts[2]), int.parse(parts[1]), int.parse(parts[0]));
-          print('📅 Parsed Join Date: $joinDate');
         }
       }
 
-      print('🌐 Calling API...');
+      final updateData = {
+        'personalInfo': {
+          'empName': _fullName.text.trim(),
+          'email': _email.text.trim(),
+          'phoneNo': _phone.text.trim(),
+          'gender': _gender.value.toLowerCase(),
+          'maritalStatus': _marital.value.toLowerCase(),
+          'dateOfBirth': dateOfBirth?.toIso8601String(),
+          'address': {
+            'street': _street.text.trim(),
+            'city': _city.text.trim(),
+            'state': _state.text.trim(),
+            'pincode': _pincode.text.trim(),
+            'country': _country.text.trim(),
+          },
+          'emergencyContact': {
+            'name': _emgName.text.trim(),
+            'relationship': _emgRel.value,
+            'phone': _emgPhone.text.trim(),
+          },
+        },
+        'employment': {
+          'designation': _designation.text.trim(),
+          'department': _department.value == 'Select Department' ? '' : _department.value,
+          'employmentType': _empType.value.toLowerCase().replaceAll(' ', '_'),
+          'joinDate': joinDate?.toIso8601String(),
+          'workLocation': _workLocation.text.trim(),
+          'salary': {
+            'basic': double.tryParse(_basic.text) ?? 0,
+            'hra': double.tryParse(_hra.text) ?? 0,
+            'allowances': double.tryParse(_allow.text) ?? 0,
+            'total': (double.tryParse(_basic.text) ?? 0) + 
+                     (double.tryParse(_hra.text) ?? 0) + 
+                     (double.tryParse(_allow.text) ?? 0),
+          },
+        },
+        'status': _empStatus.value.toLowerCase(),
+      };
+
+      final response = await EmployeeService.updateEmployee(widget.empId!, updateData);
+      if (response.success) {
+        ToastHelper.showSuccess('Employee updated successfully');
+        setState(() => _isEditing = false);
+        _loadEmployeeData();
+      } else {
+        ToastHelper.showError(response.message);
+      }
+    } catch (e) {
+      ToastHelper.showError('Failed to update employee: $e');
+    }
+  }
+
+  Future<void> _deleteEmployee() async {
+    if (widget.empId == null) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Employee'),
+        content: const Text('Are you sure you want to delete this employee? This action cannot be undone.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      try {
+        final response = await EmployeeService.deleteEmployee(widget.empId!);
+        if (response.success) {
+          ToastHelper.showSuccess('Employee deleted successfully');
+          Navigator.pop(context, true);
+        } else {
+          ToastHelper.showError(response.message);
+        }
+      } catch (e) {
+        ToastHelper.showError('Failed to delete employee: $e');
+      }
+    }
+  }
+
+  Future<void> _uploadDocument(String type) async {
+    if (widget.empId == null) return;
+
+    try {
+      FilePickerResult? result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png'],
+      );
+      
+      if (result != null) {
+        final file = File(result.files.single.path!);
+        final response = await EmployeeService.uploadDocument(widget.empId!, file, type);
+        
+        if (response.success) {
+          ToastHelper.showSuccess('Document uploaded successfully');
+          _loadEmployeeData();
+        } else {
+          ToastHelper.showError(response.message);
+        }
+      }
+    } catch (e) {
+      ToastHelper.showError('Failed to upload document: $e');
+    }
+  }
+
+  Future<void> _deleteDocument(String docId) async {
+    if (widget.empId == null) return;
+
+    try {
+      final response = await EmployeeService.deleteDocument(widget.empId!, docId);
+      if (response.success) {
+        ToastHelper.showSuccess('Document deleted successfully');
+        _loadEmployeeData();
+      } else {
+        ToastHelper.showError(response.message);
+      }
+    } catch (e) {
+      ToastHelper.showError('Failed to delete document: $e');
+    }
+  }
+
+  void _createEmployee() async {
+    // Validate only personal info fields (which are actually required)
+    bool isPersonalValid = _personalKey.currentState?.validate() ?? false;
+
+    if (!isPersonalValid) {
+      _tab.animateTo(0); // Switch to personal info tab
+      ToastHelper.showError('Please fill all required personal information fields');
+      return;
+    }
+
+    // Validate email format
+    final email = _email.text.trim();
+    if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(email)) {
+      _tab.animateTo(0);
+      ToastHelper.showError('Please enter a valid email address');
+      return;
+    }
+
+    // Validate phone number
+    final phone = _phone.text.trim();
+    if (phone.length < 10) {
+      _tab.animateTo(0);
+      ToastHelper.showError('Please enter a valid phone number');
+      return;
+    }
+
+    try {
+      // Parse dates with better error handling
+      DateTime? dateOfBirth;
+      if (_dob.text.isNotEmpty) {
+        try {
+          final parts = _dob.text.split('-');
+          if (parts.length == 3) {
+            dateOfBirth = DateTime(int.parse(parts[2]), int.parse(parts[1]), int.parse(parts[0]));
+          }
+        } catch (e) {
+          ToastHelper.showError('Invalid date of birth format');
+          return;
+        }
+      }
+      
+      DateTime? joinDate;
+      if (_joinDate.text.isNotEmpty) {
+        try {
+          final parts = _joinDate.text.split('-');
+          if (parts.length == 3) {
+            joinDate = DateTime(int.parse(parts[2]), int.parse(parts[1]), int.parse(parts[0]));
+          }
+        } catch (e) {
+          ToastHelper.showError('Invalid join date format');
+          return;
+        }
+      }
+
       final response = await EmployeeService.createEmployee(
         organizationId: widget.organizationId,
-        empName: name,
+        empName: _fullName.text.trim(),
         email: email,
         phoneNo: phone,
-        gender: _gender.value.toLowerCase(),
-        maritalStatus: _marital.value.toLowerCase(),
-        pincode: _pincode.text.trim().isEmpty ? '000000' : _pincode.text.trim(),
-        designation: designation,
-        department: department,
-        employmentType: _empType.value.toLowerCase().replaceAll(' ', '_'),
+        gender: _gender.value,
+        maritalStatus: _marital.value,
+        pincode: _pincode.text.trim(),
+        designation: _designation.text.trim().isEmpty ? '' : _designation.text.trim(),
+        department: _department.value == 'Select Department' ? '' : _department.value,
+        employmentType: _empType.value,
         basicSalary: double.tryParse(_basic.text) ?? 0,
         hra: double.tryParse(_hra.text) ?? 0,
         allowances: double.tryParse(_allow.text) ?? 0,
         workLocation: _workLocation.text.trim(),
         dateOfBirth: dateOfBirth,
         joinDate: joinDate,
+        resumeFile: _resumeFiles.isNotEmpty ? _resumeFiles.first : null,
+        aadharFile: _aadharFiles.isNotEmpty ? _aadharFiles.first : null,
+        panFile: _panFiles.isNotEmpty ? _panFiles.first : null,
+        passportFile: _passportFiles.isNotEmpty ? _passportFiles.first : null,
+        educationFiles: _educationFiles,
+        experienceFiles: _experienceFiles,
       );
 
-      print('📡 API Response:');
-      print('  - Success: ${response.success}');
-      print('  - Message: ${response.message}');
-      print('  - Status Code: ${response.statusCode}');
-      print('  - Data: ${response.data}');
-
       if (response.success) {
-        print('✅ Employee created successfully, navigating back');
-        ToastHelper.showSuccess('Employee created successfully');
-        Navigator.pop(context, true); // Return true to indicate success
+        ToastHelper.showSuccess('Employee created successfully!');
+        Navigator.pop(context, true);
       } else {
-        print('❌ API call failed: ${response.message}');
-        ToastHelper.showError(response.message);
+        // Show more specific error message
+        String errorMessage = response.message;
+        if (response.statusCode == 400) {
+          errorMessage = 'Invalid data provided. Please check all fields and try again.';
+        } else if (response.statusCode == 500) {
+          errorMessage = 'Server error occurred. Please try again later.';
+        } else if (response.statusCode == 409) {
+          errorMessage = 'Employee with this email already exists.';
+        }
+        ToastHelper.showError(errorMessage);
       }
     } catch (e) {
-      print('💥 Exception in _createEmployee: $e');
-      ToastHelper.showError('Failed to create employee: $e');
+      ToastHelper.showError('An unexpected error occurred. Please try again.');
     }
   }
 
@@ -255,38 +485,81 @@ class _CreateEmployeePageState extends State<CreateEmployeePage> with SingleTick
 
   Widget _pair(Widget a, Widget b) => Row(children: [Expanded(child: a), const SizedBox(width: 12), Expanded(child: b)]);
 
+  List<Widget> _buildViewModeActions() {
+    if (_isEditing) {
+      return [
+        TextButton.icon(
+          onPressed: () => setState(() => _isEditing = false),
+          icon: const Icon(Icons.cancel, color: Colors.white),
+          label: const Text('Cancel', style: TextStyle(color: Colors.white)),
+          style: TextButton.styleFrom(backgroundColor: Colors.grey),
+        ),
+        const SizedBox(width: 8),
+        TextButton.icon(
+          onPressed: _saveChanges,
+          icon: const Icon(Icons.save, color: Colors.white),
+          label: const Text('Save', style: TextStyle(color: Colors.white)),
+          style: TextButton.styleFrom(backgroundColor: const Color(0xFF16A34A)),
+        ),
+        const SizedBox(width: 12),
+      ];
+    } else {
+      return [
+        if (widget.allowedRoles.any((role) => ['owner', 'cto', 'staff'].contains(role)))
+          TextButton.icon(
+            onPressed: () => setState(() => _isEditing = true),
+            icon: const Icon(Icons.edit, color: Colors.white),
+            label: const Text('Edit', style: TextStyle(color: Colors.white)),
+            style: TextButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+          ),
+        const SizedBox(width: 8),
+        if (widget.allowedRoles.any((role) => ['owner', 'cto'].contains(role)))
+          TextButton.icon(
+            onPressed: _deleteEmployee,
+            icon: const Icon(Icons.delete, color: Colors.white),
+            label: const Text('Delete', style: TextStyle(color: Colors.white)),
+            style: TextButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
+          ),
+        const SizedBox(width: 12),
+      ];
+    }
+  }
+
+  List<Widget> _buildCreateModeActions() {
+    return [
+      TextButton.icon(
+        onPressed: _createEmployee,
+        icon: const Icon(Icons.save, color: Colors.white),
+        label: const Text('Create', style: TextStyle(color: Colors.white)),
+        style: TextButton.styleFrom(backgroundColor: const Color(0xFF16A34A)),
+      ),
+      const SizedBox(width: 12),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     const blue = Color(0xFF2563EB);
+    
+    if (_isLoading) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Loading...')),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+    
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0.5,
         leading: IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back, color: Colors.black)),
-        title: const Text('Create New Employee', style: TextStyle(color: Colors.black, fontWeight: FontWeight.w700)),
-        actions: [
-          TextButton.icon(
-            onPressed: _createEmployee,
-            icon: const Icon(Icons.save, color: Colors.white),
-            label: const Text('Create Employee', style: TextStyle(color: Colors.white)),
-            style: TextButton.styleFrom(backgroundColor: const Color(0xFF16A34A), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10)),
-          ),
-          const SizedBox(width: 8),
-          TextButton.icon(
-            onPressed: _createEmployeeBypass,
-            icon: const Icon(Icons.flash_on, color: Colors.white),
-            label: const Text('Bypass', style: TextStyle(color: Colors.white)),
-            style: TextButton.styleFrom(backgroundColor: const Color(0xFFFF9800), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10)),
-          ),
-          const SizedBox(width: 8),
-          TextButton.icon(
-            onPressed: () => Navigator.pop(context),
-            icon: const Icon(Icons.close, color: Colors.white),
-            label: const Text('Cancel', style: TextStyle(color: Colors.white)),
-            style: TextButton.styleFrom(backgroundColor: const Color(0xFF6B7280), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10)),
-          ),
-          const SizedBox(width: 12),
-        ],
+        title: Text(
+          _isViewMode 
+            ? (_isEditing ? 'Edit Employee' : 'Employee Details')
+            : 'Create New Employee',
+          style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w700),
+        ),
+        actions: _isViewMode ? _buildViewModeActions() : _buildCreateModeActions(),
         bottom: TabBar(
           controller: _tab,
           labelColor: blue,
@@ -310,98 +583,117 @@ class _CreateEmployeePageState extends State<CreateEmployeePage> with SingleTick
     );
   }
 
-  // Tab 1: Personal Info (image 1)
+  // Tab 1: Personal Info
   Widget _buildPersonalInfo() {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Form(
         key: _personalKey,
         child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             const Text('Basic Information', style: TextStyle(fontWeight: FontWeight.w700)),
-        const SizedBox(height: 10),
-        TextFormField(controller: _fullName, decoration: _dec('Full Name *'), validator: (v) => v!.isEmpty ? 'Required' : null),
-        const SizedBox(height: 10),
-        TextFormField(controller: _email, decoration: _dec('Email *'), validator: (v) => v!.isEmpty ? 'Required' : null),
-        const SizedBox(height: 10),
-        TextFormField(controller: _phone, decoration: _dec('Phone Number *'), validator: (v) => v!.isEmpty ? 'Required' : null),
-        const SizedBox(height: 10),
-        _pair(
+            const SizedBox(height: 10),
+            _buildFormField('Full Name *', _fullName, required: true),
+            const SizedBox(height: 10),
+            _buildFormField('Email *', _email, required: true),
+            const SizedBox(height: 10),
+            _buildFormField('Phone Number *', _phone, required: true),
+            const SizedBox(height: 10),
+            _pair(
+              ValueListenableBuilder<String>(
+                valueListenable: _gender,
+                builder: (_, val, __) => DropdownButtonFormField<String>(
+                  value: val,
+                  items: const [
+                    DropdownMenuItem(value: '', child: Text('Select Gender')),
+                    DropdownMenuItem(value: 'Male', child: Text('Male')), 
+                    DropdownMenuItem(value: 'Female', child: Text('Female')),
+                    DropdownMenuItem(value: 'Other', child: Text('Other')),
+                  ],
+                  onChanged: _isViewMode && !_isEditing ? null : (v) => _gender.value = v ?? 'Male',
+                  decoration: _dec('Gender'),
+                ),
+              ),
+              TextFormField(
+                controller: _dob, 
+                decoration: _dec('Date of Birth'), 
+                readOnly: true, 
+                onTap: _isViewMode && !_isEditing ? null : () async {
+                  final now = DateTime.now();
+                  final picked = await showDatePicker(
+                    context: context, 
+                    initialDate: now, 
+                    firstDate: DateTime(1950), 
+                    lastDate: now
+                  );
+                  if (picked != null) {
+                    _dob.text = '${picked.day.toString().padLeft(2, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.year}';
+                  }
+                }
+              )
+            ),
+            const SizedBox(height: 10),
             ValueListenableBuilder<String>(
-              valueListenable: _gender,
+              valueListenable: _marital,
               builder: (_, val, __) => DropdownButtonFormField<String>(
                 value: val,
-                items: const [DropdownMenuItem(value: 'Male', child: Text('Male')), DropdownMenuItem(value: 'Female', child: Text('Female'))],
-                onChanged: (v) => _gender.value = v ?? 'Male',
-                decoration: _dec('Gender'),
+                items: const [
+                  DropdownMenuItem(value: 'Select Status', child: Text('Select Status')),
+                  DropdownMenuItem(value: 'UnMarried', child: Text('UnMarried')), 
+                  DropdownMenuItem(value: 'Married', child: Text('Married')),
+                  DropdownMenuItem(value: 'Divorced', child: Text('Divorced')),
+                  DropdownMenuItem(value: 'Widowed', child: Text('Widowed')),
+
+                ],
+                onChanged: _isViewMode && !_isEditing ? null : (v) => _marital.value = v ?? 'UnMarried',
+                decoration: _dec('Marital Status'),
               ),
             ),
-            TextFormField(controller: _dob, decoration: _dec('Date of Birth'), readOnly: true, onTap: () async {
-              final now = DateTime.now();
-              final picked = await showDatePicker(context: context, initialDate: now, firstDate: DateTime(1950), lastDate: now);
-              if (picked != null) _dob.text = '${picked.day.toString().padLeft(2, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.year}';
-            })),
-
-      const SizedBox(height: 10),
-      ValueListenableBuilder<String>(
-        valueListenable: _marital,
-        builder: (_, val, __) => DropdownButtonFormField<String>(
-          value: val,
-          items: const [DropdownMenuItem(value: 'UnMarried', child: Text('UnMarried')), DropdownMenuItem(value: 'Married', child: Text('Married'))],
-          onChanged: (v) => _marital.value = v ?? 'UnMarried',
-          decoration: _dec('Marital Status'),
+            const SizedBox(height: 20),
+            const Text('Address', style: TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 10),
+            _buildFormField('Street', _street),
+            const SizedBox(height: 10),
+            _pair(
+              _buildFormField('City', _city), 
+              _buildFormField('State', _state)
+            ),
+            const SizedBox(height: 10),
+            _pair(
+              _buildFormField('Pincode *', _pincode, required: true),
+              _buildFormField('Country', _country),
+            ),
+            const SizedBox(height: 16),
+            const Text('Emergency Contact', style: TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 10),
+            _buildFormField('Contact Name', _emgName),
+            const SizedBox(height: 10),
+            _pair(
+              ValueListenableBuilder<String>(
+                valueListenable: _emgRel,
+                builder: (_, val, __) => DropdownButtonFormField<String>(
+                  value: val,
+                  items: const [
+                    DropdownMenuItem(value: 'Father', child: Text('Father')),
+                    DropdownMenuItem(value: 'Mother', child: Text('Mother')),
+                    DropdownMenuItem(value: 'Spouse', child: Text('Spouse')),
+                    DropdownMenuItem(value: 'Sibling', child: Text('Sibling')),
+                    DropdownMenuItem(value: 'Other', child: Text('Other')),
+                  ],
+                  onChanged: _isViewMode && !_isEditing ? null : (v) => _emgRel.value = v ?? 'Father',
+                  decoration: _dec('Relationship'),
+                ),
+              ),
+              _buildFormField('Phone Number', _emgPhone),
+            ),
+          ]
         ),
       ),
-      const SizedBox(height: 20),
-      const Text('Address & Emergency Contact', style: TextStyle(fontWeight: FontWeight.w700)),
-      const SizedBox(height: 10),
-      TextFormField(controller: _street, decoration: _dec('Street')),
-      const SizedBox(height: 10),
-      _pair(TextFormField(controller: _city, decoration: _dec('City')), TextFormField(controller: _state, decoration: _dec('State'))),
-      const SizedBox(height: 10),
-      _pair(
-        TextFormField(controller: _pincode, decoration: _dec('Pincode')),
-        ValueListenableBuilder<String>(
-          valueListenable: _country,
-          builder: (_, val, __) => DropdownButtonFormField<String>(
-            value: val,
-            items: const [DropdownMenuItem(value: 'India', child: Text('India')), DropdownMenuItem(value: 'Other', child: Text('Other'))],
-            onChanged: (v) => _country.value = v ?? 'India',
-            decoration: _dec('Country'),
-          ),
-        ),
-      ),
-      const SizedBox(height: 16),
-      const Text('Emergency Contact', style: TextStyle(fontWeight: FontWeight.w700)),
-      const SizedBox(height: 10),
-      TextFormField(controller: _emgName, decoration: _dec('Contact Name')),
-      const SizedBox(height: 10),
-      _pair(
-        ValueListenableBuilder<String>(
-          valueListenable: _emgRel,
-          builder: (_, val, __) => DropdownButtonFormField<String>(
-            value: val,
-            items: const [
-              DropdownMenuItem(value: 'Father', child: Text('Father')),
-              DropdownMenuItem(value: 'Mother', child: Text('Mother')),
-              DropdownMenuItem(value: 'Spouse', child: Text('Spouse')),
-              DropdownMenuItem(value: 'Sibling', child: Text('Sibling')),
-              DropdownMenuItem(value: 'Other', child: Text('Other')),
-            ],
-            onChanged: (v) => _emgRel.value = v ?? 'Father',
-            decoration: _dec('Relationship'),
-          ),
-        ),
-        TextFormField(controller: _emgPhone, decoration: _dec('Phone Number')),
-      ),
-    ]),
-    ),
     );
-
   }
 
-  // Tab 2: Employment (image 2)
+  // Tab 2: Employment
   Widget _buildEmployment() {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -412,7 +704,7 @@ class _CreateEmployeePageState extends State<CreateEmployeePage> with SingleTick
           children: [
             const Text('Job Information', style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 10),
-            TextFormField(controller: _designation, decoration: _dec('Designation *'), validator: (v) => v!.isEmpty ? 'Required' : null),
+            _buildFormField('Designation', _designation),
             const SizedBox(height: 10),
             ValueListenableBuilder<String>(
               valueListenable: _department,
@@ -423,13 +715,12 @@ class _CreateEmployeePageState extends State<CreateEmployeePage> with SingleTick
                   DropdownMenuItem(value: 'Accounting', child: Text('Accounting')),
                   DropdownMenuItem(value: 'Logistics', child: Text('Logistics')),
                   DropdownMenuItem(value: 'Factory Production', child: Text('Factory Production')),
-                  DropdownMenuItem(value: 'HR & Administration', child: Text('HR & Administration')),
+                  DropdownMenuItem(value: 'HR & Adminstration', child: Text('HR & Administration')),
                   DropdownMenuItem(value: 'Legal', child: Text('Legal')),
                   DropdownMenuItem(value: 'Procurement', child: Text('Procurement')),
                 ],
-                onChanged: (v) => _department.value = v ?? 'Select Department',
-                decoration: _dec('Department *'),
-                validator: (v) => v == 'Select Department' ? 'Please select a department' : null,
+                onChanged: _isViewMode && !_isEditing ? null : (v) => _department.value = v ?? 'Select Department',
+                decoration: _dec('Department'),
               ),
             ),
             const SizedBox(height: 10),
@@ -441,8 +732,9 @@ class _CreateEmployeePageState extends State<CreateEmployeePage> with SingleTick
                   DropdownMenuItem(value: 'Full Time', child: Text('Full Time')),
                   DropdownMenuItem(value: 'Part Time', child: Text('Part Time')),
                   DropdownMenuItem(value: 'Contract', child: Text('Contract')),
+                  DropdownMenuItem(value: 'Intern', child: Text('Intern')),
                 ],
-                onChanged: (v) => _empType.value = v ?? 'Full Time',
+                onChanged: _isViewMode && !_isEditing ? null : (v) => _empType.value = v ?? 'Full Time',
                 decoration: _dec('Employment Type'),
               ),
             ),
@@ -451,117 +743,374 @@ class _CreateEmployeePageState extends State<CreateEmployeePage> with SingleTick
               controller: _joinDate,
               decoration: _dec('Join Date'),
               readOnly: true,
-              onTap: () async {
+              onTap: _isViewMode && !_isEditing ? null : () async {
                 final now = DateTime.now();
-                final picked = await showDatePicker(context: context, initialDate: now, firstDate: DateTime(2000), lastDate: now.add(const Duration(days: 3650)));
+                final picked = await showDatePicker(
+                  context: context, 
+                  initialDate: now, 
+                  firstDate: DateTime(2000), 
+                  lastDate: now.add(const Duration(days: 3650))
+                );
                 if (picked != null) {
                   _joinDate.text = '${picked.day.toString().padLeft(2, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.year}';
                 }
               },
             ),
             const SizedBox(height: 10),
-            TextFormField(controller: _workLocation, decoration: _dec('Work Location')),
+            _buildFormField('Work Location', _workLocation),
             const SizedBox(height: 10),
             ValueListenableBuilder<String>(
               valueListenable: _empStatus,
               builder: (_, val, __) => DropdownButtonFormField<String>(
                 value: val,
                 items: const [
+                  DropdownMenuItem(value: 'Select Status', child: Text('Select Status')),
+                  DropdownMenuItem(value: 'Terminated', child: Text('Terminated')),
                   DropdownMenuItem(value: 'Active', child: Text('Active')),
                   DropdownMenuItem(value: 'Inactive', child: Text('Inactive')),
                   DropdownMenuItem(value: 'On Leave', child: Text('On Leave')),
                 ],
-                onChanged: (v) => _empStatus.value = v ?? 'Active',
+                onChanged: _isViewMode && !_isEditing ? null : (v) => _empStatus.value = v ?? 'Active',
                 decoration: _dec('Employee Status'),
               ),
             ),
             const SizedBox(height: 16),
             const Text('Salary Information', style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 10),
-            _pair(TextFormField(controller: _basic, keyboardType: TextInputType.number, decoration: _dec('Basic Salary')), TextFormField(controller: _hra, keyboardType: TextInputType.number, decoration: _dec('HRA'))),
+            _pair(
+              _buildFormField('Basic Salary', _basic, keyboardType: TextInputType.number), 
+              _buildFormField('HRA', _hra, keyboardType: TextInputType.number)
+            ),
             const SizedBox(height: 10),
-            _pair(TextFormField(controller: _allow, keyboardType: TextInputType.number, decoration: _dec('Allowances')), ValueListenableBuilder<String>(
+            _buildFormField('Allowances', _allow, keyboardType: TextInputType.number),
+            const SizedBox(height: 10),
+            ValueListenableBuilder<String>(
               valueListenable: _role,
               builder: (_, val, __) => DropdownButtonFormField<String>(
                 value: val,
                 items: const [
                   DropdownMenuItem(value: 'Organization Staff', child: Text('Organization Staff')),
-                  DropdownMenuItem(value: 'Non-Organization Staff', child: Text('Non-Organization Staff')),
+                  DropdownMenuItem(value: 'Non-Organization Staff', child: Text('Non-Org Staff')),
                 ],
-                onChanged: (v) => _role.value = v ?? 'Organization Staff',
+                onChanged: _isViewMode && !_isEditing ? null : (v) => _role.value = v ?? 'Organization Staff',
                 decoration: _dec('Employee Role'),
               ),
-            )),
+            ),
+            if (_isViewMode) ...[
+              const SizedBox(height: 10),
+              _buildReadOnlyField('Total Salary', 
+                ((double.tryParse(_basic.text) ?? 0) + 
+                 (double.tryParse(_hra.text) ?? 0) + 
+                 (double.tryParse(_allow.text) ?? 0)).toString()
+              ),
+            ],
           ],
         ),
       ),
     );
   }
 
-  // Tab 3: Documents (image 3)
+  // Tab 3: Documents
   Widget _buildDocuments() {
-    Widget slot(String label) {
-      return Expanded(
-        child: Container(
-          height: 88,
-          margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF3F4F6),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFFE5E7EB), style: BorderStyle.solid),
-          ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(10),
-            onTap: () {
-              // TODO: open file picker and upload
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Upload $label (demo)')));
-            },
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.upload_file, color: Color(0xFF6B7280)),
-                const SizedBox(height: 6),
-                Text(label, style: const TextStyle(color: Color(0xFF6B7280))),
-              ],
-            ),
-          ),
+    if (_isViewMode && _employeeData != null) {
+      final documents = _employeeData!['documents'] as List? ?? [];
+      
+      return SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Documents', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
+            const SizedBox(height: 16),
+            
+            ...['resume', 'aadhar', 'pan', 'passport', 'education', 'experience'].map((type) {
+              final doc = documents.firstWhere((d) => d['type'] == type, orElse: () => null);
+              return _buildViewDocumentCard(type, doc);
+            }).toList(),
+          ],
         ),
       );
     }
+    
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Document Upload', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
+          const SizedBox(height: 16),
+          _buildDocumentCard('Resume', _resumeFiles, (files) => setState(() => _resumeFiles = files)),
+          _buildDocumentCard('Aadhar Card', _aadharFiles, (files) => setState(() => _aadharFiles = files)),
+          _buildDocumentCard('PAN Card', _panFiles, (files) => setState(() => _panFiles = files)),
+          _buildDocumentCard('Passport', _passportFiles, (files) => setState(() => _passportFiles = files)),
+          _buildMultiDocumentCard('Education Certificates', _educationFiles, (files) => setState(() => _educationFiles = files)),
+          _buildMultiDocumentCard('Experience Letters', _experienceFiles, (files) => setState(() => _experienceFiles = files)),
+        ],
+      ),
+    );
+  }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: 16),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            children: [
-              slot('Resume'),
-              slot('Aadhar'),
-              slot('Pan'),
-              slot('Passport'),
-              slot('Education'),
-              slot('Experience'),
-            ],
-          ),
-        ),
-        const SizedBox(height: 28),
-        Expanded(
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: const [
-                Icon(Icons.description, size: 40, color: Color(0xFF9CA3AF)),
-                SizedBox(height: 8),
-                Text('No Documents Uploaded', style: TextStyle(fontWeight: FontWeight.w700)),
-                SizedBox(height: 4),
-                Text('Upload documents using the section above.', style: TextStyle(color: Color(0xFF6B7280))),
+  Widget _buildDocumentCard(String title, List<File> files, Function(List<File>) onFilesSelected) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.description, color: Colors.blue, size: 20),
+                const SizedBox(width: 8),
+                Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+                const Spacer(),
+                Text('${files.length} files', style: const TextStyle(color: Colors.grey)),
               ],
             ),
-          ),
+            const SizedBox(height: 8),
+            ElevatedButton.icon(
+              onPressed: () => _pickMultipleFiles((pickedFiles) => onFilesSelected([...files, ...pickedFiles])),
+              icon: const Icon(Icons.add, size: 18),
+              label: Text('Add $title'),
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.blue),
+            ),
+            if (files.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              ...files.asMap().entries.map((entry) {
+                int index = entry.key;
+                File file = entry.value;
+                return Container(
+                  margin: const EdgeInsets.only(top: 4),
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.blue.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.blue),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.insert_drive_file, color: Colors.blue, size: 16),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(file.path.split('/').last, style: const TextStyle(fontSize: 12))),
+                      IconButton(
+                        icon: const Icon(Icons.delete, color: Colors.red, size: 16),
+                        onPressed: () {
+                          final newFiles = List<File>.from(files);
+                          newFiles.removeAt(index);
+                          onFilesSelected(newFiles);
+                        },
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ],
+          ],
         ),
-      ],
+      ),
+    );
+  }
+
+  Widget _buildMultiDocumentCard(String title, List<File> files, Function(List<File>) onFilesSelected) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.folder, color: Colors.orange, size: 20),
+                const SizedBox(width: 8),
+                Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+                const Spacer(),
+                Text('${files.length} files', style: const TextStyle(color: Colors.grey)),
+              ],
+            ),
+            const SizedBox(height: 8),
+            ElevatedButton.icon(
+              onPressed: () => _pickMultipleFiles((pickedFiles) => onFilesSelected([...files, ...pickedFiles])),
+              icon: const Icon(Icons.add, size: 18),
+              label: Text('Add ${title}'),
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.orange),
+            ),
+            if (files.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              ...files.asMap().entries.map((entry) {
+                int index = entry.key;
+                File file = entry.value;
+                return Container(
+                  margin: const EdgeInsets.only(top: 4),
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.orange.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.orange),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.insert_drive_file, color: Colors.orange, size: 16),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(file.path.split('/').last, style: const TextStyle(fontSize: 12))),
+                      IconButton(
+                        icon: const Icon(Icons.delete, color: Colors.red, size: 16),
+                        onPressed: () {
+                          final newFiles = List<File>.from(files);
+                          newFiles.removeAt(index);
+                          onFilesSelected(newFiles);
+                        },
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickFile(Function(File?) onFileSelected) async {
+    try {
+      FilePickerResult? result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png'],
+        allowMultiple: false,
+      );
+      if (result != null && result.files.isNotEmpty) {
+        onFileSelected(File(result.files.single.path!));
+      }
+    } catch (e) {
+      ToastHelper.showError('Failed to pick file: $e');
+    }
+  }
+
+  Future<void> _pickMultipleFiles(Function(List<File>) onFilesSelected) async {
+    try {
+      FilePickerResult? result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png'],
+        allowMultiple: true,
+      );
+      if (result != null) {
+        onFilesSelected(result.paths.map((path) => File(path!)).toList());
+      }
+    } catch (e) {
+      ToastHelper.showError('Failed to pick files: $e');
+    }
+  }
+
+  Widget _buildViewDocumentCard(String type, Map<String, dynamic>? document) {
+    final documents = _employeeData!['documents'] as List? ?? [];
+    final typeDocuments = documents.where((d) => d['type'] == type).toList();
+    
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.description, color: Colors.blue, size: 20),
+                const SizedBox(width: 8),
+                Text(type.toUpperCase(), style: const TextStyle(fontWeight: FontWeight.w600)),
+                const Spacer(),
+                Text('${typeDocuments.length} files', style: const TextStyle(color: Colors.grey)),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (_isEditing)
+              ElevatedButton.icon(
+                onPressed: () => _uploadDocument(type),
+                icon: const Icon(Icons.add, size: 18),
+                label: Text('Add $type'),
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.blue),
+              )
+            else if (typeDocuments.isEmpty)
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.grey.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.grey),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.info, color: Colors.grey, size: 20),
+                    SizedBox(width: 8),
+                    Text('No document uploaded', style: TextStyle(color: Colors.grey)),
+                  ],
+                ),
+              ),
+            if (typeDocuments.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              ...typeDocuments.map((doc) {
+                return Container(
+                  margin: const EdgeInsets.only(top: 4),
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.blue.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.blue),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.insert_drive_file, color: Colors.blue, size: 16),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(doc['fileName'] ?? 'Document', style: const TextStyle(fontSize: 12))),
+                      if (_isEditing)
+                        IconButton(
+                          icon: const Icon(Icons.delete, color: Colors.red, size: 16),
+                          onPressed: () => _deleteDocument(doc['_id']),
+                        ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFormField(String label, TextEditingController controller, {
+    bool required = false,
+    TextInputType? keyboardType,
+  }) {
+    return TextFormField(
+      controller: controller,
+      keyboardType: keyboardType,
+      readOnly: _isViewMode && !_isEditing,
+      decoration: InputDecoration(
+        labelText: label,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+        filled: _isViewMode && !_isEditing,
+        fillColor: _isViewMode && !_isEditing ? Colors.grey[100] : null,
+        isDense: true,
+      ),
+      validator: required && (!_isViewMode || _isEditing) ? (v) => v!.isEmpty ? 'Required' : null : null,
+    );
+  }
+
+  Widget _buildReadOnlyField(String label, String? value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: TextFormField(
+        initialValue: value ?? 'Not provided',
+        readOnly: true,
+        decoration: InputDecoration(
+          labelText: label,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+          filled: true,
+          fillColor: Colors.grey[100],
+          isDense: true,
+        ),
+      ),
     );
   }
 }

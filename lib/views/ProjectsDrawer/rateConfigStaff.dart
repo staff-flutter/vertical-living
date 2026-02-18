@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:vertical_living/utiils/toast_helper.dart';
-import '../../services/Staff_rate_Config_Apis.dart';
+import 'package:vertical_living/utils/toast_helper.dart';
+
+import '../../services/staff/Staff_rate_Config_Apis.dart';
 
 const allowedRoles = {'owner', 'staff', 'CTO'};
 

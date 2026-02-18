@@ -1,0 +1,155 @@
+import 'package:flutter/material.dart';
+import 'package:vertical_living/models/guideline_model.dart';
+import 'package:vertical_living/services/guideline_service.dart';
+import 'package:vertical_living/utils/toast_helper.dart';
+
+class GuidelinePopup extends StatefulWidget {
+  final String organizationId;
+  final String stageName;
+
+  const GuidelinePopup({super.key, required this.organizationId, required this.stageName});
+
+  @override
+  State<GuidelinePopup> createState() => _GuidelinePopupState();
+}
+
+class _GuidelinePopupState extends State<GuidelinePopup> {
+  List<Guideline> _guidelines = [];
+  bool _isLoading = true;
+  bool _showAutomatically = true;
+  final _textController = TextEditingController();
+  String? _editingTipId;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadGuidelines();
+  }
+
+  Future<void> _loadGuidelines() async {
+    setState(() => _isLoading = true);
+    final response = await GuidelineService.getGuidelines(widget.organizationId, widget.stageName);
+    if (response.success && response.data['data'] != null) {
+      setState(() {
+        _guidelines = (response.data['data']['guidelines'] as List)
+            .map((g) => Guideline.fromJson(g))
+            .toList();
+      });
+    }
+    setState(() => _isLoading = false);
+  }
+
+  void _showAddGuidelineDialog({String? tipId, String? initialText}) {
+    _editingTipId = tipId;
+    _textController.text = initialText ?? '';
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(tipId == null ? 'Add New Guideline' : 'Edit Guideline'),
+        content: TextField(
+          controller: _textController,
+          decoration: const InputDecoration(hintText: 'Enter guideline'),
+          maxLines: 3,
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () async {
+              final response = await GuidelineService.createOrUpdateGuideline({
+                'organizationId': widget.organizationId,
+                'stageName': widget.stageName,
+                'tipText': _textController.text,
+                if (_editingTipId != null) 'tipId': _editingTipId,
+              });
+              if (response.success) {
+                _loadGuidelines();
+                Navigator.pop(context);
+                ToastHelper.showSuccess('Guideline saved');
+              } else {
+                ToastHelper.showError(response.message ?? 'Failed to save');
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Stage Guidelines'),
+      content: SizedBox(
+        width: 400,
+        child: _isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_guidelines.isEmpty)
+                    const Text('No tips added for this stage yet.')
+                  else
+                    ..._guidelines.map(
+                      (g) => ListTile(
+                        title: Text(g.tips),
+                        trailing: SizedBox(
+                          width: 100,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Expanded(
+                                child: IconButton(
+                                  icon: const Icon(Icons.edit, size: 20),
+                                  onPressed: () => _showAddGuidelineDialog(tipId: g.id, initialText: g.tips),
+                                ),
+                              ),
+                              Expanded(
+                                child: IconButton(
+                                  icon: const Icon(Icons.delete, color: Colors.red, size: 20),
+                                  onPressed: () async {
+                                    final response = await GuidelineService.deleteGuideline({
+                                      'organizationId': widget.organizationId,
+                                      'stageName': widget.stageName,
+                                      'tipId': g.id,
+                                    });
+                                    if (response.success) {
+                                      _loadGuidelines();
+                                      ToastHelper.showSuccess('Guideline deleted');
+                                    } else {
+                                      ToastHelper.showError(response.message ?? 'Failed to delete');
+                                    }
+                                  },
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 16),
+                  TextButton.icon(
+                    onPressed: () => _showAddGuidelineDialog(),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add New Guideline'),
+                  ),
+                  const Divider(),
+                  SwitchListTile(
+                    title: const Text('Don\'t show automatically'),
+                    value: !_showAutomatically,
+                    onChanged: (val) async {
+                      final response = await GuidelineService.toggleGuidelinePreference(widget.organizationId, !val);
+                      if (response.success) {
+                        setState(() => _showAutomatically = !val);
+                      } else {
+                        ToastHelper.showError(response.message ?? 'Failed to update preference');
+                      }
+                    },
+                  ),
+                ],
+              ),
+      ),
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+    );
+  }
+}

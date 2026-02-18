@@ -1,9 +1,8 @@
-// ...existing code...
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:vertical_living/models/organization.dart';
 import 'package:vertical_living/views/ProjectsDrawer/accounting/create_order.dart';
-import '../../../services/purchase_order_service.dart';
+import '../../../services/procurement/purchase_order_service.dart';
 import 'purchase_order_details.dart';
 
 class PurchaseOrders extends StatefulWidget {
@@ -25,7 +24,7 @@ class _PurchaseOrdersState extends State<PurchaseOrders> {
   DateTime? _fromPurchaseDate;
   DateTime? _toPurchaseDate;
 
-  final List<String> _sortByOptions = ['Created Date', 'Purchase Date', 'Vendor', 'Amount'];
+  final List<String> _sortByOptions = ['Created Date', 'Purchase Date','Vendor Name', 'Delivery Date', 'Total Amount'];
   String _selectedSortBy = 'Created Date';
 
   final List<String> _sortOrderOptions = ['Descending', 'Ascending'];
@@ -39,7 +38,7 @@ class _PurchaseOrdersState extends State<PurchaseOrders> {
 
   Future<void> _loadOrders() async {
     setState(() => _loading = true);
-    
+
     try {
       final response = await PurchaseOrderService.getAllPurchases(
         organizationId: widget.organizationId,
@@ -47,7 +46,7 @@ class _PurchaseOrdersState extends State<PurchaseOrders> {
         sortBy: _selectedSortBy.toLowerCase().replaceAll(' ', ''),
         sortOrder: _selectedSortOrder.toLowerCase(),
       );
-      
+
       if (response.success) {
         setState(() {
           _orders = List<Map<String, dynamic>>.from(response.data?['purchases'] ?? []);
@@ -85,7 +84,10 @@ class _PurchaseOrdersState extends State<PurchaseOrders> {
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
     );
 
-    final filters = Column(
+    final filters = Container(
+        constraints: const BoxConstraints(maxHeight: 300),
+        child: SingleChildScrollView(
+            child:Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Padding(
@@ -179,7 +181,7 @@ class _PurchaseOrdersState extends State<PurchaseOrders> {
           ),
         ]),
       ],
-    );
+    )));
 
     if (compact) {
       return ExpansionTile(
@@ -208,49 +210,141 @@ class _PurchaseOrdersState extends State<PurchaseOrders> {
       );
     }
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: SingleChildScrollView(
-        child: DataTable(
-          columns: const [
-            DataColumn(label: Text('Order ID')),
-            DataColumn(label: Text('Vendor')),
-            DataColumn(label: Text('Purchase Date')),
-            DataColumn(label: Text('Delivery Date')),
-            DataColumn(label: Text('Total Amount')),
-            DataColumn(label: Text('Status')),
-          ],
-          rows: _orders.map((order) {
-            return DataRow(
-              cells: [
-                DataCell(Text(order['_id']?.toString().substring(0, 8) ?? 'N/A')),
-                DataCell(Text(order['vendorName']?.toString() ?? 'N/A')),
-                DataCell(Text(_formatDate(order['purchaseDate']))),
-                DataCell(Text(_formatDate(order['deliveryDate']))),
-                DataCell(Text('₹${order['totalAmount']?.toString() ?? '0'}')),
-                DataCell(Text(order['status']?.toString() ?? 'Pending')),
-              ],
-              onSelectChanged: (selected) {
-                if (selected == true) {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => PurchaseOrderDetailsPage(
-                        orderId: order['_id']?.toString() ?? '',
+    final width = MediaQuery.of(context).size.width;
+    // Responsive: 1 col mobile, 2 cols tablet, 3 cols desktop
+    int crossAxisCount = width > 1100 ? 3 : (width > 700 ? 2 : 1);
+    double aspectRatio = width > 1100 ? 2.0 : (width > 700 ? 1.8 : 2.2);
+
+    return GridView.builder(
+      padding: const EdgeInsets.all(16),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: crossAxisCount,
+        childAspectRatio: aspectRatio,
+        crossAxisSpacing: 16,
+        mainAxisSpacing: 16,
+      ),
+      itemCount: _orders.length,
+      itemBuilder: (context, index) {
+        final order = _orders[index];
+        final orderId = order['_id']?.toString().substring(0, 8).toUpperCase() ?? 'N/A';
+        final vendorName = order['vendorName']?.toString() ?? 'Unknown Vendor';
+        final purchaseDate = _formatDate(order['purchaseDate']);
+        final deliveryDate = _formatDate(order['deliveryDate']);
+        final amount = double.tryParse(order['totalAmount']?.toString() ?? '0') ?? 0.0;
+        final status = order['status']?.toString() ?? 'Pending';
+
+        return Card(
+          elevation: 3,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          child: InkWell(
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => PurchaseOrderDetailsPage(
+                    orderId: order['_id']?.toString() ?? '',
+                  ),
+                ),
+              );
+            },
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  // Header: ID and Status
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.blue.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          "#$orderId",
+                          style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.blue),
+                        ),
                       ),
-                    ),
-                  );
-                }
-              },
-            );
-          }).toList(),
-        ),
+                      _buildStatusChip(status),
+                    ],
+                  ),
+
+                  // Vendor Name
+                  Text(
+                    vendorName,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+
+                  // Dates
+                  Column(
+                    children: [
+                      _rowInfo(Icons.calendar_today, "Purchase", purchaseDate),
+                      const SizedBox(height: 4),
+                      _rowInfo(Icons.local_shipping_outlined, "Delivery", deliveryDate),
+                    ],
+                  ),
+
+                  const Divider(),
+
+                  // Amount
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text("Total Amount", style: TextStyle(color: Colors.grey, fontSize: 12)),
+                      Text(
+                        "₹${amount.toStringAsFixed(2)}",
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.green),
+                      ),
+                    ],
+                  )
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _rowInfo(IconData icon, String label, String value) {
+    return Row(
+      children: [
+        Icon(icon, size: 14, color: Colors.grey),
+        const SizedBox(width: 4),
+        Text("$label: ", style: const TextStyle(fontSize: 12, color: Colors.grey)),
+        Expanded(child: Text(value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500), overflow: TextOverflow.ellipsis)),
+      ],
+    );
+  }
+
+  Widget _buildStatusChip(String status) {
+    Color color;
+    switch (status.toLowerCase()) {
+      case 'received': color = Colors.green; break;
+      case 'cancelled': color = Colors.red; break;
+      default: color = Colors.orange; break;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        border: Border.all(color: color),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        status,
+        style: TextStyle(fontSize: 10, color: color, fontWeight: FontWeight.w600),
       ),
     );
   }
 
   void _onCreateOrder() async {
-    // TODO: navigate to CreateOrder page. After create, refresh.
     final created = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => CreateOrderPage(organizationId: widget.organizationId)),
     );
@@ -293,16 +387,10 @@ class _PurchaseOrdersState extends State<PurchaseOrders> {
             // mobile layout: filters collapsible above content
             return RefreshIndicator(
               onRefresh: _loadOrders,
-              child: ListView(
-                padding: const EdgeInsets.all(12),
+              child: Column(
                 children: [
                   _buildFilters(context, true),
-                  const SizedBox(height: 8),
-                  SizedBox(height: MediaQuery.of(context).size.height * 0.02),
-                  SizedBox(
-                    height: MediaQuery.of(context).size.height * 0.7,
-                    child: _buildContent(),
-                  )
+                  Expanded(child: _buildContent()),
                 ],
               ),
             );

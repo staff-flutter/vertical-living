@@ -1,24 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../bloc/project_stage/project_stage_bloc.dart';
-import '../bloc/project_stage/project_stage_state.dart';
-import '../bloc/project_stage/project_stage_event.dart';
-import '../utiils/toast_helper.dart';
+import 'package:vertical_living/bloc/project_stage/project_stage_bloc.dart';
+import 'package:vertical_living/bloc/project_stage/project_stage_state.dart';
+import 'package:vertical_living/bloc/project_stage/project_stage_event.dart';
+import 'toast_helper.dart';
 
 class StageCompletionHelper {
   /// Check if a stage is already completed and show toast if it is
   static bool checkAndShowIfCompleted(BuildContext context, int stageIndex, {VoidCallback? onNavigateNext}) {
-    final state = context.read<ProjectStageBloc>().state;
-    if (state is ProjectStageLoaded) {
-      bool isCompleted = _isStageCompleted(state.stageState, stageIndex);
-      if (isCompleted) {
-        ToastHelper.showSuccess('${_getStageName(stageIndex)} stage is already completed');
-        if (onNavigateNext != null) {
-          onNavigateNext();
-        }
-        return true;
-      }
-    }
+    // Always allow stage completion and navigation since each stage manages its own APIs
     return false;
   }
 
@@ -32,6 +22,7 @@ class StageCompletionHelper {
     required double fontSize,
     required double iconSize,
     String? customText,
+    bool isLoading = false,
   }) {
     return BlocBuilder<ProjectStageBloc, ProjectStageBlocState>(
       builder: (context, state) {
@@ -44,24 +35,37 @@ class StageCompletionHelper {
           width: double.infinity,
           height: height,
           child: ElevatedButton.icon(
-            onPressed: canAccess ? onPressed : null,
+            onPressed: isLoading ? null : (canAccess ? onPressed : null),
             style: ElevatedButton.styleFrom(
-              backgroundColor: isCompleted 
+              backgroundColor: isCompleted
                   ? const Color(0xFF059669)
-                  : canAccess 
-                      ? const Color(0xFF10B981) 
-                      : const Color(0xFFD1D5DB),
+                  : isLoading
+                      ? const Color(0xFFD1D5DB)
+                      : canAccess
+                          ? const Color(0xFF10B981)
+                          : const Color(0xFFD1D5DB),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               elevation: 0,
             ),
-            icon: Icon(
-              isCompleted ? Icons.check_circle : Icons.check_circle_outline,
-              size: iconSize,
-            ),
+            icon: isLoading
+                ? SizedBox(
+                    width: iconSize * 0.9,
+                    height: iconSize * 0.9,
+                    child: const CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : Icon(
+                    isCompleted ? Icons.check_circle : Icons.check_circle_outline,
+                    size: iconSize,
+                  ),
             label: Text(
-              isCompleted 
-                  ? 'Completed ✓' 
-                  : customText ?? 'Mark as Complete',
+              isLoading
+                  ? 'Marking…'
+                  : isCompleted
+                      ? 'Completed ✓'
+                      : customText ?? 'Mark as Complete',
               style: TextStyle(
                 fontSize: fontSize,
                 fontWeight: FontWeight.w600,

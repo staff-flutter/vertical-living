@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:vertical_living/views/shopdetailsPage.dart';
+import 'package:vertical_living/models/user_role.dart';
+import 'package:vertical_living/services/core/api_service_auth.dart';
 
-import '../models/user_role.dart';
-import '../services/api_service_auth.dart';
-import '../services/shop_library_service.dart';
+import '../services/core/shop_library_service.dart';
+import 'common/shopdetailsPage.dart';
 // For getCurrentUserRole
 
 class ShopLibraryPage extends StatefulWidget {
@@ -55,7 +55,7 @@ class _ShopLibraryPageState extends State<ShopLibraryPage> {
     });
     final response = await ShopLibraryService.getShops(organizationId: widget.organizationId);
     if (response.success) {
-      print(response.data); // See what you get here
+       // See what you get here
       final shopsData = response.data?['data'] as List<dynamic>? ?? [];
       setState(() {
         _shops = shopsData.map((e) => Map<String, dynamic>.from(e)).toList();
@@ -69,7 +69,6 @@ class _ShopLibraryPageState extends State<ShopLibraryPage> {
       _loading = false;
     });
   }
-
 
   Future<void> _showAddShopDialog() async {
     final shopNameController = TextEditingController();

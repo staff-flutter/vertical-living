@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import '../models/room_item.dart';
-import '../services/requirement_form_service.dart';
-import '../utiils/responsive_helper.dart';
-import '../utiils/toast_helper.dart';
+import 'package:vertical_living/models/room_item.dart';
+import 'package:vertical_living/services/project/requirement_form_service.dart';
+import 'package:vertical_living/utils/responsive_helper.dart';
+import 'package:vertical_living/utils/toast_helper.dart';
 import 'room_card_widget.dart';
 
 class RoomManagementWidget extends StatefulWidget {
@@ -44,8 +44,7 @@ class _RoomManagementWidgetState extends State<RoomManagementWidget> {
 
   Future<void> _createRoom(String roomName) async {
     setState(() => _isCreating = true);
-    
-    // Optimistic update - add room immediately
+
     final tempRoom = ProjectRoom(
       id: 'temp_${DateTime.now().millisecondsSinceEpoch}',
       roomName: roomName,
@@ -53,40 +52,48 @@ class _RoomManagementWidgetState extends State<RoomManagementWidget> {
       files: [],
       createdAt: DateTime.now(),
     );
-    
+
     setState(() {
       _rooms.add(tempRoom);
     });
     widget.onRoomsUpdated(_rooms);
-    
+
     final response = await RequirementFormService.createRoom(
       projectId: widget.projectId,
       roomName: roomName,
     );
 
-    if (response.success) {
-      await _refreshRoomList();
+    if (response.success && response.data != null) {
+      final newRoom = ProjectRoom.fromMap(response.data as Map<String, dynamic>);
+      setState(() {
+        final index = _rooms.indexWhere((r) => r.id == tempRoom.id);
+        if (index != -1) {
+          _rooms[index] = newRoom;
+        } else {
+          _rooms.add(newRoom); 
+        }
+      });
+      widget.onRoomsUpdated(_rooms);
       ToastHelper.showSuccess('Room created successfully');
     } else {
-      // Remove the temp room if API failed
       setState(() {
         _rooms.removeWhere((room) => room.id == tempRoom.id);
       });
       widget.onRoomsUpdated(_rooms);
       ToastHelper.showError(response.message);
     }
-    
+
     if (mounted) setState(() => _isCreating = false);
   }
 
   Future<void> _refreshRoomList() async {
     setState(() => _isLoading = true);
-    
+
     try {
       final response = await RequirementFormService.getRequirementForm(
         projectId: widget.projectId,
       );
-      
+
       if (response.success && response.data != null) {
         final formData = response.data!;
         final rooms = (formData['rooms'] as List<dynamic>? ?? [])
@@ -100,7 +107,7 @@ class _RoomManagementWidgetState extends State<RoomManagementWidget> {
     } catch (e) {
       // If refresh fails, keep current state
     }
-    
+
     if (mounted) setState(() => _isLoading = false);
   }
 
@@ -127,8 +134,16 @@ class _RoomManagementWidgetState extends State<RoomManagementWidget> {
     });
     widget.onRoomsUpdated(_rooms);
   }
-
-
+  
+  void _updateRoomInList(ProjectRoom room) {
+    setState(() {
+      final index = _rooms.indexWhere((r) => r.id == room.id);
+      if (index != -1) {
+        _rooms[index] = room;
+        widget.onRoomsUpdated(_rooms);
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -216,7 +231,8 @@ class _RoomManagementWidgetState extends State<RoomManagementWidget> {
             key: ValueKey(room.id),
             room: room,
             projectId: widget.projectId,
-            onRoomUpdated: _refreshRoomList,
+            onRoomUpdated: _updateRoomInList,
+            onRefresh: _refreshRoomList,
             onRoomDeleted: () => _removeRoomOptimistically(room.id),
             onItemDeleted: (itemId) => _removeItemOptimistically(room.id, itemId),
             isExpanded: true,
@@ -224,8 +240,6 @@ class _RoomManagementWidgetState extends State<RoomManagementWidget> {
       ],
     );
   }
-
-
 
   void _showCreateRoomDialog(BuildContext context) {
     final controller = TextEditingController();
@@ -253,21 +267,19 @@ class _RoomManagementWidgetState extends State<RoomManagementWidget> {
                 Navigator.pop(context);
               }
             },
-            child: _isCreating 
-              ? SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                  ),
-                )
-              : const Text('Create'),
+            child: _isCreating
+                ? SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+              ),
+            )
+                : const Text('Create'),
           ),
         ],
       ),
     );
   }
-
-
 }

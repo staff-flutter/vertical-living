@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import '../services/stage_timer_service.dart';
-import '../utiils/responsive_helper.dart';
-import '../utiils/toast_helper.dart';
+import 'package:vertical_living/services/stage/stage_timer_service.dart';
+import 'package:vertical_living/utils/responsive_helper.dart';
+import 'package:vertical_living/utils/toast_helper.dart';
 
 class StageTimingsCard extends StatefulWidget {
   final String stageName;
@@ -10,6 +10,7 @@ class StageTimingsCard extends StatefulWidget {
   final DateTime? startedAt;
   final DateTime? deadline;
   final DateTime? completedAt;
+  final Function(DateTime)? onDeadlineUpdate;
 
   const StageTimingsCard({
     Key? key,
@@ -18,6 +19,7 @@ class StageTimingsCard extends StatefulWidget {
     this.startedAt,
     this.deadline,
     this.completedAt,
+    this.onDeadlineUpdate,
   }) : super(key: key);
 
   @override
@@ -38,11 +40,7 @@ class _StageTimingsCardState extends State<StageTimingsCard> {
     _timerStarted = widget.startedAt != null;
 
     // Debug print timing data
-    print('=== ${widget.stageName} Timing Data ===');
-    print('Started At: ${widget.startedAt}');
-    print('Deadline: ${widget.deadline}');
-    print('Completed At: ${widget.completedAt}');
-    print('Project ID: ${widget.projectId}');
+
   }
 
   String get _formattedRemainingTime {
@@ -124,7 +122,7 @@ class _StageTimingsCardState extends State<StageTimingsCard> {
             'Completed On',
             widget.completedAt != null
                 ? DateFormat('dd MMM yyyy, hh:mm a').format(widget.completedAt!)
-                : 'Not Completed',
+                : 'In Progress',
             0xFF10B981,
           ),
           SizedBox(height: responsive.getSpacing(10)),
@@ -310,7 +308,12 @@ class _StageTimingsCardState extends State<StageTimingsCard> {
           _deadline = newDateTime;
         });
 
-        ToastHelper.showSuccess('Deadline updated');
+        // Call the callback if provided
+        if (widget.onDeadlineUpdate != null) {
+          widget.onDeadlineUpdate!(newDateTime);
+        } else {
+          ToastHelper.showSuccess('Deadline updated');
+        }
       }
     }
   }

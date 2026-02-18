@@ -1,16 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../bloc/organization/organization_bloc.dart';
-import '../models/organization.dart';
-import '../models/user_role.dart';
-import '../utiils/responsive_helper.dart';
-import '../views/organization_details_page.dart';
-import '../views/invite_cto_page.dart';
-import '../views/invite_staff_page.dart';
-import '../views/projects_page.dart';
+import 'package:vertical_living/bloc/organization/organization_bloc.dart';
+import 'package:vertical_living/models/organization.dart';
+import 'package:vertical_living/models/user_role.dart';
+import 'package:vertical_living/utiils/toast_helper.dart';
+import 'package:vertical_living/utils/responsive_helper.dart';
+import 'package:vertical_living/views/dashboard/organization_details_page.dart';
+import 'package:vertical_living/views/invite_cto_page.dart';
+import 'package:vertical_living/views/invite_staff_page.dart';
+import 'package:vertical_living/views/project/projects_page.dart';
+import 'package:vertical_living/widgets/UpgradeplanPage.dart';
+import 'package:vertical_living/widgets/upgrade_plan.dart';
+import '../views/profile/account_data_deletion_page.dart';
+import '../views/profile/privacy_policy_page.dart';
 import 'logout_widget.dart';
+import 'notification_icon_widget.dart';
 import 'ticket_icon_widget.dart';
-
 
 class OrganizationrolesDrawer extends StatelessWidget {
   final UserRole currentRole;
@@ -77,10 +82,8 @@ class OrganizationrolesDrawer extends StatelessWidget {
                     Icons.trending_up,
                         () {
                       Navigator.pop(context);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                            content: Text('Upgrade Plan coming soon')),
-                      );
+                      ToastHelper.showSuccess('Upgrade will be UPDATED soon...');
+                      // Navigator.push(context, MaterialPageRoute(builder: (_)=>SubscriptionPlanPage(userRole: currentRole, organization: organization)));
                     },
                   ),
                   _buildNavItem(
@@ -113,22 +116,56 @@ class OrganizationrolesDrawer extends StatelessWidget {
               ),
             ),
             const Divider(height: 1),
+            Row(
+              children: [
+                // ===================== TICKET ICON =====================
+                TicketIconWidget(
+                  organizationId: organization.id,
+                  organization: organization,
+                  userRole: currentRole,
+                ),
+                Expanded(
+                    child: TextButton(
+                      onPressed: (){
+                        Navigator.pop(context);
+                        Navigator.push(context, MaterialPageRoute(builder: (_)=> PrivacyPolicyPage()));
+                      },
+                      child:const Text('Privacy Policy',style: TextStyle(color: Colors.blue)),
+                    ),
+                ),
 
-            // ===================== TICKET ICON =====================
-            TicketIconWidget(
-              organizationId: organization.id,
-              organization: organization,
-              userRole: currentRole,
+              ],
             ),
-            const Divider(height: 1),
 
+            const Divider(height: 1),
             // ===================== LOGOUT BUTTON =====================
-            const LogoutButtonWidget(
-              showAsListTile: true,
-              label: 'Logout',
-              icon: Icons.logout,
-              iconColor: Colors.red,
-              textColor: Colors.red, title: '',
+            Row(
+              children: [
+                Expanded(
+                  child:   LogoutButtonWidget(
+                    showAsListTile: true,
+                    label: 'Logout',
+                    icon: Icons.logout,
+                    iconColor: Colors.red,
+                    textColor: Colors.red,
+                    title: '',
+                  ),
+                ),
+                Expanded(
+                  child: TextButton(
+                    onPressed: (){
+                      Navigator.push(context, MaterialPageRoute(builder: (_)=>AccountDataDeletionPage(
+                        organization: organization,
+                        userRole: currentRole,
+                        drawerType: 'organization',
+                      )));
+                    },
+                    child:Text('Delete Account',style: TextStyle(color: Colors.red)),
+                  ),
+                )
+
+
+              ],
             ),
           ],
         ),
@@ -178,6 +215,9 @@ class OrganizationrolesDrawer extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+          const Expanded(
+            child: NotificationIconWidget(),
           ),
         ],
       ),
@@ -243,9 +283,7 @@ class OrganizationrolesDrawer extends StatelessWidget {
 
   void _navigateToProjects(BuildContext context) {
     final bloc = context.read<OrganizationBloc>();
-    print('=== Navigating to Projects ===');
-    print('Organization staff: ${organization.staff}');
-    print('==============================');
+
     Navigator.pop(context); // Close drawer
     Navigator.push(
       context,

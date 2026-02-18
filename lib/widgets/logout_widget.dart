@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../services/api_service_auth.dart';
-import '../views/role_selection_page.dart';
+import 'package:vertical_living/services/core/api_service_auth.dart';
+import 'package:vertical_living/views/auth/common_login_page.dart';
+import 'package:vertical_living/bloc/project_stage/project_stage_bloc.dart';
 
 class LogoutWidget extends StatelessWidget {
   const LogoutWidget({super.key});
@@ -26,29 +27,62 @@ class LogoutWidget extends StatelessWidget {
 
   Future<void> _handleLogout(BuildContext context) async {
     try {
-      // Call logout API
-      final apiService = ApiService();
-      await apiService.logout();
-
-      // Clear local storage
+      // Get current user role to call appropriate logout API
       final prefs = await SharedPreferences.getInstance();
-      await prefs.clear();
+      final userRoleString = prefs.getString('user_role');
+      
+      // Call role-specific logout API
+      final apiService = ApiService();
+      if (userRoleString != null) {
+        switch (userRoleString.toLowerCase()) {
+          case 'cto':
+            await apiService.logoutCTO();
+            break;
+          case 'staff':
+            await apiService.logoutStaff();
+            break;
+          case 'worker':
+            await apiService.logoutWorker();
+            break;
+          case 'client':
+            await apiService.logoutClient();
+            break;
+          default:
+            await apiService.logout(); // owner/admin logout
+        }
+      } else {
+        await apiService.logout(); // fallback to default logout
+      }
 
-      // Navigate to role selection page and clear all routes
+      // Clear all app data including cookies and cache
+      await ApiService.clearAllAppData();
+
+      // Clear ProjectStageBloc persistent cache
+      try {
+        await ProjectStageBloc.clearAllCache();
+      } catch (e) {
+        }
+
+      // Navigate to common login page and clear all routes
       if (context.mounted) {
         Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (context) => RoleSelectionPage()),
+          MaterialPageRoute(builder: (context) => const CommonLoginPage()),
           (route) => false,
         );
       }
     } catch (e) {
-      // Even if API call fails, clear local storage and navigate
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.clear();
+      // Even if API call fails, clear all data and navigate
+      await ApiService.clearAllAppData();
+
+      // Clear ProjectStageBloc persistent cache
+      try {
+        await ProjectStageBloc.clearAllCache();
+      } catch (e) {
+        }
 
       if (context.mounted) {
         Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (context) => RoleSelectionPage()),
+          MaterialPageRoute(builder: (context) => const CommonLoginPage()),
           (route) => false,
         );
       }

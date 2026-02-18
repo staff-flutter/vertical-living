@@ -1,10 +1,9 @@
 // ...existing code...
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:vertical_living/services/expense_service.dart';
 
-import '../../../services/accounts_service.dart';
-
+import '../../../services/accounting/accounts_service.dart';
+import '../../../services/accounting/expense_service.dart';
 
 class CreateExpensePage extends StatefulWidget {
   final String organizationId;
@@ -55,36 +54,27 @@ class _CreateExpensePageState extends State<CreateExpensePage> {
   }
 
   Future<void> _loadVendors() async {
-    print('🚀 Starting to load vendors...');
-    print('🏢 Organization ID: ${widget.organizationId}');
-    
+
     try {
-      print('📞 Calling AccountsService.getAllVendorNames...');
+      
       final response = await AccountsService.getAllVendorNames(
         organizationId: widget.organizationId,
       );
-      
-      print('📬 API Response received:');
-      print('  - Success: ${response.success}');
-      print('  - Status Code: ${response.statusCode}');
-      print('  - Message: ${response.message}');
-      print('  - Data: ${response.data}');
-      print('  - Data type: ${response.data.runtimeType}');
-      
+
       if (response.success) {
         final vendorList = response.data ?? [];
-        print('📋 Vendor count: ${vendorList.length}');
+        
         if (vendorList.isNotEmpty) {
-          print('📋 First vendor: ${vendorList.first}');
+          
         }
         
         setState(() {
           _vendors = vendorList;
           _loadingVendors = false;
         });
-        print('✅ Vendors loaded successfully');
+        
       } else {
-        print('❌ API call failed: ${response.message}');
+        
         setState(() {
           _loadingVendors = false;
         });
@@ -93,8 +83,7 @@ class _CreateExpensePageState extends State<CreateExpensePage> {
         );
       }
     } catch (e, stackTrace) {
-      print('💥 Exception in _loadVendors: $e');
-      print('💥 Stack trace: $stackTrace');
+
       setState(() {
         _loadingVendors = false;
       });
@@ -152,15 +141,7 @@ class _CreateExpensePageState extends State<CreateExpensePage> {
     );
 
     try {
-      print('🚀 Creating expense with data:');
-      print('  - Organization ID: ${widget.organizationId}');
-      print('  - Vendor ID: $_selectedVendorId');
-      print('  - Vendor Name: $vendor');
-      print('  - Date: $dateStr');
-      print('  - Amount: $amount');
-      print('  - Payment Method: $paymentMethod');
-      print('  - Notes: $notes');
-      
+
       final response = await ExpenseService.createExpense(
         organizationId: widget.organizationId,
         vendorId: _selectedVendorId,
@@ -170,12 +151,6 @@ class _CreateExpensePageState extends State<CreateExpensePage> {
         paidThrough: paymentMethod,
         notes: notes.isEmpty ? null : notes,
       );
-
-      print('📬 Create Expense API Response:');
-      print('  - Success: ${response.success}');
-      print('  - Status Code: ${response.statusCode}');
-      print('  - Message: ${response.message}');
-      print('  - Data: ${response.data}');
 
       Navigator.of(context).pop(); // hide loading
 

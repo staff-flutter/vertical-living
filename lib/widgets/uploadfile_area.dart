@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
-import '../utiils/responsive_helper.dart';
+import 'package:vertical_living/utils/responsive_helper.dart';
 
 class ImageUploadArea extends StatefulWidget {
   final String title;

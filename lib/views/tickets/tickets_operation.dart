@@ -3,16 +3,15 @@ import 'package:file_picker/file_picker.dart';
 import 'dart:io';
 import 'dart:typed_data';
 
-
-import '../../models/organization.dart';
-import '../../models/project.dart';
-import '../../models/user_role.dart';
-import '../../services/api_service_auth.dart';
-import '../../services/ticket_service.dart';
-import '../../services/employee_service.dart';
-import '../../widgets/universal_image_gallery.dart';
-import '../../widgets/project_detail_page_drawer.dart';
-import '../../widgets/ticket_filter_panel.dart';
+import 'package:vertical_living/models/organization.dart';
+import 'package:vertical_living/models/project.dart';
+import 'package:vertical_living/models/user_role.dart';
+import 'package:vertical_living/services/core/api_service_auth.dart';
+import 'package:vertical_living/services/core/ticket_service.dart';
+import 'package:vertical_living/services/staff/employee_service.dart';
+import 'package:vertical_living/widgets/universal_image_gallery.dart';
+import 'package:vertical_living/widgets/project_detail_page_drawer.dart';
+import 'package:vertical_living/widgets/ticket_filter_panel.dart';
 
 class TicketOperationsPage extends StatefulWidget {
   final Project project;
@@ -42,7 +41,7 @@ class _TicketOperationsPageState extends State<TicketOperationsPage> {
   }
 
   Future<void> _fetchAllTicketsFirst() async {
-    print('🎫 Testing: Fetching ALL tickets without filters first');
+    
     final testResult = await TicketService.getAllDiscussions(
       organizationId: widget.organization.id,
       page: 1,
@@ -51,9 +50,9 @@ class _TicketOperationsPageState extends State<TicketOperationsPage> {
 
     if (testResult.success && testResult.data != null) {
       final allDiscussions = testResult.data!['discussions'] as List? ?? [];
-      print('🎫 Total tickets available: ${allDiscussions.length}');
+      
       if (allDiscussions.isNotEmpty) {
-        print('🎫 Sample ticket structure: ${allDiscussions.first}');
+        
       }
     }
 
@@ -63,10 +62,6 @@ class _TicketOperationsPageState extends State<TicketOperationsPage> {
   Future<void> _fetchTickets() async {
     setState(() => isLoading = true);
     try {
-      print('🎫 Fetching tickets with filters: $currentFilters');
-      print('🎫 ProjectId filter: ${currentFilters['projectId']}');
-      print('🎫 MyTickets filter: ${currentFilters['myTickets'] == true}');
-      print('🎫 NotResponded filter: ${currentFilters['unresolvedTasks'] == true}');
 
       final result = await TicketService.getAllDiscussions(
         organizationId: widget.organization.id,
@@ -79,15 +74,14 @@ class _TicketOperationsPageState extends State<TicketOperationsPage> {
 
       if (result.success && result.data != null) {
         final discussions = result.data!['discussions'] as List? ?? [];
-        print('🎫 API returned ${discussions.length} discussions');
-        print('🎫 Full API response data: ${result.data}');
+
         setState(() {
           allTickets = discussions;
           isLoading = false;
         });
         _applySearchFilter();
       } else {
-        print('🎫 API call failed or no data: ${result.message}');
+        
         setState(() {
           allTickets = [];
           tickets = [];
@@ -237,7 +231,6 @@ class _TicketOperationsPageState extends State<TicketOperationsPage> {
 
     return 'Unassigned';
   }
-
 
   @override
   Widget build(BuildContext context) {
@@ -545,7 +538,6 @@ class _TicketOperationsPageState extends State<TicketOperationsPage> {
   }
 
   Future<void> _performDeleteTicket(dynamic ticket) async {
-    print('🗑️ Deleting ticket: ${ticket['_id']}');
 
     try {
       final result = await TicketService.deleteMessage(
@@ -554,7 +546,7 @@ class _TicketOperationsPageState extends State<TicketOperationsPage> {
       );
 
       if (result != null) {
-        print('🗑️ Ticket deleted successfully');
+        
         _fetchTickets();
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -564,7 +556,7 @@ class _TicketOperationsPageState extends State<TicketOperationsPage> {
           ),
         );
       } else {
-        print('🗑️ Delete returned null');
+        
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Failed to delete ticket'),
@@ -574,7 +566,7 @@ class _TicketOperationsPageState extends State<TicketOperationsPage> {
         );
       }
     } catch (e) {
-      print('🗑️ Error deleting ticket: $e');
+      
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Error deleting ticket: $e'),
@@ -1144,7 +1136,7 @@ class _TicketOperationsPageState extends State<TicketOperationsPage> {
   }
 
   void _downloadFile(String url) {
-    print('Download file: $url');
+    
     // Implement file download logic
   }
 
@@ -1404,7 +1396,7 @@ class _CreateTicketBottomSheetState extends State<CreateTicketBottomSheet> {
         });
       }
     } catch (e) {
-      print('Error loading projects: $e');
+      
       setState(() => _loadingProjects = false);
     }
   }
@@ -1588,11 +1580,6 @@ class _CreateTicketBottomSheetState extends State<CreateTicketBottomSheet> {
                             selectStaff = selectedStaff['empId']?.toString() ?? selectedStaff['_id']?.toString();
                           }
 
-                          print('🔍 Staff selection debug:');
-                          print('  - Employee _id: ${selectedStaff['_id']}');
-                          print('  - Employee empId: ${selectedStaff['empId']}');
-                          print('  - EmployeeModel: ${selectedStaff['employeeModel']}');
-                          print('  - Selected staff ID: $selectStaff');
                         }
                       });
                     },
@@ -1905,48 +1892,22 @@ class _CreateTicketBottomSheetState extends State<CreateTicketBottomSheet> {
     showImageGallery(context, files, actualIndex >= 0 ? actualIndex : 0);
   }
 
-
-
   Future<void> _submitTicket() async {
-    print('🎫 _submitTicket called');
-    print('🎫 Form validation: ${_formKey.currentState?.validate()}');
 
     if (_formKey.currentState!.validate()) {
-      print('🎫 Form is valid, proceeding with ticket creation');
 
       // Validate selectStaff ObjectId - use empId if available
       String staffToSend = selectStaff?.isNotEmpty == true ? selectStaff! : '';
 
       // Staff ID should already be correct from dropdown selection
-      print('🔍 Final staff validation:');
-      print('  - Staff to send: "$staffToSend"');
-      print('  - Staff length: ${staffToSend.length}');
-      print('  - Is valid ObjectId format: ${_isValidObjectId(staffToSend)}');
-      print('🎫 Staff validation:');
-      print('  - Raw selectStaff: "$selectStaff"');
-      print('  - Staff to send: "$staffToSend"');
-      print('  - Staff length: ${staffToSend.length}');
-      print('  - Is valid ObjectId format: ${_isValidObjectId(staffToSend)}');
-
-
-
-      print('🎫 Complete request data:');
-      print('  - organizationId: "${widget.organizationId}" (${widget.organizationId.length} chars)');
-      print('  - projectId: "${selectedProjectId ?? widget.projectId}" (${(selectedProjectId ?? widget.projectId).length} chars)');
-      print('  - selectStaff: "$staffToSend"');
-      print('  - selectStaffRole: "$selectStaffRole"');
-      print('  - issue: "$issue" (${issue.length} chars)');
-      print('  - responseType: "$responseType"');
-      print('  - isMessageRequired: $isMessageRequired');
 
       List<File>? files = uploadedFiles
           .where((pf) => pf.path != null)
           .map((pf) => File(pf.path!))
           .toList();
-      print('  - files count: ${files.length}');
 
       try {
-        print('🎫 Calling TicketService.createTicket...');
+        
         final result = await TicketService.createTicket(
           organizationId: widget.organizationId,
           projectId: selectedProjectId ?? widget.projectId,
@@ -1959,10 +1920,8 @@ class _CreateTicketBottomSheetState extends State<CreateTicketBottomSheet> {
           files: files.isNotEmpty ? files : null,
         );
 
-        print('🎫 TicketService response: ${result.success} - ${result.message}');
-
         if (result.success) {
-          print('🎫 Ticket created successfully');
+          
           widget.onCreated(result.data);
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
@@ -1970,7 +1929,7 @@ class _CreateTicketBottomSheetState extends State<CreateTicketBottomSheet> {
             );
           }
         } else {
-          print('🎫 Ticket creation failed: ${result.message}');
+          
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(content: Text('Failed to create ticket: ${result.message}'))
@@ -1978,7 +1937,7 @@ class _CreateTicketBottomSheetState extends State<CreateTicketBottomSheet> {
           }
         }
       } catch (e) {
-        print('🎫 Exception in _submitTicket: $e');
+        
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(content: Text('Error creating ticket: $e'))
@@ -1986,7 +1945,7 @@ class _CreateTicketBottomSheetState extends State<CreateTicketBottomSheet> {
         }
       }
     } else {
-      print('🎫 Form validation failed');
+      
     }
   }
 

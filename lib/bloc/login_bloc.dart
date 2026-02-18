@@ -1,10 +1,11 @@
+import 'dart:convert';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../models/user_role.dart';
-import '../services/api_service_auth.dart';
-import '../utiils/error_helper.dart';
+import 'package:vertical_living/models/user_role.dart';
+import 'package:vertical_living/services/core/api_service_auth.dart';
+import 'package:vertical_living/utils/error_helper.dart';
 
 /// ----- EVENT CLASSES -----
 abstract class LoginEvent extends Equatable {
@@ -137,9 +138,38 @@ class LoginBloc extends Bloc<LoginEvent, LoginState> {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setBool('is_logged_in', true);
         await prefs.setString('user_role', currentRole.toString().split('.').last);
-        if (response.data != null && response.data!['token'] != null) {
+        // Also save the user data if available - handle different response structures
+        if (response.data != null) {
+          // Handle different user ID fields based on role
+          String? userId;
+          if (response.data!['userId'] != null) {
+            userId = response.data!['userId'].toString();
+          } else if (response.data!['staffId'] != null) {
+            userId = response.data!['staffId'].toString();
+          } else if (response.data!['ctoId'] != null) {
+            userId = response.data!['ctoId'].toString();
+          } else if (response.data!['workerId'] != null) {
+            userId = response.data!['workerId'].toString();
+          } else if (response.data!['clientId'] != null) {
+            userId = response.data!['clientId'].toString();
+          }
+          
+          if (userId != null) {
+            await prefs.setString('user_id', userId);
+            }
+          
+          // Save the entire data object as user_data
+          await prefs.setString('user_data', jsonEncode(response.data!));
+          }
+        
+        // Save token from response root level
+        if (response.data != null && response.data!.containsKey('token')) {
           await prefs.setString('token', response.data!['token']);
-        }
+          }
+
+        // Verify the data was saved
+        final savedLogin = prefs.getBool('is_logged_in') ?? false;
+        final savedRole = prefs.getString('user_role');
         emit(LoginSuccess(message: response.message));
       } else {
         final userFriendlyError = ErrorHelper.getLoginError(response.message, response.statusCode);
@@ -157,5 +187,24 @@ class LoginBloc extends Bloc<LoginEvent, LoginState> {
 
   void setRole(UserRole role) {
     currentRole = role;
+  }
+
+  static Future<void> logout() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      
+      // Clear all stored authentication data
+      await prefs.remove('is_logged_in');
+      await prefs.remove('user_role');
+      await prefs.remove('token');
+      await prefs.remove('user_data');
+      await prefs.remove('user_id');
+      
+      // Clear cookies
+      final apiService = ApiService();
+      await apiService.logout();
+    } catch (e) {
+      // Handle logout error silently
+    }
   }
 }
