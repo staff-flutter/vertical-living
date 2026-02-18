@@ -1,7 +1,8 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 
 import '../core/api_service_auth.dart';
-
 
 class BillsService {
   static final Dio _dio = ApiService.dio;
@@ -183,4 +184,282 @@ class BillsService {
       );
     }
   }
+
+  static Future<ApiResponse<Map<String, dynamic>>> updateBill({
+    required String id,
+    required Map<String, dynamic> updateData,
+  }) async {
+    try {
+      final response = await _dio.post(
+        '/api/department/accounting/bill/updatebill/$id',
+        data: updateData,
+        options: Options(validateStatus: (status) => status != null && status < 500),
+      );
+
+      if (response.statusCode == 200 && response.data['ok'] == true) {
+        return ApiResponse<Map<String, dynamic>>(
+          success: true,
+          statusCode: 200,
+          message: response.data['message'] ?? 'Bill updated successfully',
+          data: response.data['data'] ?? {},
+        );
+      }
+
+      return ApiResponse(
+        success: false,
+        statusCode: response.statusCode ?? 400,
+        message: response.data['message'] ?? 'Failed to update bill',
+      );
+    } on DioException catch (e) {
+      return ApiResponse(
+        success: false,
+        statusCode: e.response?.statusCode ?? 0,
+        message: e.response?.data?['message'] ?? e.message ?? 'Failed to update bill',
+      );
+    } catch (e, stackTrace) {
+      rethrow;
+    }
+  }
+
+  static Future<ApiResponse<Map<String, dynamic>>> uploadImages({
+    required String id,
+    required List<File> files,
+  }) async {
+    try {
+      final formData = FormData();
+      for (var file in files) {
+        formData.files.add(MapEntry(
+          'files', // Field name 'files' based on spec
+          await MultipartFile.fromFile(file.path, filename: file.path.split(Platform.pathSeparator).last),
+        ));
+      }
+
+      final response = await _dio.post(
+        '/api/department/accounting/bill/upload-images/$id',
+        data: formData,
+        options: Options(validateStatus: (status) => status != null && status < 500),
+      );
+
+      if (response.statusCode == 200 && response.data['ok'] == true) {
+        return ApiResponse<Map<String, dynamic>>(
+          success: true,
+          statusCode: 200,
+          message: response.data['message'] ?? 'image uploaded successfully',
+          data: response.data['data'] ?? {},
+        );
+      }
+
+      return ApiResponse(
+        success: false,
+        statusCode: response.statusCode ?? 400,
+        message: response.data['message'] ?? 'Failed to upload images',
+      );
+    } on DioException catch (e) {
+      return ApiResponse(
+        success: false,
+        statusCode: e.response?.statusCode ?? 0,
+        message: e.response?.data?['message'] ?? e.message ?? 'Failed to upload images',
+      );
+    }
+  }
+
+  /// DELETE: Delete an image from a bill
+  static Future<ApiResponse<Map<String, dynamic>>> deleteImage({
+    required String id,
+    required String imageId,
+  }) async {
+    try {
+      final response = await _dio.delete(
+        '/api/department/accounting/bill/deleteimage/$id/$imageId',
+        options: Options(validateStatus: (status) => status != null && status < 500),
+      );
+
+      if (response.statusCode == 200 && response.data['ok'] == true) {
+        return ApiResponse<Map<String, dynamic>>(
+          success: true,
+          statusCode: 200,
+          message: response.data['message'] ?? 'image deleted successfully',
+          data: response.data['data'] ?? {},
+        );
+      }
+
+      return ApiResponse(
+        success: false,
+        statusCode: response.statusCode ?? 400,
+        message: response.data['message'] ?? 'Failed to delete image',
+      );
+    } on DioException catch (e) {
+      return ApiResponse(
+        success: false,
+        statusCode: e.response?.statusCode ?? 0,
+        message: e.response?.data?['message'] ?? e.message ?? 'Failed to delete image',
+      );
+    }
+  }
+
+  /// POST: Sync bill to payments
+  static Future<ApiResponse<Map<String, dynamic>>> syncToPayments({
+    required String billId,
+  }) async {
+    try {
+      final response = await _dio.post(
+        '/api/department/accounting/bill/synctopayments/$billId',
+        options: Options(validateStatus: (status) => status != null && status < 500),
+      );
+
+      if (response.statusCode == 200 && (response.data['ok'] == true || response.data['success'] == true)) {
+        return ApiResponse<Map<String, dynamic>>(
+          success: true,
+          statusCode: 200,
+          message: response.data['message'] ?? 'bill sent to payment section',
+          data: response.data['data'] ?? {},
+        );
+      }
+
+      return ApiResponse(
+        success: false,
+        statusCode: response.statusCode ?? 400,
+        message: response.data['message'] ?? 'Failed to sync bill',
+      );
+    } on DioException catch (e) {
+      return ApiResponse(
+        success: false,
+        statusCode: e.response?.statusCode ?? 0,
+        message: e.response?.data?['message'] ?? e.message ?? 'Failed to sync bill',
+      );
+    }
+  }
+
+  /// GET: Get all customers
+  static Future<ApiResponse<List<Map<String, dynamic>>>> getAllCustomers({
+    required String organizationId,
+  }) async {
+    try {
+      final response = await _dio.get(
+        '/api/department/accounting/customer/getallcustomers',
+        queryParameters: {'organizationId': organizationId},
+        options: Options(validateStatus: (status) => status != null && status < 500),
+      );
+
+      if (response.statusCode == 200 && (response.data['ok'] == true || response.data['success'] == true)) {
+        final data = response.data['data'];
+        List<Map<String, dynamic>> customers = [];
+        
+        if (data is List) {
+          customers = List<Map<String, dynamic>>.from(data);
+        }
+        
+        return ApiResponse<List<Map<String, dynamic>>>(
+          success: true,
+          statusCode: 200,
+          message: response.data['message'] ?? 'Customers retrieved successfully',
+          data: customers,
+        );
+      }
+
+      return ApiResponse(
+        success: false,
+        statusCode: response.statusCode ?? 400,
+        message: response.data['message'] ?? 'Failed to retrieve customers',
+      );
+    } on DioException catch (e) {
+      return ApiResponse(
+        success: false,
+        statusCode: e.response?.statusCode ?? 0,
+        message: e.response?.data?['message'] ?? e.message ?? 'Failed to retrieve customers',
+      );
+    }
+  }
+
+  /// GET: Get all projects
+  static Future<ApiResponse<List<Map<String, dynamic>>>> getAllProjects({
+    required String organizationId,
+  }) async {
+    try {
+      final response = await _dio.get(
+        '/api/department/accounting/project/getallprojects',
+        queryParameters: {'organizationId': organizationId},
+        options: Options(validateStatus: (status) => status != null && status < 500),
+      );
+
+      if (response.statusCode == 200 && (response.data['ok'] == true || response.data['success'] == true)) {
+        final data = response.data['data'];
+        List<Map<String, dynamic>> projects = [];
+        
+        if (data is List) {
+          projects = List<Map<String, dynamic>>.from(data);
+        }
+        
+        return ApiResponse<List<Map<String, dynamic>>>(
+          success: true,
+          statusCode: 200,
+          message: response.data['message'] ?? 'Projects retrieved successfully',
+          data: projects,
+        );
+      }
+
+      return ApiResponse(
+        success: false,
+        statusCode: response.statusCode ?? 400,
+        message: response.data['message'] ?? 'Failed to retrieve projects',
+      );
+    } on DioException catch (e) {
+      return ApiResponse(
+        success: false,
+        statusCode: e.response?.statusCode ?? 0,
+        message: e.response?.data?['message'] ?? e.message ?? 'Failed to retrieve projects',
+      );
+    }
+  }
+
+  /// GET: Get all bills with filtering
+  // static Future<ApiResponse<Map<String, dynamic>>> getAllBills(
+  //   Map<String, dynamic> queryParams,
+  // ) async {
+  //   try {
+  //     final response = await _dio.get(
+  //       '/api/department/accounting/bill/getallbills',
+  //       queryParameters: queryParams,
+  //       options: Options(validateStatus: (status) => status != null && status < 500),
+  //     );
+  //
+  //     if (response.statusCode == 200 && (response.data['ok'] == true || response.data['success'] == true)) {
+  //       final data = response.data['data'];
+  //       if (data is List) {
+  //         return ApiResponse<Map<String, dynamic>>(
+  //           success: true,
+  //           statusCode: 200,
+  //           message: response.data['message'] ?? 'Bills retrieved successfully',
+  //           data: {'data': data},
+  //         );
+  //       } else if (data is Map<String, dynamic>) {
+  //         return ApiResponse<Map<String, dynamic>>(
+  //           success: true,
+  //           statusCode: 200,
+  //           message: response.data['message'] ?? 'Bills retrieved successfully',
+  //           data: data,
+  //         );
+  //       } else {
+  //         return ApiResponse<Map<String, dynamic>>(
+  //           success: true,
+  //           statusCode: 200,
+  //           message: response.data['message'] ?? 'Bills retrieved successfully',
+  //           data: {'data': []},
+  //         );
+  //       }
+  //     }
+  //
+  //     return ApiResponse(
+  //       success: false,
+  //       statusCode: response.statusCode ?? 400,
+  //       message: response.data['message'] ?? 'Failed to retrieve bills',
+  //     );
+  //   } on DioException catch (e) {
+  //     return ApiResponse(
+  //       success: false,
+  //       statusCode: e.response?.statusCode ?? 0,
+  //       message: e.response?.data?['message'] ?? e.message ?? 'Failed to retrieve bills',
+  //     );
+  //   }
+  // }
 }

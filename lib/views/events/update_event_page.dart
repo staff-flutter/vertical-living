@@ -31,13 +31,7 @@ class _UpdateEventPageState extends State<UpdateEventPage> {
   @override
   void initState() {
     super.initState();
-    print('\n🔍 === UPDATE EVENT PAGE INIT DEBUG ===');
-    print('📋 Received Project ID: ${widget.projectId}');
-    print('🆔 Event ID: ${widget.event.id}');
-    print('📅 Event Date: ${widget.event.date}');
-    print('🏠 Event Unit: ${widget.event.unit}');
-    print('📝 Event Description: ${widget.event.description}');
-    print('=== END INIT DEBUG ===\n');
+
     _initializeData();
   }
 
@@ -56,17 +50,9 @@ class _UpdateEventPageState extends State<UpdateEventPage> {
   }
 
   Future<void> _updateEvent() async {
-    print('\n🔄 === UPDATE EVENT DEBUG START ===');
-    print('📋 Widget Project ID: ${widget.projectId}');
-    print('🆔 Event ID: ${widget.event.id}');
-    print('👤 Selected Carpenter: $_selectedCarpenter');
-    print('👨‍💼 Supervisor Name: $_supervisorName');
-    print('✅ Approval Status: $_approvalStatus');
-    print('🖼️ Design Images Count: ${_designImages.length}');
-    print('📸 Site Images Count: ${_siteImages.length}');
-    
+
     if (widget.projectId == null || widget.projectId!.isEmpty) {
-      print('❌ ERROR: Project ID is null or empty!');
+      
       ToastHelper.showError('Project ID is missing. Cannot update event.');
       return;
     }
@@ -76,14 +62,7 @@ class _UpdateEventPageState extends State<UpdateEventPage> {
       final supervisorCheck = {'name': _supervisorName, 'status': _approvalStatus};
       final eventJson = widget.event.toJson();
       final dailyTasks = [eventJson];
-      
-      print('\n📦 Prepared Data:');
-      print('   Project Assignee: $projectAssignee');
-      print('   Supervisor Check: $supervisorCheck');
-      print('   Event JSON: $eventJson');
-      print('   Daily Tasks: $dailyTasks');
-      
-      print('\n🚀 Calling createDailySchedule API (since update failed)...');
+
       final response = await WorkScheduleService.createDailySchedule(
         projectId: widget.projectId!,
         projectAssignee: projectAssignee,
@@ -92,13 +71,7 @@ class _UpdateEventPageState extends State<UpdateEventPage> {
         siteImages: _siteImages,
         designPlanImages: _designImages,
       );
-      
-      print('\n📡 API Response:');
-      print('   Success: ${response.success}');
-      print('   Status Code: ${response.statusCode}');
-      print('   Message: ${response.message}');
-      print('   Data: ${response.data}');
-      
+
       if (response.success) {
         ToastHelper.showSuccess('Event updated successfully');
         Navigator.pop(context);
@@ -106,10 +79,10 @@ class _UpdateEventPageState extends State<UpdateEventPage> {
         ToastHelper.showError('Failed to update event: ${response.message}');
       }
     } catch (e) {
-      print('❌ Exception in _updateEvent: $e');
+      
       ToastHelper.showError('Error updating event: $e');
     }
-    print('=== UPDATE EVENT DEBUG END ===\n');
+    
   }
 
   @override

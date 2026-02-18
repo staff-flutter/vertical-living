@@ -296,7 +296,6 @@ class _RateConfigMaterialsPageState extends State<RateConfigMaterialsPage> {
   }
 }
 
-
 class MaterialCategoryCard extends StatelessWidget {
   final dynamic category;
   final VoidCallback onDelete;

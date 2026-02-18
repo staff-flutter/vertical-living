@@ -6,10 +6,9 @@ import 'package:equatable/equatable.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:vertical_living/bloc/orderMaterial/order_material_bloc.dart';
+import 'package:vertical_living/services/material/public_material_order.dart';
+import 'package:vertical_living/services/core/shop_library_service.dart';
 import 'package:vertical_living/services/core/api_service_auth.dart';
-
-import '../services/core/shop_library_service.dart';
-import '../services/material/public_material_order.dart';
 
 class OrderMaterialsPage extends StatelessWidget {
   final String projectId;
@@ -52,7 +51,7 @@ class OrderMaterialsPage extends StatelessWidget {
                     padding: EdgeInsets.symmetric(horizontal: isWide ? 20 : 12),
                     child: ElevatedButton.icon(
                       icon: Icon(Icons.picture_as_pdf, size: isWide ? 20 : 16),
-                      label: Text('Generate PDF', style: TextStyle(fontSize: isWide ? 17 : 14)),
+                      label: Text('Generate PDF', style: TextStyle(fontSize: isWide ? 17 : 14,color:Colors.white)),
                       onPressed: () async {
                         try {
                           final result = await PublicOrderMaterialService(ApiService.dio).generatePdfLink(
@@ -137,7 +136,7 @@ class OrderMaterialsPage extends StatelessWidget {
                 ),
                 InkWell(
                   onTap: () {
-                    print('ProjectId from parent: $projectId');
+
                     _showShopEditDialog(
                       context: context,
                       projectId: projectId,
@@ -227,7 +226,7 @@ class _MaterialOrderTableWidgetState extends State<MaterialOrderTableWidget> {
       final result = await api.getPublicSubitems(widget.projectId);
       rows = result ?? [];
     } catch (e) {
-      print('Error fetching rows: $e');
+
       rows = [];
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Failed to load materials: ${e.toString()}')),
@@ -246,7 +245,7 @@ class _MaterialOrderTableWidgetState extends State<MaterialOrderTableWidget> {
         quantity: int.tryParse(addQtyController.text) ?? 1,
         unit: addUnit!,
       );
-      print('Add result: $result');
+
       addMaterial = null;
       addUnit = null;
       addQtyController.text = '1';
@@ -255,7 +254,7 @@ class _MaterialOrderTableWidgetState extends State<MaterialOrderTableWidget> {
         SnackBar(content: Text('Material added successfully')),
       );
     } catch (e) {
-      print('Error adding material: $e');
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Failed to add material: ${e.toString()}')),
       );
@@ -319,29 +318,29 @@ class _MaterialOrderTableWidgetState extends State<MaterialOrderTableWidget> {
             ),
             child: loading
                 ? Center(child: Padding(
-                    padding: EdgeInsets.symmetric(vertical: 38),
-                    child: CircularProgressIndicator()))
+                padding: EdgeInsets.symmetric(vertical: 38),
+                child: CircularProgressIndicator()))
                 : SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: SizedBox(
-                      width: math.max(constraints.maxWidth, 600),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _tableHeader(font),
-                          const SizedBox(height: 6),
-                          _addRow(font, isWide),
-                          Divider(),
-                          if (rows.isEmpty) _emptyMsg(isWide),
-                          ...List.generate(rows.length, (i) {
-                            return editIndex == i
-                                ? _editRow(font, isWide, rows[i], i)
-                                : _dataRow(font, isWide, rows[i], i);
-                          }),
-                        ],
-                      ),
-                    ),
-                  ),
+              scrollDirection: Axis.horizontal,
+              child: SizedBox(
+                width: math.max(constraints.maxWidth, 600),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _tableHeader(font),
+                    const SizedBox(height: 6),
+                    _addRow(font, isWide),
+                    Divider(),
+                    if (rows.isEmpty) _emptyMsg(isWide),
+                    ...List.generate(rows.length, (i) {
+                      return editIndex == i
+                          ? _editRow(font, isWide, rows[i], i)
+                          : _dataRow(font, isWide, rows[i], i);
+                    }),
+                  ],
+                ),
+              ),
+            ),
           ),
         );
       },
@@ -425,7 +424,7 @@ class _MaterialOrderTableWidgetState extends State<MaterialOrderTableWidget> {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             padding: EdgeInsets.symmetric(horizontal: isWide ? 12 : 6, vertical: isWide ? 8 : 4),
           ),
-          child: Text('Add', style: TextStyle(fontWeight: FontWeight.bold, fontSize: isWide ? 14 : 12)),
+          child: Text('Add', style: TextStyle(fontWeight: FontWeight.bold, fontSize: isWide ? 14 : 12,color:Colors.white)),
         ),
       ),
     ],
@@ -470,10 +469,11 @@ class _MaterialOrderTableWidgetState extends State<MaterialOrderTableWidget> {
         child: DropdownButtonFormField<String>(
           value: editMaterial,
           isExpanded: true,
-          items: materialOptions.map((n) => DropdownMenuItem(value: n, child: Text(n))).toList(),
+          dropdownColor: Colors.white,
+          items: materialOptions.map((n) => DropdownMenuItem(value: n, child: Text(n,style:TextStyle(color:Colors.black)))).toList(),
           onChanged: (v) => setState(() => editMaterial = v),
           decoration: InputDecoration(border: OutlineInputBorder(), isDense: true, contentPadding: EdgeInsets.symmetric(vertical: 8, horizontal: 8)),
-          style: font(13),
+          style: TextStyle(color: Colors.black, fontSize: isWide ? 15 : 13),
         ),
       ),
       Expanded(
@@ -488,10 +488,11 @@ class _MaterialOrderTableWidgetState extends State<MaterialOrderTableWidget> {
         child: DropdownButtonFormField<String>(
           value: editUnit,
           isExpanded: true,
-          items: unitOptions.map((u) => DropdownMenuItem(value: u, child: Text(u))).toList(),
+          dropdownColor: Colors.white,
+          items: unitOptions.map((u) => DropdownMenuItem(value: u, child: Text(u,style:TextStyle(color:Colors.black)))).toList(),
           onChanged: (v) => setState(() => editUnit = v),
           decoration: InputDecoration(border: OutlineInputBorder(), isDense: true, contentPadding: EdgeInsets.symmetric(vertical: 8, horizontal: 8)),
-          style: font(13),
+          style: TextStyle(color: Colors.black, fontSize: isWide ? 15 : 13),
         ),
       ),
       Expanded(
@@ -514,170 +515,170 @@ class _MaterialOrderTableWidgetState extends State<MaterialOrderTableWidget> {
   );
 }
 
-  // ---- EDIT SHOP DIALOG ----
-  void _showShopEditDialog({
-    required BuildContext context,
-    required String projectId,
-    required String organizationId,
-    required Map<String, dynamic>? currentShop,
-    required Function(Map<String, dynamic>) onUpdate,
-  }) async {
-    List<dynamic> shopList = [];
-    
-    try {
-      final response = await ShopLibraryService.getShops(organizationId: organizationId);
-      if (response.success && response.data != null) {
-        final data = response.data!['data'];
-        if (data is List) {
-          shopList = data;
-        } else if (data is Map) {
-          shopList = [data];
-        }
+// ---- EDIT SHOP DIALOG ----
+void _showShopEditDialog({
+  required BuildContext context,
+  required String projectId,
+  required String organizationId,
+  required Map<String, dynamic>? currentShop,
+  required Function(Map<String, dynamic>) onUpdate,
+}) async {
+  List<dynamic> shopList = [];
+
+  try {
+    final response = await ShopLibraryService.getShops(organizationId: organizationId);
+    if (response.success && response.data != null) {
+      final data = response.data!['data'];
+      if (data is List) {
+        shopList = data;
+      } else if (data is Map) {
+        shopList = [data];
       }
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to load shops')),
-      );
-      return;
     }
+  } catch (e) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Failed to load shops')),
+    );
+    return;
+  }
 
-    Map<String, dynamic>? selectedShop;
+  Map<String, dynamic>? selectedShop;
 
-    final shopNameController = TextEditingController();
-    final contactPersonController = TextEditingController();
-    final phoneNumberController = TextEditingController();
-    final addressController = TextEditingController();
+  final shopNameController = TextEditingController();
+  final contactPersonController = TextEditingController();
+  final phoneNumberController = TextEditingController();
+  final addressController = TextEditingController();
 
-    void setFields(Map<String, dynamic> shop) {
-      shopNameController.text = shop['shopName'] ?? '';
-      contactPersonController.text = shop['contactPerson'] ?? '';
-      phoneNumberController.text = shop['phoneNumber'] ?? '';
-      addressController.text = shop['address'] ?? '';
-    }
+  void setFields(Map<String, dynamic> shop) {
+    shopNameController.text = shop['shopName'] ?? '';
+    contactPersonController.text = shop['contactPerson'] ?? '';
+    phoneNumberController.text = shop['phoneNumber'] ?? '';
+    addressController.text = shop['address'] ?? '';
+  }
 
-    final formKey = GlobalKey<FormState>();
-    await showDialog(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          content: SingleChildScrollView(
-            child: Form(
-              key: formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.store, color: Color(0xFF2563EB)),
-                      const SizedBox(width: 8),
-                      Text('Shop Details', style: TextStyle(fontWeight: FontWeight.bold)),
-                      Spacer(),
-                      Text('Assignee:', style: TextStyle(fontSize: 14)),
-                      SizedBox(width: 8),
-                      DropdownButton<Map<String, dynamic>>(
-                        value: selectedShop,
-                        hint: Text('Select shop'),
-                        items: shopList.map<DropdownMenuItem<Map<String, dynamic>>>((s) {
-                          return DropdownMenuItem<Map<String, dynamic>>(
-                            value: s,
-                            child: Text(s['shopName'] ?? ''),
-                          );
-                        }).toList(),
-                        onChanged: (newShop) {
-                          setDialogState(() {
-                            selectedShop = newShop;
-                            if (selectedShop != null) setFields(selectedShop!);
-                          });
-                        },
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 12),
-                  TextFormField(
-                    controller: shopNameController,
-                    decoration: InputDecoration(labelText: 'Shop Name *', prefixIcon: Icon(Icons.store)),
-                    validator: (val) => (val == null || val.trim().isEmpty) ? 'Required' : null,
-                  ),
-                  SizedBox(height: 12),
-                  TextFormField(
-                    controller: contactPersonController,
-                    decoration: InputDecoration(labelText: 'Contact Person', prefixIcon: Icon(Icons.person)),
-                  ),
-                  SizedBox(height: 12),
-                  TextFormField(
-                    controller: phoneNumberController,
-                    decoration: InputDecoration(labelText: 'Phone Number', prefixIcon: Icon(Icons.phone)),
-                    keyboardType: TextInputType.phone,
-                  ),
-                  SizedBox(height: 12),
-                  TextFormField(
-                    controller: addressController,
-                    decoration: InputDecoration(labelText: 'Address', prefixIcon: Icon(Icons.location_on)),
-                    maxLines: 2,
-                  ),
-                  SizedBox(height: 16),
-                  Divider(),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          icon: Icon(Icons.clear, color: Colors.grey),
-                          label: Text('Cancel'),
-                          onPressed: () => Navigator.pop(context),
-                          style: OutlinedButton.styleFrom(
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                          ),
+  final formKey = GlobalKey<FormState>();
+  await showDialog(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setDialogState) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        content: SingleChildScrollView(
+          child: Form(
+            key: formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.store, color: Color(0xFF2563EB)),
+                    const SizedBox(width: 8),
+                    Text('Shop Details', style: TextStyle(fontWeight: FontWeight.bold)),
+                    Spacer(),
+                    Text('Assignee:', style: TextStyle(fontSize: 14)),
+                    SizedBox(width: 8),
+                    DropdownButton<Map<String, dynamic>>(
+                      value: selectedShop,
+                      hint: Text('Select shop'),
+                      items: shopList.map<DropdownMenuItem<Map<String, dynamic>>>((s) {
+                        return DropdownMenuItem<Map<String, dynamic>>(
+                          value: s,
+                          child: Text(s['shopName'] ?? ''),
+                        );
+                      }).toList(),
+                      onChanged: (newShop) {
+                        setDialogState(() {
+                          selectedShop = newShop;
+                          if (selectedShop != null) setFields(selectedShop!);
+                        });
+                      },
+                    ),
+                  ],
+                ),
+                SizedBox(height: 12),
+                TextFormField(
+                  controller: shopNameController,
+                  decoration: InputDecoration(labelText: 'Shop Name *', prefixIcon: Icon(Icons.store)),
+                  validator: (val) => (val == null || val.trim().isEmpty) ? 'Required' : null,
+                ),
+                SizedBox(height: 12),
+                TextFormField(
+                  controller: contactPersonController,
+                  decoration: InputDecoration(labelText: 'Contact Person', prefixIcon: Icon(Icons.person)),
+                ),
+                SizedBox(height: 12),
+                TextFormField(
+                  controller: phoneNumberController,
+                  decoration: InputDecoration(labelText: 'Phone Number', prefixIcon: Icon(Icons.phone)),
+                  keyboardType: TextInputType.phone,
+                ),
+                SizedBox(height: 12),
+                TextFormField(
+                  controller: addressController,
+                  decoration: InputDecoration(labelText: 'Address', prefixIcon: Icon(Icons.location_on)),
+                  maxLines: 2,
+                ),
+                SizedBox(height: 16),
+                Divider(),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: Icon(Icons.clear, color: Colors.grey),
+                        label: Text('Cancel'),
+                        onPressed: () => Navigator.pop(context),
+                        style: OutlinedButton.styleFrom(
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         ),
                       ),
-                      SizedBox(width: 12),
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          icon: Icon(Icons.save, color: Colors.white),
-                          label: Text('Save'),
-                          onPressed: () async {
-                            if (formKey.currentState!.validate() && selectedShop != null) {
-                              print('ProjectId being passed: $projectId');
-                              final updateResponse = await PublicOrderMaterialService(ApiService.dio).updatePublicShop(
-                                projectId: projectId,
-                                shopName: shopNameController.text.trim(),
-                                address: addressController.text.trim(),
-                                contactPerson: contactPersonController.text.trim(),
-                                phoneNumber: phoneNumberController.text.trim(),
+                    ),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        icon: Icon(Icons.save, color: Colors.white),
+                        label: Text('Save'),
+                        onPressed: () async {
+                          if (formKey.currentState!.validate() && selectedShop != null) {
+
+                            final updateResponse = await PublicOrderMaterialService(ApiService.dio).updatePublicShop(
+                              projectId: projectId,
+                              shopName: shopNameController.text.trim(),
+                              address: addressController.text.trim(),
+                              contactPerson: contactPersonController.text.trim(),
+                              phoneNumber: phoneNumberController.text.trim(),
+                            );
+                            if (updateResponse.isNotEmpty) {
+                              Navigator.pop(context);
+                              onUpdate({
+                                ...selectedShop!,
+                                'shopName': shopNameController.text.trim(),
+                                'contactPerson': contactPersonController.text.trim(),
+                                'phoneNumber': phoneNumberController.text.trim(),
+                                'address': addressController.text.trim(),
+                              });
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Shop updated successfully')),
                               );
-                              if (updateResponse.isNotEmpty) {
-                                Navigator.pop(context);
-                                onUpdate({
-                                  ...selectedShop!,
-                                  'shopName': shopNameController.text.trim(),
-                                  'contactPerson': contactPersonController.text.trim(),
-                                  'phoneNumber': phoneNumberController.text.trim(),
-                                  'address': addressController.text.trim(),
-                                });
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('Shop updated successfully')),
-                                );
-                              } else {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('Failed to update shop')),
-                                );
-                              }
+                            } else {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Failed to update shop')),
+                              );
                             }
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Color(0xFF2563EB),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                          ),
+                          }
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Color(0xFF2563EB),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         ),
                       ),
-                    ],
-                  ),
-                ],
-              ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
+}
 

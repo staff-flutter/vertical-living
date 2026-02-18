@@ -4,6 +4,7 @@ import 'package:vertical_living/services/project/requirement_form_service.dart';
 import 'package:vertical_living/services/core/api_service_auth.dart';
 import 'package:vertical_living/utils/responsive_helper.dart';
 import 'package:vertical_living/utils/toast_helper.dart';
+import 'package:vertical_living/utils/error_helper.dart';
 
 class ClientDataWidget extends StatefulWidget {
   final String projectId;
@@ -68,9 +69,18 @@ class _ClientDataWidgetState extends State<ClientDataWidget> {
       );
       if (response.success && response.data != null && mounted) {
         setState(() => _projectClients = List<Map<String, dynamic>>.from(response.data!));
+        
+        // Auto-populate fields if client data exists and fields are empty
+        if (_projectClients.isNotEmpty && _nameController.text.isEmpty) {
+          final client = _projectClients.first;
+          _nameController.text = client['clientName'] ?? client['name'] ?? '';
+          _emailController.text = client['email'] ?? '';
+          _whatsappController.text = client['phoneNo'] ?? client['whatsapp'] ?? '';
+          _locationController.text = client['address'] ?? client['location'] ?? '';
+        }
       }
-    } catch (_) {
-      // silent
+    } catch (e) {
+      // Silent fail for client loading - not critical
     }
   }
 
@@ -87,7 +97,7 @@ class _ClientDataWidgetState extends State<ClientDataWidget> {
     if (!_validateInputs()) return;
 
     if (widget.token == null) {
-      ToastHelper.showError('No valid token for updating client data');
+      ToastHelper.showError('Unable to save data. Please refresh the page and try again.');
       return;
     }
 
@@ -108,13 +118,19 @@ class _ClientDataWidgetState extends State<ClientDataWidget> {
       );
 
       if (response.success) {
+        // Force refresh of parent data
         widget.onDataUpdated(clientData);
-        ToastHelper.showSuccess('Client data updated successfully');
+        ToastHelper.showSuccess('Client information saved successfully');
+        
+        // Refresh the project clients list to show updated data
+        await _loadProjectClients();
       } else {
-        ToastHelper.showError(response.message);
+        final errorMessage = ErrorHelper.getClientRequirementsError(response.message, response.statusCode);
+        ToastHelper.showError(errorMessage);
       }
     } catch (e) {
-      ToastHelper.showError('Failed to update client data: $e');
+      final errorMessage = ErrorHelper.getClientRequirementsError(e.toString(), null);
+      ToastHelper.showError(errorMessage);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }

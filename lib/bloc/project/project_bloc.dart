@@ -7,7 +7,6 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-
 class ProjectBloc extends Bloc<ProjectEvent, ProjectState> {
   final ApiService _apiService = ApiService();
 
@@ -75,7 +74,6 @@ class ProjectBloc extends Bloc<ProjectEvent, ProjectState> {
       emit(ProjectError(e.toString()));
     }
   }
-
 
   Future<void> _onGetWorkersByProject(
       GetWorkersByProject event,

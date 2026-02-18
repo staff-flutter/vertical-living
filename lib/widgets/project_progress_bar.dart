@@ -102,7 +102,6 @@ class ProjectProgressBar extends StatelessWidget {
                   ),
                 ),
               ),
-              
 
             ],
           ),

@@ -4,9 +4,10 @@ import 'package:intl/intl.dart';
 import 'package:vertical_living/models/project.dart';
 import 'package:vertical_living/models/user_role.dart';
 import 'package:vertical_living/services/payment/payment_apis.dart';
-import 'package:vertical_living/utiils/responsive_helper.dart';
-import 'package:vertical_living/utiils/toast_helper.dart';
-
+import 'package:flutter/foundation.dart';
+import 'package:vertical_living/utils/responsive_helper.dart';
+import 'package:vertical_living/utils/toast_helper.dart';
+import 'package:vertical_living/views/client/quote_details_page.dart';
 
 class ClientQuotesPage extends StatefulWidget {
   final Project? project;
@@ -62,9 +63,11 @@ class _ClientQuotesPageState extends State<ClientQuotesPage> {
         _quotes = quotes;
         _loading = false;
       });
-    } catch (e) {
+    } catch (e, stackTrace) {
       setState(() => _loading = false);
-      ToastHelper.showError('Failed to load quotes');
+      debugPrint('Error loading quotes: $e');
+      debugPrint(stackTrace.toString());
+      ToastHelper.showError('Failed to load quotes. Check debug console for details.');
     }
   }
 
@@ -141,157 +144,90 @@ class _ClientQuotesPageState extends State<ClientQuotesPage> {
   }
 
   Widget _buildQuoteCard(ResponsiveHelper r, Map<String, dynamic> quote) {
+    final quoteId = quote['_id'] ?? 'N/A';
     final quoteNo = quote['quoteNo'] ?? 'N/A';
     final grandTotal = quote['grandTotal'] ?? 0;
-    final notes = quote['notes'] ?? '';
+    final status = quote['status'] ?? '';
     final createdAt = quote['createdAt'];
     final furnitures = quote['furnitures'] as List<dynamic>? ?? [];
     
-    return Card(
-      margin: EdgeInsets.only(bottom: r.getSpacing(12)),
-      child: Padding(
-        padding: EdgeInsets.all(r.getSpacing(16)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Quote No: $quoteNo',
-                  style: TextStyle(
-                    fontSize: r.getFontSize(16),
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF2563EB),
-                  ),
-                ),
-                Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: r.getSpacing(8),
-                    vertical: r.getSpacing(4),
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF10B981),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    '₹${grandTotal.toString()}',
+    return GestureDetector(
+      onTap: () {
+        // Debug statement to verify the quote ID before navigation
+        debugPrint('Tapped on Quote No: $quoteNo with ID: $quoteId');
+
+        if (quoteId == 'N/A') {
+          ToastHelper.showError('This quote has an invalid ID and cannot be opened.');
+          return;
+        }
+
+        if (widget.project != null && widget.userRole != null) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => QuoteDetailsPage(
+                project: widget.project!,
+                userRole: widget.userRole!,
+                quoteId: quoteId,
+                quoteNo: quoteNo,
+              ),
+            ),
+          );
+        } else {
+          ToastHelper.showError("Project or user data is missing.");
+        }
+      },
+      child: Card(
+        margin: EdgeInsets.only(bottom: r.getSpacing(12)),
+        child: Padding(
+          padding: EdgeInsets.all(r.getSpacing(16)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Quote No: $quoteNo',
                     style: TextStyle(
-                      fontSize: r.getFontSize(14),
+                      fontSize: r.getFontSize(16),
                       fontWeight: FontWeight.w700,
-                      color: Colors.white,
+                      color: const Color(0xFF2563EB),
                     ),
                   ),
-                ),
-              ],
-            ),
-            SizedBox(height: r.getSpacing(12)),
-            if (createdAt != null)
-              Text(
-                'Created: ${DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.parse(createdAt))}',
-                style: TextStyle(
-                  fontSize: r.getFontSize(12),
-                  color: Colors.grey[600],
-                ),
+                  Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: r.getSpacing(8),
+                      vertical: r.getSpacing(4),
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF10B981),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      '${status}', style: TextStyle(
+                        fontSize: r.getFontSize(14),
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            if (notes.isNotEmpty) ...[
-              SizedBox(height: r.getSpacing(8)),
-              Text(
-                'Notes: $notes',
-                style: TextStyle(
-                  fontSize: r.getFontSize(14),
-                  color: const Color(0xFF374151),
-                ),
-              ),
-            ],
-            if (furnitures.isNotEmpty) ...[
               SizedBox(height: r.getSpacing(12)),
-              Text(
-                'Furnitures (${furnitures.length})',
-                style: TextStyle(
-                  fontSize: r.getFontSize(14),
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              SizedBox(height: r.getSpacing(8)),
-              ...furnitures.map((furniture) => _buildFurnitureItem(r, furniture)).toList(),
-            ],
-            SizedBox(height: r.getSpacing(12)),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
+              // if (createdAt != null)
                 Text(
-                  'Grand Total',
-                  style: TextStyle(
-                    fontSize: r.getFontSize(16),
-                    fontWeight: FontWeight.w700,
+                  'This quote includes all pricing details and is ready for client review.', style: TextStyle(
+                    fontSize: r.getFontSize(12),
+                    color: Colors.black,
                   ),
                 ),
-                Text(
-                  '₹${grandTotal.toString()}',
-                  style: TextStyle(
-                    fontSize: r.getFontSize(16),
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF059669),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 
-  Widget _buildFurnitureItem(ResponsiveHelper r, Map<String, dynamic> furniture) {
-    final furnitureName = furniture['furnitureName'] ?? 'Unnamed Furniture';
-    final furnitureTotal = furniture['furnitureTotal'] ?? 0;
-    final coreMaterials = furniture['coreMaterials'] as List<dynamic>? ?? [];
-    
-    return Container(
-      margin: EdgeInsets.only(bottom: r.getSpacing(8)),
-      padding: EdgeInsets.all(r.getSpacing(12)),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF9FAFB),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  furnitureName,
-                  style: TextStyle(
-                    fontSize: r.getFontSize(14),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              Text(
-                '₹${furnitureTotal.toString()}',
-                style: TextStyle(
-                  fontSize: r.getFontSize(14),
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFF059669),
-                ),
-              ),
+              SizedBox(height: r.getSpacing(12)),
+
             ],
           ),
-          if (coreMaterials.isNotEmpty) ...[
-            SizedBox(height: r.getSpacing(8)),
-            Text(
-              'Materials: ${coreMaterials.length} items',
-              style: TextStyle(
-                fontSize: r.getFontSize(12),
-                color: Colors.grey[600],
-              ),
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }

@@ -2,7 +2,6 @@ import 'package:dio/dio.dart';
 
 import '../core/api_service_auth.dart';
 
-
 class StageManagementService {
   static Dio get _dio => ApiService.dio;
 
@@ -77,11 +76,10 @@ class StageManagementService {
     required int stageIndex,
   }) async {
     try {
-      print('🔄 Smart Reset for Stage $stageIndex');
 
       // For stage 1 (Requirement Form), try direct reset first
       if (stageIndex == 1) {
-        print('🔄 Attempting direct reset for Requirement Form');
+        
         final resetResponse = await resetStage(
           projectId: projectId,
           stageIndex: stageIndex,
@@ -93,7 +91,7 @@ class StageManagementService {
         
         // If direct reset fails with 500, try alternative approach
         if (resetResponse.statusCode == 500) {
-          print('⚠️ Direct reset failed, trying delete approach');
+          
           try {
             final deleteResponse = await _dio.delete(
               '/api/requirementform/deleterequirementform/$projectId',
@@ -109,7 +107,7 @@ class StageManagementService {
       }
 
       // For other stages, try reset first
-      print('🔄 Attempting reset for Stage $stageIndex');
+      
       var resetResponse = await resetStage(
         projectId: projectId,
         stageIndex: stageIndex,
@@ -117,7 +115,7 @@ class StageManagementService {
       
       // If 400 error (previous stage not completed), try completing previous stage
       if (!resetResponse.success && resetResponse.statusCode == 400) {
-        print('⚠️ Reset failed with 400, trying to complete previous stage');
+        
         // Get requirement form to get formId
         final reqFormResponse = await _dio.get('/api/requirementform/getrequirementform/$projectId');
         if (reqFormResponse.statusCode == 200 && reqFormResponse.data['ok'] == true) {
@@ -128,20 +126,20 @@ class StageManagementService {
             options: Options(validateStatus: (status) => status != null && status < 500),
           );
         } else {
-          print('❌ Could not get requirement form data');
+          
           return resetResponse;
         }
         final completeResponse = reqFormResponse; // Use the form response for status check
         
         if (completeResponse.statusCode == 200) {
-          print('✅ Previous stage completed, retrying reset');
+          
           await Future.delayed(Duration(milliseconds: 1000));
           resetResponse = await resetStage(
             projectId: projectId,
             stageIndex: stageIndex,
           );
         } else {
-          print('❌ Failed to complete previous stage: ${completeResponse.statusCode}');
+          
         }
       }
       
@@ -162,8 +160,7 @@ class StageManagementService {
     required int stageIndex,
   }) async {
     try {
-      print('🔄 Complete and Reset for Stage $stageIndex');
-      
+
       // First complete the stage
       final completeResponse = await completeStage(
         projectId: projectId,
@@ -171,8 +168,7 @@ class StageManagementService {
       );
       
       if (completeResponse.success) {
-        print('✅ Stage $stageIndex completed successfully');
-        
+
         // Wait for server to process
         await Future.delayed(Duration(milliseconds: 1000));
         
@@ -183,14 +179,14 @@ class StageManagementService {
         );
         
         if (resetResponse.success) {
-          print('✅ Stage $stageIndex reset successfully');
+          
           return resetResponse;
         } else {
-          print('❌ Reset failed: ${resetResponse.message}');
+          
           return resetResponse;
         }
       } else {
-        print('❌ Complete failed: ${completeResponse.message}');
+        
         return completeResponse;
       }
       

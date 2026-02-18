@@ -45,7 +45,6 @@ class _RoomManagementWidgetState extends State<RoomManagementWidget> {
   Future<void> _createRoom(String roomName) async {
     setState(() => _isCreating = true);
 
-    // Optimistic update - add room immediately
     final tempRoom = ProjectRoom(
       id: 'temp_${DateTime.now().millisecondsSinceEpoch}',
       roomName: roomName,
@@ -64,11 +63,19 @@ class _RoomManagementWidgetState extends State<RoomManagementWidget> {
       roomName: roomName,
     );
 
-    if (response.success) {
-      await _refreshRoomList();
+    if (response.success && response.data != null) {
+      final newRoom = ProjectRoom.fromMap(response.data as Map<String, dynamic>);
+      setState(() {
+        final index = _rooms.indexWhere((r) => r.id == tempRoom.id);
+        if (index != -1) {
+          _rooms[index] = newRoom;
+        } else {
+          _rooms.add(newRoom); 
+        }
+      });
+      widget.onRoomsUpdated(_rooms);
       ToastHelper.showSuccess('Room created successfully');
     } else {
-      // Remove the temp room if API failed
       setState(() {
         _rooms.removeWhere((room) => room.id == tempRoom.id);
       });
@@ -127,8 +134,16 @@ class _RoomManagementWidgetState extends State<RoomManagementWidget> {
     });
     widget.onRoomsUpdated(_rooms);
   }
-
-
+  
+  void _updateRoomInList(ProjectRoom room) {
+    setState(() {
+      final index = _rooms.indexWhere((r) => r.id == room.id);
+      if (index != -1) {
+        _rooms[index] = room;
+        widget.onRoomsUpdated(_rooms);
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -216,7 +231,8 @@ class _RoomManagementWidgetState extends State<RoomManagementWidget> {
             key: ValueKey(room.id),
             room: room,
             projectId: widget.projectId,
-            onRoomUpdated: _refreshRoomList,
+            onRoomUpdated: _updateRoomInList,
+            onRefresh: _refreshRoomList,
             onRoomDeleted: () => _removeRoomOptimistically(room.id),
             onItemDeleted: (itemId) => _removeItemOptimistically(room.id, itemId),
             isExpanded: true,
@@ -224,8 +240,6 @@ class _RoomManagementWidgetState extends State<RoomManagementWidget> {
       ],
     );
   }
-
-
 
   void _showCreateRoomDialog(BuildContext context) {
     final controller = TextEditingController();
@@ -268,6 +282,4 @@ class _RoomManagementWidgetState extends State<RoomManagementWidget> {
       ),
     );
   }
-
-
 }

@@ -5,7 +5,6 @@ import 'package:intl/intl.dart';
 import '../../../services/accounting/accounts_service.dart';
 import '../../../services/payment/vendor_payment_service.dart';
 
-
 class CreateVendorPayment extends StatefulWidget {
   final String organizationId;
   const CreateVendorPayment({super.key, required this.organizationId});
@@ -36,7 +35,6 @@ class _CreateVendorPaymentState extends State<CreateVendorPayment> {
   List<Map<String, dynamic>> _vendors = [];
   bool _loadingVendors = true;
   DateTime __paymentdate = DateTime.now();
-
 
   // Items list
   final List<Map<String, dynamic>> _items = [
@@ -156,8 +154,6 @@ class _CreateVendorPaymentState extends State<CreateVendorPayment> {
       'amountDue': item['amountDue'] ?? 0.0,
       'paymentMadeOn': DateFormat('yyyy-MM-dd').format(item['paymentMadeOn'] ?? DateTime.now()),
     }).toList();
-
-
 
     try {
       final resp = await VendorPaymentService.createVendorPayment(

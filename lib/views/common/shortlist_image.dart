@@ -61,7 +61,7 @@ class _ShortlistingPageState extends State<ShortlistingPage> {
         setState(() => _generatedPdfs = List<Map<String, dynamic>>.from(response.data['data'] ?? []));
       }
     } catch (e) {
-      print('Failed to load PDFs: $e');
+      
     }
   }
 
@@ -146,7 +146,7 @@ class _ShortlistingPageState extends State<ShortlistingPage> {
         projectId: widget.projectId,
         selections: selections,
       );
-      print('PDF Response: ${response.data}');
+      
       if (response.data['ok'] == true) {
         ToastHelper.showSuccess('PDF generated successfully');
         await _loadGeneratedPdfs();
@@ -155,7 +155,7 @@ class _ShortlistingPageState extends State<ShortlistingPage> {
         ToastHelper.showError(response.data['message'] ?? 'Failed to generate PDF');
       }
     } catch (e) {
-      print('PDF Error: $e');
+      
       ToastHelper.showError('Error generating PDF');
     } finally {
       setState(() => _submitting = false);

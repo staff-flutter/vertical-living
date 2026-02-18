@@ -72,4 +72,3 @@ class ResponsiveScaffold extends StatelessWidget {
   }
 }
 
-

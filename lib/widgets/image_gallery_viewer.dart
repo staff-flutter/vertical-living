@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:vertical_living/services/work/work_schedule_apis.dart';
 import 'package:vertical_living/utils/toast_helper.dart';
@@ -64,19 +65,7 @@ class _ImageGalleryViewerState extends State<ImageGalleryViewer> {
             itemBuilder: (context, index) {
               return InteractiveViewer(
                 child: Center(
-                  child: Image.network(
-                    widget.imageUrls[index],
-                    fit: BoxFit.contain,
-                    loadingBuilder: (context, child, loadingProgress) {
-                      if (loadingProgress == null) return child;
-                      return const Center(child: CircularProgressIndicator());
-                    },
-                    errorBuilder: (context, error, stackTrace) {
-                      return const Center(
-                        child: Icon(Icons.error, color: Colors.white, size: 50),
-                      );
-                    },
-                  ),
+                  child: _buildImage(widget.imageUrls[index]),
                 ),
               );
             },
@@ -128,22 +117,51 @@ class _ImageGalleryViewerState extends State<ImageGalleryViewer> {
     }
   }
 
+  Widget _buildImage(String imagePath) {
+    if (imagePath.startsWith('http') || imagePath.startsWith('https')) {
+      // Network image
+      return Image.network(
+        imagePath,
+        fit: BoxFit.contain,
+        loadingBuilder: (context, child, loadingProgress) {
+          if (loadingProgress == null) return child;
+          return const Center(child: CircularProgressIndicator());
+        },
+        errorBuilder: (context, error, stackTrace) {
+          return const Center(
+            child: Icon(Icons.error, color: Colors.white, size: 50),
+          );
+        },
+      );
+    } else {
+      // Local file - use FileImage provider
+      final cleanPath = imagePath.replaceFirst('file://', '');
+      return Image(
+        image: FileImage(File(cleanPath)),
+        fit: BoxFit.contain,
+        errorBuilder: (context, error, stackTrace) {
+          return const Center(
+            child: Icon(Icons.error, color: Colors.white, size: 50),
+          );
+        },
+      );
+    }
+  }
+
   Future<void> _downloadImage(String imageUrl) async {
     try {
-      print('🔽 Download image URL: $imageUrl');
+      
       final uri = Uri.parse(imageUrl);
       // Extract full path after domain (e.g., "work-reports/delii-1763963997984.png")
       final key = uri.path.startsWith('/') ? uri.path.substring(1) : uri.path;
-      print('🔑 Extracted key: $key');
-      
+
       final response = await WorkScheduleService.getDownloadUrl(key);
-      print('📥 Download API response: success=${response.success}, data=${response.data}');
-      
+
       if (response.success) {
         final downloadUrl = response.data?['url'];
         if (downloadUrl != null) {
           ToastHelper.showSuccess('Download started');
-          print('📥 Download URL: $downloadUrl');
+          
         } else {
           ToastHelper.showError('No download URL in response');
         }
@@ -151,7 +169,7 @@ class _ImageGalleryViewerState extends State<ImageGalleryViewer> {
         ToastHelper.showError('Failed to get download URL: ${response.message}');
       }
     } catch (e) {
-      print('❌ Download error: $e');
+      
       ToastHelper.showError('Download failed: $e');
     }
   }

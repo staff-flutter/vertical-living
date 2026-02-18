@@ -13,9 +13,7 @@ class DailyTaskImageService {
     required String date,
     required List<File> imageFiles,
   }) async {
-    print('📤 Uploading images for scheduleId=$scheduleId, taskId=$taskId, date=$date');
-    print('Picked image paths: ${imageFiles.map((f) => f.path).toList()}');
-    
+
     try {
       final response = await WorkScheduleService.uploadDailyImage(
         scheduleId: scheduleId,
@@ -23,11 +21,10 @@ class DailyTaskImageService {
         date: date,
         files: imageFiles,
       );
-      
-      print('📥 uploadDailyImage response: success=${response.success}, message=${response.message}');
+
       return response;
     } catch (e) {
-      print('❌ Error uploading images: $e');
+      
       return ApiResponse(
         success: false,
         statusCode: 0,
@@ -42,7 +39,7 @@ class DailyTaskImageService {
       final List<XFile> pickedFiles = await _picker.pickMultiImage();
       return pickedFiles.map((xFile) => File(xFile.path)).toList();
     } catch (e) {
-      print('❌ Error picking images: $e');
+      
       return [];
     }
   }
@@ -73,8 +70,7 @@ class DailyTaskImageService {
     required String taskId,
   }) async {
     try {
-      print('🔄 Refreshing task data for projectId=$projectId, taskId=$taskId');
-      
+
       final response = await WorkScheduleService.getDailySchedule(projectId);
       
       if (response.success && response.data != null) {
@@ -87,7 +83,7 @@ class DailyTaskImageService {
               if (dailyTasks != null) {
                 for (var task in dailyTasks) {
                   if (task is Map<String, dynamic> && task['_id'] == taskId) {
-                    print('🔍 Found updated task data: ${task['images']}');
+                    
                     return task;
                   }
                 }
@@ -96,11 +92,10 @@ class DailyTaskImageService {
           }
         }
       }
-      
-      print('⚠️ Task not found in refreshed data');
+
       return null;
     } catch (e) {
-      print('❌ Error refreshing task data: $e');
+      
       return null;
     }
   }

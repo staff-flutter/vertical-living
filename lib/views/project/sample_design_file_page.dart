@@ -1,4 +1,3 @@
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
@@ -12,16 +11,21 @@ import 'package:vertical_living/models/user_role.dart';
 import 'package:vertical_living/bloc/project_stage/project_stage_bloc.dart';
 import 'package:vertical_living/bloc/project_stage/project_stage_event.dart';
 import 'package:vertical_living/bloc/project_stage/project_stage_state.dart';
-import 'package:vertical_living/services/core/api_service_auth.dart';
-import 'package:vertical_living/services/project/requirement_form_service.dart';
+
 import 'package:vertical_living/services/site_measurement_service.dart';
-import 'package:vertical_living/services/stage/stage_reset_service.dart';
+import 'package:vertical_living/views/schedule/work_schedule_overview_page.dart';
+
 import 'package:vertical_living/widgets/project_detail_page_drawer.dart';
 import 'package:vertical_living/widgets/back_button_widget.dart';
+import '../../services/core/api_service_auth.dart';
+import '../../services/design/sample_design_service.dart';
+import 'package:dio/dio.dart';
+import '../../services/project/requirement_form_service.dart';
+import '../../services/stage/stage_reset_service.dart';
+import '../common/shortlist_image.dart';
 import 'site_measurement_page.dart';
 import 'package:vertical_living/widgets/project_progress_bar.dart';
 import 'package:vertical_living/utils/stage_completion_helper.dart';
-import 'package:vertical_living/services/design/sample_design_service.dart';
 import 'package:vertical_living/models/room_item.dart';
 import 'package:vertical_living/widgets/sample_design_file_upload.dart';
 import 'package:vertical_living/widgets/stage_timing_widget.dart';
@@ -30,10 +34,8 @@ import 'package:vertical_living/widgets/staff_assignment_widget.dart';
 import 'package:vertical_living/widgets/stage_completion_button.dart';
 import 'package:vertical_living/widgets/stage_error_box.dart';
 import 'package:vertical_living/widgets/reset_stage_button.dart';
+import 'package:vertical_living/widgets/stage_guideline_widget.dart';
 import 'dart:async';
-
-import 'package:vertical_living/views/schedule/work_schedule_overview_page.dart';
-import 'package:vertical_living/views/shortlist_image.dart';
 
 class SampleDesignFilesPage extends StatefulWidget {
   final Project project;
@@ -64,7 +66,6 @@ class _SampleDesignFilesPageState extends State<SampleDesignFilesPage> {
   Map<String, dynamic>? _siteTimer;
   Map<String, dynamic>? _stageInfo;
   bool _loadingStageInfo = true;
-  bool _submittingComplete = false;
   DateTime? _siteCompletedAt;
   Map<String, dynamic>? _siteMeasurements;
   Map<String, dynamic>? _siteMeasurementDetails;
@@ -87,12 +88,12 @@ class _SampleDesignFilesPageState extends State<SampleDesignFilesPage> {
       final response = await SiteMeasurementService.getSiteMeasurements(projectId: widget.project.id);
       if (response.success && response.data != null) {
         _siteMeasurementDetails = response.data;
-        print('[SampleDesign] Site measurement status: ${_siteMeasurementDetails?['completedAt']}');
+
       } else {
         _siteMeasurementDetails = {};
       }
     } catch (e) {
-      print('[SampleDesign] Failed to load site measurement status: $e');
+
       _siteMeasurementDetails = {};
     }
     setState(() => _loadingSiteMeasurementStatus = false);
@@ -166,7 +167,7 @@ class _SampleDesignFilesPageState extends State<SampleDesignFilesPage> {
         });
       }
     } catch (e) {
-      print('Timer loading failed: $e');
+
     }
   }
 
@@ -177,53 +178,42 @@ class _SampleDesignFilesPageState extends State<SampleDesignFilesPage> {
 
   Future<void> _loadRooms() async {
     try {
-      // First try to get rooms from sample design
+      // Get rooms from sample design API
       final response = await SampleDesignService.getSampleDesign(projectId: widget.project.id);
       List<ProjectRoom> rooms = [];
-      
+
       if (response.success && response.data != null) {
         final designData = response.data!;
-        
+
         if (designData is Map) {
           if (designData['_id'] != null) _formId = designData['_id'];
           if (designData['deadLine'] != null) _deadline = DateTime.tryParse(designData['deadLine']);
-          
+
           // Load assigned staff information
           final assignedTo = designData['assignedTo'] as Map<String, dynamic>?;
           if (assignedTo != null) {
             _assignedStaffId = assignedTo['_id'] as String?;
             _assignedStaffName = assignedTo['staffName'] as String?;
           }
-          
-          if (designData['data'] is List) {
-            rooms = (designData['data'] as List).map((r) => ProjectRoom.fromMap(r)).toList();
-          } else if (designData['rooms'] is List) {
-            rooms = (designData['rooms'] as List).map((r) => ProjectRoom.fromMap(r)).toList();
+
+          // Parse rooms from the API response structure
+          if (designData['rooms'] is List) {
+            final roomsData = designData['rooms'] as List;
+            rooms = roomsData.map((roomData) {
+              // Convert the room data to match ProjectRoom.fromMap expectations
+              final roomMap = Map<String, dynamic>.from(roomData as Map);
+              return ProjectRoom.fromMap(roomMap);
+            }).toList();
           }
         }
       }
-      
-      // If no rooms in sample design, check alternate data paths
-      if (rooms.isEmpty && response.success && response.data != null) {
-        final data = response.data!;
-        print('Sample design response structure: $data');
-        
-        // Try different data paths
-        if (data['sampleDesign'] is Map) {
-          final sampleData = data['sampleDesign'];
-          if (sampleData['rooms'] is List) {
-            rooms = (sampleData['rooms'] as List).map((r) => ProjectRoom.fromMap(r)).toList();
-          }
-        }
-      }
-      
+
       if (mounted) {
         setState(() {
           _rooms = rooms;
         });
       }
     } catch (e) {
-      print('Error loading rooms: $e');
       if (mounted) {
         // Handle network errors gracefully
         if (e.toString().contains('SocketException') || e.toString().contains('Failed host lookup')) {
@@ -256,7 +246,7 @@ class _SampleDesignFilesPageState extends State<SampleDesignFilesPage> {
                     ToastHelper.showError('Room "$roomName" already exists');
                     return;
                   }
-                  
+
                   Navigator.pop(context);
                   final response = await SampleDesignService.createRoom(
                     projectId: widget.project.id,
@@ -281,322 +271,309 @@ class _SampleDesignFilesPageState extends State<SampleDesignFilesPage> {
   @override
   Widget build(BuildContext context) {
     final responsive = ResponsiveHelper(context);
-    
+
     return BlocBuilder<ProjectStageBloc, ProjectStageBlocState>(
       builder: (context, state) {
         bool canAccess = false;
         bool isLoading = state is ProjectStageLoading;
-        
+
         if (state is ProjectStageLoaded) {
           canAccess = state.stageState.siteMeasurementCompleted;
-          print('[SampleDesign] BLoC state - Site measurement completed: $canAccess');
+
         }
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 1,
-        leading: Padding(
-          padding: EdgeInsets.only(left: responsive.getSpacing(12)),
-          child: BackButtonWidget(
-            color: const Color(0xFF374151),
-            onPressed: () {
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => SiteMeasurementPage(
-                    project: widget.project,
-                    organization: widget.organization,
-                    userRole: widget.userRole,
-                    prerequisitesCompleted: true,
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-        actions: [
-          Builder(
-            builder: (context) => IconButton(
-              icon: Icon(Icons.menu, color: const Color(0xFF374151), size: responsive.getIconSize(24)),
-              onPressed: () => Scaffold.of(context).openDrawer(),
-            ),
-          ),
-        ],
-        title: Row(
-          children: [
-            Icon(Icons.design_services, color: const Color(0xFF2563EB), size: responsive.getIconSize(24)),
-            SizedBox(width: responsive.getSpacing(12)),
-            Text(
-              'Sample Design Files',
-              style: TextStyle(fontSize: responsive.getFontSize(18), fontWeight: FontWeight.w700, color: const Color(0xFF1F2937)),
-            ),
-          ],
-        ),
-      ),
-      drawer: ProjectDetailPageDrawer(
-        project: widget.project,
-        organization: widget.organization,
-        userRole: widget.userRole,
-      ),
-      body: SafeArea(
-        child: isLoading || _loadingSiteMeasurementStatus
-            ? Center(child: CircularProgressIndicator())
-            : !canAccess
-            ? _buildSiteMeasurementErrorBox(responsive)
-            : SingleChildScrollView(
-          padding: EdgeInsets.all(responsive.getSpacing(16)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-
-              // Action Buttons
-              BlocBuilder<ProjectStageBloc, ProjectStageBlocState>(
-                builder: (context, stageState) {
-                  bool isCompleted = false;
-                  if (stageState is ProjectStageLoaded) {
-                    isCompleted = stageState.stageState.sampleDesignCompleted;
-                  }
-                  
-                  return Row(
-                    children: [
-                      Expanded(
-                        child: SizedBox(
-                          height: responsive.getButtonHeight(),
-                          child: ElevatedButton.icon(
-                            onPressed: !canAccess ? null : _addRoom,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: !canAccess ? const Color(0xFFD1D5DB) : const Color(0xFF7C3AED),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                              elevation: 0,
-                            ),
-                            icon: Icon(Icons.add, size: responsive.getIconSize(18)),
-                            label: Text('Add Room', style: TextStyle(fontSize: responsive.getFontSize(13), fontWeight: FontWeight.w600, color: Colors.white)),
-                          ),
-                        ),
-                      ),
-                      const Spacer(),
-                      Expanded(
-                        child: SizedBox(
-                          height: responsive.getButtonHeight(),
-                          child: ElevatedButton.icon(
-                            onPressed: !canAccess ? null : () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => ShortlistingPage(
-                                    projectId: widget.project.id,
-                                    organizationId: widget.organization.id,
-                                  ),
-                                ),
-                              );
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: !canAccess ? const Color(0xFFD1D5DB) : const Color(0xFF10B981),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                              elevation: 0,
-                            ),
-                            icon: Icon(Icons.collections, size: responsive.getIconSize(18)),
-                            label: Text('Shortlist', style: TextStyle(fontSize: responsive.getFontSize(13), fontWeight: FontWeight.w600, color: Colors.white)),
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-              SizedBox(height: responsive.getSpacing(12)),
-              BlocBuilder<ProjectStageBloc, ProjectStageBlocState>(
-                builder: (context, stageState) {
-                  final completedAt = _stageInfo?['completedAt'];
-                  final isStageCompleted = completedAt != null;
-
-                  return SizedBox(
-                    width: double.infinity,
-                    height: responsive.getButtonHeight(),
-                    child: ElevatedButton.icon(
-                      onPressed: _submittingComplete ? null : (isStageCompleted ? () {
-                        Navigator.pushReplacement(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => WorkScheduleOverviewPage(
-                              project: widget.project,
-                              organization: widget.organization,
-                              userRole: widget.userRole,
-                              sampleDesignCompleted: true,
-                            ),
-                          ),
-                        );
-                      } : () async {
-                        if (_submittingComplete) return;
-                        setState(() => _submittingComplete = true);
-
-                        try {
-                          final response = await SampleDesignService.markCompleted(projectId: widget.project.id);
-
-                          // Accept both success and 400 (already completed) as valid
-                          if (response.success || response.statusCode == 400) {
-                            context.read<ProjectStageBloc>().add(CompleteStage(widget.project.id, 3));
-                            ToastHelper.showSuccess('Sample Design marked as complete');
-
-                            // Navigate immediately without delays
-                            Navigator.pushReplacement(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => WorkScheduleOverviewPage(
-                                  project: widget.project,
-                                  organization: widget.organization,
-                                  userRole: widget.userRole,
-                                  sampleDesignCompleted: true,
-                                ),
-                              ),
-                            );
-                          } else {
-                            ToastHelper.showError(response.message ?? 'Failed to complete stage');
-                          }
-                        } catch (e) {
-                          final errorMessage = e is DioException 
-                              ? ApiService.getDetailedErrorMessage(e)
-                              : (e.toString().contains('Exception: ') 
-                                  ? e.toString().replaceFirst('Exception: ', '') 
-                                  : 'Error completing stage. Please try again.');
-                          ToastHelper.showError(errorMessage);
-                        } finally {
-                          setState(() => _submittingComplete = false);
-                        }
-                      }),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: isStageCompleted
-                            ? const Color(0xFF059669)
-                            : _submittingComplete
-                                ? const Color(0xFFD1D5DB)
-                                : canAccess
-                                    ? const Color(0xFF10B981)
-                                    : const Color(0xFFD1D5DB),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        elevation: 0,
-                      ),
-                      icon: _submittingComplete
-                          ? SizedBox(
-                              width: responsive.getIconSize(18),
-                              height: responsive.getIconSize(18),
-                              child: const CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : Icon(
-                              isStageCompleted ? Icons.check_circle : Icons.check_circle_outline,
-                              size: responsive.getIconSize(20),
-                            ),
-                      label: Text(
-                        _submittingComplete
-                            ? 'Marking…'
-                            : isStageCompleted
-                                ? 'Completed ✓'
-                                : 'Mark Complete',
-                        style: TextStyle(
-                          fontSize: responsive.getFontSize(16),
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
-                        ),
+        return Scaffold(
+          backgroundColor: const Color(0xFFF5F7FA),
+          appBar: AppBar(
+            backgroundColor: Colors.white,
+            elevation: 1,
+            leading: Padding(
+              padding: EdgeInsets.only(left: responsive.getSpacing(12)),
+              child: BackButtonWidget(
+                color: const Color(0xFF374151),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => SiteMeasurementPage(
+                        project: widget.project,
+                        organization: widget.organization,
+                        userRole: widget.userRole,
+                        prerequisitesCompleted: true,
                       ),
                     ),
                   );
                 },
               ),
-
-              SizedBox(height: responsive.getSpacing(12)),
-              ResetStageButton(
-                canAccess: canAccess,
-                onPressed: () async {
-                  try {
-                    final response = await StageResetService.resetSampleDesign(
-                      projectId: widget.project.id,
-                    );
-
-                    if (response.success) {
-                      context.read<ProjectStageBloc>().add(ResetStage(widget.project.id, 3));
-                      ToastHelper.showSuccess('Sample Design stage reset successfully');
-                    } else {
-                      ToastHelper.showError('Failed to reset stage: ${response.message}');
-                    }
-                  } catch (e) {
-                    ToastHelper.showError('Error resetting stage: ${e.toString()}');
-                  }
-                },
+            ),
+            actions: [
+              Builder(
+                builder: (context) => IconButton(
+                  icon: Icon(Icons.menu, color: const Color(0xFF374151), size: responsive.getIconSize(24)),
+                  onPressed: () => Scaffold.of(context).openDrawer(),
+                ),
               ),
-              SizedBox(height: responsive.getSpacing(16)),
-
-              // Staff Member & Stage Timing
-              StaffAssignmentWidget(
-                project: widget.project,
-                organization: widget.organization,
-                userRole: widget.userRole,
-                stageName: 'SampleDesignModel',
-                assignedStaffId: _assignedStaffId,
-                assignedStaffName: _assignedStaffName,
-                onStaffAssigned: (staffId, staffName) {
-                  setState(() {
-                    _assignedStaffId = staffId;
-                    _assignedStaffName = staffName;
-                  });
-                },
-              ),
-              SizedBox(height: responsive.getSpacing(16)),
-             _buildStageTimings(responsive),
-              SizedBox(height: responsive.getSpacing(16)),
-              
-              // Image Upload Gallery
-              if (canAccess) ...[
-
-                SizedBox(height: responsive.getSpacing(16)),
+            ],
+            title: Row(
+              children: [
+                Icon(Icons.design_services, color: const Color(0xFF2563EB), size: responsive.getIconSize(24)),
+                SizedBox(width: responsive.getSpacing(12)),
+                Text(
+                  'Sample Design Files',
+                  style: TextStyle(fontSize: responsive.getFontSize(18), fontWeight: FontWeight.w700, color: const Color(0xFF1F2937)),
+                ),
               ],
+            ),
+          ),
+          drawer: ProjectDetailPageDrawer(
+            project: widget.project,
+            organization: widget.organization,
+            userRole: widget.userRole,
+          ),
+          body: SafeArea(
+            child: isLoading || _loadingSiteMeasurementStatus
+                ? Center(child: CircularProgressIndicator())
+                : !canAccess
+                ? _buildSiteMeasurementErrorBox(responsive)
+                : RefreshIndicator(
+                  onRefresh: () async {
+                    await Future.wait([
+                      _loadStageInfo(),
+                      _loadRooms(),
+                      _loadTimer(),
+                    ]);
+                  },
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: EdgeInsets.all(responsive.getSpacing(16)),
+                    child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
 
-              if (!canAccess)
-                _buildErrorBox(responsive)
-              else
-                BlocBuilder<ProjectStageBloc, ProjectStageBlocState>(
-                  builder: (context, stageState) {
-                    bool isCompleted = false;
-                    if (stageState is ProjectStageLoaded) {
-                      isCompleted = stageState.stageState.sampleDesignCompleted;
-                    }
-                    
-                    if (_rooms.isEmpty && !isCompleted) {
-                      return _buildEmptyState(responsive);
-                    } else if (_rooms.isEmpty && isCompleted) {
-                      return _buildCompletedEmptyState(responsive);
-                    } else {
-                      return Column(
+                  // Action Buttons
+                  BlocBuilder<ProjectStageBloc, ProjectStageBlocState>(
+                    builder: (context, stageState) {
+                      bool isCompleted = false;
+                      if (stageState is ProjectStageLoaded) {
+                        isCompleted = stageState.stageState.sampleDesignCompleted;
+                      }
+
+                      return Row(
                         children: [
-                          _buildRoomsList(responsive, isCompleted),
-                          if (isCompleted) ...[
-                            SizedBox(height: responsive.getSpacing(16)),
-                            _buildCompletionBanner(responsive),
-                          ],
+                          Expanded(
+                            child: SizedBox(
+                              height: responsive.getButtonHeight(),
+                              child: ElevatedButton.icon(
+                                onPressed: !canAccess ? null : _addRoom,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: !canAccess ? const Color(0xFFD1D5DB) : const Color(0xFF7C3AED),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                  elevation: 0,
+                                ),
+                                icon: Icon(Icons.add, size: responsive.getIconSize(18)),
+                                label: Text('Add Room', style: TextStyle(fontSize: responsive.getFontSize(13), fontWeight: FontWeight.w600, color: Colors.white)),
+                              ),
+                            ),
+                          ),
+                          const Spacer(),
+                          Expanded(
+                            child: SizedBox(
+                              height: responsive.getButtonHeight(),
+                              child: ElevatedButton.icon(
+                                onPressed: !canAccess ? null : () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) => ShortlistingPage(
+                                        projectId: widget.project.id,
+                                        organizationId: widget.organization.id,
+                                      ),
+                                    ),
+                                  );
+                                },
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: !canAccess ? const Color(0xFFD1D5DB) : const Color(0xFF10B981),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                  elevation: 0,
+                                ),
+                                icon: Icon(Icons.collections, size: responsive.getIconSize(18)),
+                                label: Text('Shortlist Designs', style: TextStyle(fontSize: responsive.getFontSize(13), fontWeight: FontWeight.w600, color: Colors.white)),
+                              ),
+                            ),
+                          ),
                         ],
                       );
-                    }
-                  },
-                ),
-            ],
+                    },
+                  ),
+                  SizedBox(height: responsive.getSpacing(12)),
+                  BlocBuilder<ProjectStageBloc, ProjectStageBlocState>(
+                    builder: (context, stageState) {
+                      final completedAt = _stageInfo?['completedAt'];
+                      final isStageCompleted = completedAt != null;
+
+                      return StageCompletionButton(
+                        isCompleted: isStageCompleted,
+                        isLoading: _loadingStageInfo,
+                        canAccess: canAccess,
+                        onPressed: isStageCompleted ? null : () async {
+                          try {
+                            //DEBUG
+                            final response = await SampleDesignService.markCompleted(projectId: widget.project.id);
+                            //DEBUG
+
+                            // Accept both success and 400 (already completed) as valid
+                            if (response.success || response.statusCode == 400) {
+                              //DEBUG
+                              context.read<ProjectStageBloc>().add(CompleteStage(widget.project.id, 3));
+                              ToastHelper.showSuccess('Sample Design marked as complete');
+
+                              // Navigate immediately without delays
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => WorkScheduleOverviewPage(
+                                    project: widget.project,
+                                    organization: widget.organization,
+                                    userRole: widget.userRole,
+                                    sampleDesignCompleted: true,
+                                  ),
+                                ),
+                              );
+                            } else {
+                              //DEBUG
+                              ToastHelper.showError(response.message ?? 'Failed to complete stage');
+                            }
+                          } catch (e) {
+                            //DEBUG
+                            final errorMessage = e is DioException
+                                ? ApiService.getDetailedErrorMessage(e)
+                                : (e.toString().contains('Exception: ')
+                                ? e.toString().replaceFirst('Exception: ', '')
+                                : 'Error completing stage. Please try again.');
+                            ToastHelper.showError(errorMessage);
+                          }
+                        },
+                      );
+                    },
+                  ),
+
+                  SizedBox(height: responsive.getSpacing(12)),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ResetStageButton(
+                          canAccess: canAccess,
+                          onPressed: () async {
+                            try {
+                              final response = await StageResetService.resetSampleDesign(
+                                projectId: widget.project.id,
+                              );
+
+                              if (response.success) {
+                                context.read<ProjectStageBloc>().add(ResetStage(widget.project.id, 3));
+                                ToastHelper.showSuccess('Sample Design stage reset successfully');
+                              } else {
+                                ToastHelper.showError('Failed to reset stage: ${response.message}');
+                              }
+                            } catch (e) {
+                              ToastHelper.showError('Error resetting stage: ${e.toString()}');
+                            }
+                          },
+                        ),
+                      ),
+                      SizedBox(width: responsive.getSpacing(12)),
+                      Expanded(
+                        child: SizedBox(
+                          height: responsive.getButtonHeight(),
+                          child: ElevatedButton.icon(
+                            onPressed: canAccess ? () => _showGuidelinesDialog() : null,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: canAccess ? const Color(0xFF7C3AED) : const Color(0xFFD1D5DB),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              elevation: 0,
+                            ),
+                            icon: Icon(Icons.help_outline, size: responsive.getIconSize(20)),
+                            label: Text(
+                              'Guidelines',
+                              style: TextStyle(fontSize: responsive.getFontSize(14), fontWeight: FontWeight.w600, color: Colors.white),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: responsive.getSpacing(16)),
+
+                  // Staff Member & Stage Timing
+                  StaffAssignmentWidget(
+                    project: widget.project,
+                    organization: widget.organization,
+                    userRole: widget.userRole,
+                    stageName: 'SampleDesignModel',
+                    assignedStaffId: _assignedStaffId,
+                    assignedStaffName: _assignedStaffName,
+                    onStaffAssigned: (staffId, staffName) {
+                      setState(() {
+                        _assignedStaffId = staffId;
+                        _assignedStaffName = staffName;
+                      });
+                    },
+                  ),
+                  SizedBox(height: responsive.getSpacing(16)),
+                  _buildStageTimings(responsive),
+                  SizedBox(height: responsive.getSpacing(16)),
+
+                  // Image Upload Gallery
+                  if (canAccess) ...[
+
+                    SizedBox(height: responsive.getSpacing(16)),
+                  ],
+
+                  if (!canAccess)
+                    _buildErrorBox(responsive)
+                  else
+                    BlocBuilder<ProjectStageBloc, ProjectStageBlocState>(
+                      builder: (context, stageState) {
+                        bool isCompleted = false;
+                        if (stageState is ProjectStageLoaded) {
+                          isCompleted = stageState.stageState.sampleDesignCompleted;
+                        }
+
+                        if (_rooms.isEmpty && !isCompleted) {
+                          return _buildEmptyState(responsive);
+                        } else if (_rooms.isEmpty && isCompleted) {
+                          return _buildCompletedEmptyState(responsive);
+                        } else {
+                          return Column(
+                            children: [
+                              _buildRoomsList(responsive, isCompleted),
+                              if (isCompleted) ...[
+                                SizedBox(height: responsive.getSpacing(16)),
+                                _buildCompletionBanner(responsive),
+                              ],
+                            ],
+                          );
+                        }
+                      },
+                    ),
+                ],
+              ),
+            ),
           ),
-        ),
-      ),
-    );
+          ),
+        );
       },
     );
   }
 
   Widget _buildStageTimings(ResponsiveHelper responsive) {
-    final deadline = _timer != null && _timer!['deadLine'] != null 
-        ? DateTime.parse(_timer!['deadLine']) 
+    final stageTimer = _stageInfo?['timer'] as Map<String, dynamic>?;
+    final deadline = stageTimer != null && stageTimer['deadLine'] != null
+        ? DateTime.parse(stageTimer['deadLine'])
         : DateTime.now().add(const Duration(days: 15));
     final remaining = deadline.difference(DateTime.now());
     final remainingText = remaining.isNegative ? 'Overdue' : '${remaining.inDays}d ${remaining.inHours % 24}h ${remaining.inMinutes % 60}m';
-    
+
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -616,14 +593,14 @@ class _SampleDesignFilesPageState extends State<SampleDesignFilesPage> {
             ],
           ),
           SizedBox(height: responsive.getSpacing(16)),
-          _buildTimingItem(responsive, Icons.play_circle, 'Started On', 
-            _timer?['startedAt'] != null ? DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.parse(_timer!['startedAt'])) : 'Not Started', 0xFF3B82F6),
+          _buildTimingItem(responsive, Icons.play_circle, 'Started On',
+              stageTimer?['startedAt'] != null ? DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.parse(stageTimer!['startedAt'])) : 'Not Started', 0xFF3B82F6),
           SizedBox(height: responsive.getSpacing(12)),
-          _buildTimingItem(responsive, Icons.check_circle, 'Completed On', 
-            'In Progress', 0xFF10B981),
+          _buildTimingItem(responsive, Icons.check_circle, 'Completed On',
+              stageTimer?['completedAt'] != null ? DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.parse(stageTimer!['completedAt'])) : 'In Progress', 0xFF10B981),
           SizedBox(height: responsive.getSpacing(12)),
-          _buildTimingItem(responsive, Icons.calendar_today, 'Deadline', 
-            DateFormat('dd MMM yyyy, hh:mm a').format(deadline), 0xFFA855F7),
+          _buildTimingItem(responsive, Icons.calendar_today, 'Deadline',
+              DateFormat('dd MMM yyyy, hh:mm a').format(deadline), 0xFFA855F7),
           SizedBox(height: responsive.getSpacing(12)),
           _buildTimingItem(responsive, Icons.access_time, 'Remaining', remainingText, 0xFFF59E0B),
         ],
@@ -663,20 +640,44 @@ class _SampleDesignFilesPageState extends State<SampleDesignFilesPage> {
       ],
     );
   }
-  Future<void> _editDeadline() async {
+  void _showGuidelinesDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Stage Guidelines'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: StageGuidelineWidget(
+            organizationId: widget.organization.id,
+            stageName: 'sampledesign',
+            onGuidelinesUpdated: () {
+              // No need to reload requirement form for guidelines
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
 
+  Future<void> _editDeadline() async {
 
     // Use the site measurement _id from the response as formId
     final stageId = _formId ?? _siteMeasurements?['_id'];
-    print('  Final stageId: $stageId');
 
     if (stageId == null) {
       ToastHelper.showError('Site measurement ID not available. Please refresh the page.');
       return;
     }
 
-    final currentDeadline = _siteTimer != null && _siteTimer!['deadLine'] != null
-        ? DateTime.parse(_siteTimer!['deadLine'])
+    final stageTimer = _stageInfo?['timer'] as Map<String, dynamic>?;
+    final currentDeadline = stageTimer != null && stageTimer['deadLine'] != null
+        ? DateTime.parse(stageTimer['deadLine'])
         : DateTime.now().add(const Duration(days: 15));
 
     final now = DateTime.now();
@@ -738,24 +739,18 @@ class _SampleDesignFilesPageState extends State<SampleDesignFilesPage> {
             onPressed: () async {
               Navigator.pop(ctx);
               try {
-                print('📅 Making API call with:');
-                print('  Project ID: ${widget.project.id}');
-                print('  Stage ID: $stageId');
-                print('  New Deadline: $selectedDateTime');
 
-                final response = await SiteMeasurementService.updateSiteMeasurementDeadline(
+                final response = await SampleDesignService.updateDeadline(
                   projectId: widget.project.id,
                   formId: stageId,
-                  deadLine: selectedDateTime,
+                  deadline: selectedDateTime,
                 );
 
                 if (response.success) {
                   ToastHelper.showSuccess('Deadline updated successfully');
-                  // Add small delay to ensure backend is updated
-                  await Future.delayed(Duration(milliseconds: 500));
-                  await _loadingStageInfo;
-                  // Force UI rebuild
-                  setState(() {});
+                  // Reload stage info to get updated deadline
+                  await _loadStageInfo();
+                  await _loadTimer();
                 } else {
                   ToastHelper.showError(response.message);
                 }
@@ -769,10 +764,6 @@ class _SampleDesignFilesPageState extends State<SampleDesignFilesPage> {
       ),
     );
   }
-
-
-
-
 
   Widget _buildErrorBox(ResponsiveHelper responsive) {
     return Container(
@@ -952,7 +943,7 @@ class _SampleDesignFilesPageState extends State<SampleDesignFilesPage> {
       projectId: widget.project.id,
       roomId: room.id,
     );
-    
+
     if (response.success) {
       await _loadRooms();
       ToastHelper.showSuccess('Room deleted');
@@ -977,7 +968,7 @@ class _SampleDesignFilesPageState extends State<SampleDesignFilesPage> {
       }
     }
   }
-  
+
   Widget _buildCompletedEmptyState(ResponsiveHelper responsive) {
     return Container(
       width: double.infinity,
@@ -1049,7 +1040,7 @@ class _SampleDesignFilesPageState extends State<SampleDesignFilesPage> {
       icon: Icons.straighten_outlined,
       actionText: 'Back to Site Measurement',
       onActionPressed: () {
-        Navigator.pushReplacement(
+        Navigator.push(
           context,
           MaterialPageRoute(
             builder: (context) => SiteMeasurementPage(

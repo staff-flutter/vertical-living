@@ -3,7 +3,6 @@ import 'package:dio/dio.dart';
 
 import '../core/api_service_auth.dart';
 
-
 class QualityCheckApi {
   static final Dio dio = ApiService.dio;
 
@@ -72,11 +71,11 @@ class QualityCheckApi {
       if (hasFile) {
         // Create FormData for file upload
         requestData = FormData.fromMap(payload);
-        print('Sending as FormData with file');
+        
       } else {
         // Send as regular JSON
         requestData = payload;
-        print('Sending as JSON data');
+        
       }
       
       final res = await dio.post('/api/qualitycheck/$projectId/$roomName/item/create', data: requestData);
@@ -99,11 +98,11 @@ class QualityCheckApi {
       if (hasFile) {
         // Create FormData for file upload
         requestData = FormData.fromMap(payload);
-        print('Sending edit as FormData with file');
+        
       } else {
         // Send as regular JSON
         requestData = payload;
-        print('Sending edit as JSON data');
+        
       }
       
       final res = await dio.put('/api/qualitycheck/$projectId/$roomName/$itemId/item/edit', data: requestData);

@@ -1,30 +1,38 @@
 import 'package:flutter/material.dart';
-import 'package:vertical_living/utils/toast_helper.dart';
-import 'package:vertical_living/views/ProjectsDrawer/hr_department.dart';
-import 'package:vertical_living/views/ProjectsDrawer/internalQuote.dart';
-import 'package:vertical_living/views/ProjectsDrawer/logistics_page.dart';
-import 'package:vertical_living/views/ProjectsDrawer/procurement_page.dart';
-import 'package:vertical_living/views/ProjectsDrawer/rateConfigStaff.dart';
-import 'package:vertical_living/views/ProjectsDrawer/staff_tasks_page.dart';
-import 'package:vertical_living/views/ProjectsDrawer/accounting/accounts_page.dart';
-import 'package:vertical_living/views/ProjectsDrawer/rateconfigMaterialPage.dart';
-import 'package:vertical_living/views/project/sample_design_file_page.dart';
-import 'package:vertical_living/views/common/shortlist_image.dart';
-import 'package:vertical_living/widgets/logout_widget.dart';
-
+import 'package:vertical_living/models/organization.dart';
 import 'package:vertical_living/models/project.dart';
 import 'package:vertical_living/models/user_role.dart';
-import 'package:vertical_living/models/organization.dart';
 import 'package:vertical_living/utils/responsive_helper.dart';
+import 'package:vertical_living/views/ProjectsDrawer/accounting/accounts_page.dart';
+import 'package:vertical_living/views/ProjectsDrawer/rateconfigMaterialPage.dart';
+import 'package:vertical_living/views/ProjectsDrawer/staff_tasks_page.dart';
 import 'package:vertical_living/views/dashboard/organization_details_page.dart';
+import 'package:vertical_living/views/orders/common_orders_page.dart';
+import 'package:vertical_living/views/tools/tools_hardware_dashboard.dart';
+import 'package:vertical_living/views/profile/account_data_deletion_page.dart';
+import 'package:vertical_living/views/profile/privacy_policy_page.dart';
 import 'package:vertical_living/views/project/projects_page.dart';
-import 'ticket_icon_widget.dart';
+import 'package:vertical_living/views/project/reference_designs_page.dart';
+import 'package:vertical_living/views/quote/client_quotes_page.dart';
+import 'package:vertical_living/views/quote/quote_variant_list_page.dart';
+import 'package:vertical_living/views/sub_contract/sub_contract_page.dart';
+import 'package:vertical_living/views/work_library/work_library_page.dart';
+import 'package:vertical_living/widgets/logout_widget.dart';
+import 'package:vertical_living/widgets/notification_icon_widget.dart';
+import 'package:vertical_living/widgets/ticket_icon_widget.dart';
+
+import '../views/ProjectsDrawer/hr_department.dart';
+import '../views/ProjectsDrawer/internalQuote.dart';
+import '../views/ProjectsDrawer/logistics_page.dart';
+import '../views/ProjectsDrawer/material_inventory.dart';
+import '../views/ProjectsDrawer/procurement_page.dart';
+import '../views/ProjectsDrawer/rateConfigStaff.dart';
 
 class ProjectsDrawer extends StatelessWidget {
   final String organizationName;
   final UserRole userRole;
   final Organization? organization;
-  final Project? currentProject; // active project context
+  final Project? currentProject;
 
   const ProjectsDrawer({
     Key? key,
@@ -39,6 +47,8 @@ class ProjectsDrawer extends StatelessWidget {
     'Reference Design',
     'Organization',
     'Common Order',
+    'Tools & Hardware',
+    'Sub Contract',
     'HR Dept',
     'Logistics',
     'Procurement',
@@ -103,7 +113,7 @@ class ProjectsDrawer extends StatelessWidget {
                         ),
                         SizedBox(height: responsive.getSpacing(4)),
                         Text(
-                          userRole.toString().split('.').last.toUpperCase(),
+                          userRole.name.toUpperCase(),
                           style: TextStyle(
                             fontSize: responsive.getFontSize(12),
                             color: const Color(0xFFE0EDFF),
@@ -113,6 +123,10 @@ class ProjectsDrawer extends StatelessWidget {
                       ],
                     ),
                   ),
+                  SizedBox(width: responsive.getSpacing(100)),
+                  const Expanded(
+                    child: NotificationIconWidget(),
+                  ),
                   GestureDetector(
                     onTap: () => Navigator.pop(context),
                     child: Icon(
@@ -121,7 +135,9 @@ class ProjectsDrawer extends StatelessWidget {
                       size: responsive.getIconSize(24),
                     ),
                   ),
+
                 ],
+
               ),
             ),
 
@@ -159,16 +175,69 @@ class ProjectsDrawer extends StatelessWidget {
                           );
                         } else if (projectName == 'Reference Design' &&
                             organization != null) {
-                          // ToastHelper.showSuccess('Coming soon');
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => ReferenceDesignsPage(
 
-                          // Navigator.push(
-                          //   context,
-                          //   MaterialPageRoute(
-                          //     builder: (context) =>
-                          //         ShortlistingPage(organizationId: organization!.id)
-                          //   ),
-                          // );
-                        } else if (projectName == 'Accounting' &&
+                                organizationId: organization!.id,
+                              ),
+                            ),
+                          );
+                        }
+                        else if (projectName == 'Common Order' &&
+                            organization != null) {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (context) =>
+                                    CommonOrdersPage(organization: organization!, userRole:userRole ,)
+                            ),
+                          );
+                        }
+                        else if (projectName == 'Tools & Hardware' &&
+                            organization != null) {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => ToolsHardwareDashboard(
+                                organization: organization!,
+                                userRole: userRole,
+                              ),
+                            ),
+                          );
+                        }
+                        else if (projectName == 'HR Dept' &&
+                            organization != null) {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (context) =>
+                                    HumanResourcesPage(organizationId: organization!.id,)
+                            ),
+                          );
+                        }
+                        else if (projectName == 'Quote Variant' &&
+                            organization != null) {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) =>
+                                  QuoteVariantListPage(
+                                      organizationId: organization!.id, userRole: userRole),
+                            ),
+                          );
+                        }
+                        else if (projectName == 'Quotes for Clients' &&
+                            currentProject != null) {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) =>
+                                 ClientQuotesPage(organizationId: organization!.id)
+                          ));
+                        }
+                        else if (projectName == 'Accounting' &&
                             organization != null) {
                           Navigator.push(
                             context,
@@ -178,9 +247,29 @@ class ProjectsDrawer extends StatelessWidget {
                                       organizationId: organization!.id),
                             ),
                           );
-                        } else if (projectName == 'Projects' &&
+                        }
+                        else if (projectName == 'Sub Contract' &&
                             organization != null) {
-                          // ToastHelper.showSuccess('coming soom');
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) =>
+                                 SubContractPage(organizationId: organization!.id, userRole: userRole.name,)
+                            ),
+                          );
+                        }
+                         else if (projectName == 'Work Library' &&
+                            organization != null) {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) =>
+                                 WorkLibraryPage(organisationId: organization!.id, userRole: userRole.name,)
+                            ),
+                          );
+                        }
+                        else if (projectName == 'Projects' &&
+                            organization != null) {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
@@ -191,26 +280,35 @@ class ProjectsDrawer extends StatelessWidget {
                           );
                         } else if (projectName == 'Rate Config (Material)' &&
                             organization != null) {
-                          // ToastHelper.showSuccess('Coming Soon');
                           Navigator.push(
                             context,
                             MaterialPageRoute(
                               builder: (context) =>
                                   RateConfigMaterialsPage(
                                     organizationId: organization!.id,
-                                    userRole:
-                                    userRole.toString().split('.').last,
+                                    userRole: userRole.name,
                                   ),
                             ),
                           );
                         } else if (projectName == 'Logistics' &&
                             organization != null ) {
-                          // open Logistics for current project
                           Navigator.push(
                             context,
                             MaterialPageRoute(
                               builder: (_) => LogisticsShipmentsPage(
                                 organization: organization!,
+                                userRole: userRole
+
+                              ),
+                            ),
+                          );
+                        }else if (projectName == 'Product Inventory' &&
+                            organization != null ) {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => MaterialInventoryPage(
+                                organizationId: organization!.id,
                                 userRole: userRole
 
                               ),
@@ -223,8 +321,7 @@ class ProjectsDrawer extends StatelessWidget {
                             MaterialPageRoute(
                               builder: (context) => LabourRateConfigPage(
                                 organizationId: organization!.id,
-                                userRole:
-                                userRole.toString().split('.').last,
+                                userRole: userRole.name,
                               ),
                             ),
                           );
@@ -240,21 +337,36 @@ class ProjectsDrawer extends StatelessWidget {
                             ),
                           );
                         }
-                        // else if (projectName == 'Internal Quote' &&
-                        //     organization != null) {
-                        //   Navigator.push(
-                        //     context,
-                        //     MaterialPageRoute(
-                        //       builder: (context) =>
-                        //           InternalQuoteEntryPage(
-                        //             userRole:
-                        //             userRole.toString().split('.').last,
-                        //             organizationID: organization!.id,
-                        //           ),
-                        //     ),
-                        //   );
-                        // }
-                        else {
+                        else if (projectName == 'Internal Quote' &&
+                            organization != null) {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) =>
+                                  InternalQuoteEntryPage(
+                                    userRole: userRole.name,
+                                    organizationID: organization!.id,
+                                  ),
+                            ),
+                          );
+                        } else if (projectName == 'Staff Tasks' && organization != null) {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => StaffTasksPage(
+                                organizationId: organization!.id,
+                                userRole: userRole.name,
+                              ),
+                            ),
+                          );
+                        } else if (projectName == 'Reference Design' &&
+                            (organization == null || currentProject == null)) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Please select a project first to access Reference Design'),
+                            ),
+                          );
+                        } else {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                                 content: Text(
@@ -271,25 +383,59 @@ class ProjectsDrawer extends StatelessWidget {
 
             if (organization != null) ...[
               const Divider(height: 1),
-              TicketIconWidget(
-                organizationId: organization!.id,
-                organization: organization!,
-                userRole: userRole,
+              Row(
+                children: [
+                  Expanded(
+                    child: TicketIconWidget(
+                      organizationId: organization!.id,
+                      organization: organization!,
+                      userRole: userRole,
+                    ),
+                  ),
+                   Expanded(
+    child: TextButton(
+    onPressed: (){
+          Navigator.pop(context);
+          Navigator.push(context, MaterialPageRoute(builder: (_)=> PrivacyPolicyPage()));
+    },
+    child:const Text('Privacy Policy',style: TextStyle(color: Colors.blue)),
+    )
+    ),
+                ],
               ),
             ],
             const Divider(height: 1),
+            Row(
+              children: [
+                Expanded(
+                  child:   LogoutButtonWidget(
+                    showAsListTile: true,
+                    label: 'Logout',
+                    icon: Icons.logout,
+                    iconColor: Colors.red,
+                    textColor: Colors.red,
+                    title: '',
+                  ),
+                ),
+                Expanded(
+                  child: TextButton(
+                      onPressed: (){
+                        Navigator.pop(context);
+                        Navigator.push(context, MaterialPageRoute(builder: (_)=>AccountDataDeletionPage(
+                          organization: organization,
+                          userRole: userRole,
+                          project: currentProject,
+                          drawerType: 'projects',
+                        )));
+                        },
+                      child:const Text('Delete Account',style: TextStyle(color: Colors.red)),
+                ),
+            )
 
-            const LogoutButtonWidget(
-              showAsListTile: true,
-              label: 'Logout',
-              icon: Icons.logout,
-              iconColor: Colors.red,
-              textColor: Colors.red,
-              title: '',
-            ),
+
           ],
-        ),
-      ),
+        ),]
+      )),
     );
   }
 }

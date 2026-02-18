@@ -30,8 +30,7 @@ body: SafeArea(
 import 'dart:io';
 
 void main() {
-  print('SafeArea Application Guide');
-  print('=========================');
+
   
   final pagesToUpdate = [
     'lib/views/add_events_page.dart',

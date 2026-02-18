@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 
 import '../core/api_service_auth.dart';
+import '../../utils/error_helper.dart';
 
 class RequirementFormService {
   static Dio get _dio => ApiService.dio;
@@ -14,8 +15,7 @@ class RequirementFormService {
     required String roomName,
   }) async {
     try {
-      print('Creating room: $roomName for project: $projectId');
-      
+
       final response = await _dio.post(
         '/api/requirementform/createRoom/$projectId',
         data: {'roomName': roomName},
@@ -23,10 +23,7 @@ class RequirementFormService {
           validateStatus: (status) => status != null && status < 500,
         ),
       );
-      
-      print('Create room response: ${response.statusCode}');
-      print('Response data: ${response.data}');
-      
+
       if (response.statusCode == 400) {
         return ApiResponse(
           success: false,
@@ -48,19 +45,20 @@ class RequirementFormService {
         );
       }
     } on DioException catch (e) {
-      print('DioException in createRoom: ${e.response?.statusCode}');
-      print('Error data: ${e.response?.data}');
-      print('Error message: ${e.message}');
-      
+
       String errorMessage = 'Failed to create room';
       if (e.response?.data is Map) {
         errorMessage = e.response?.data['message'] ?? errorMessage;
+      } else if (e.message != null) {
+        errorMessage = e.message!;
       }
+      
+      final userFriendlyMessage = ErrorHelper.getClientRequirementsError(errorMessage, e.response?.statusCode);
       
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: errorMessage,
+        message: userFriendlyMessage,
       );
     }
   }
@@ -78,10 +76,13 @@ class RequirementFormService {
       );
       return ApiResponse.fromJson(response.data, response.statusCode!);
     } on DioException catch (e) {
+      final errorMessage = e.response?.data?['message'] ?? e.message ?? 'Failed to edit room';
+      final userFriendlyMessage = ErrorHelper.getClientRequirementsError(errorMessage, e.response?.statusCode);
+      
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.message ?? 'Failed to edit room',
+        message: userFriendlyMessage,
       );
     }
   }
@@ -92,22 +93,17 @@ class RequirementFormService {
     required String roomId,
   }) async {
     try {
-      print('📞 API Call: PATCH /api/requirementform/deleteroom/$projectId/$roomId');
-      
+
       final response = await _dio.delete(
         '/api/requirementform/deleteroom/$projectId/$roomId',
         options: Options(
           validateStatus: (status) => status != null && status < 500,
         ),
       );
-      
-      print('📞 Response Status: ${response.statusCode}');
-      print('📞 Response Data: ${response.data}');
-      print('📞 Response Data Type: ${response.data.runtimeType}');
-      
+
       if (response.statusCode == 200) {
         // Verify deletion by checking if room still exists
-        print('🔍 Verifying room deletion...');
+        
         await Future.delayed(Duration(milliseconds: 500)); // Small delay for DB sync
         
         final verifyResponse = await getRequirementForm(projectId: projectId);
@@ -116,14 +112,14 @@ class RequirementFormService {
           final roomExists = rooms?.any((room) => room['_id'] == roomId) ?? false;
           
           if (roomExists) {
-            print('⚠️ Room still exists after delete API call - API bug detected');
+            
             return ApiResponse<Map<String, dynamic>>(
               success: false,
               statusCode: 500,
               message: 'Room deletion failed - API returned success but room still exists',
             );
           } else {
-            print('✅ Room successfully deleted and verified');
+            
           }
         }
       }
@@ -131,7 +127,7 @@ class RequirementFormService {
       // Handle both Map and List responses
       if (response.data is Map<String, dynamic>) {
         final apiResponse = ApiResponse<Map<String, dynamic>>.fromJson(response.data, response.statusCode!);
-        print('📞 Parsed API Response: success=${apiResponse.success}, message=${apiResponse.message}');
+        
         return apiResponse;
       } else {
         // If API returns List or other format, create success response
@@ -141,15 +137,18 @@ class RequirementFormService {
           message: 'Room deleted successfully',
           data: {},
         );
-        print('📞 Created API Response: success=${apiResponse.success}, message=${apiResponse.message}');
+        
         return apiResponse;
       }
     } on DioException catch (e) {
-      print('🚫 Delete Room Error: ${e.response?.statusCode} - ${e.response?.data}');
+      
+      final errorMessage = e.response?.data?['message'] ?? e.message ?? 'Failed to delete room';
+      final userFriendlyMessage = ErrorHelper.getClientRequirementsError(errorMessage, e.response?.statusCode);
+      
       return ApiResponse<Map<String, dynamic>>(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.response?.data?['message'] ?? e.message ?? 'Failed to delete room',
+        message: userFriendlyMessage,
       );
     }
   }
@@ -176,10 +175,13 @@ class RequirementFormService {
       );
       return ApiResponse.fromJson(response.data, response.statusCode!);
     } on DioException catch (e) {
+      final errorMessage = e.response?.data?['message'] ?? e.message ?? 'Failed to update item';
+      final userFriendlyMessage = ErrorHelper.getClientRequirementsError(errorMessage, e.response?.statusCode);
+      
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.message ?? 'Failed to update item',
+        message: userFriendlyMessage,
       );
     }
   }
@@ -196,10 +198,13 @@ class RequirementFormService {
       );
       return ApiResponse.fromJson(response.data, response.statusCode!);
     } on DioException catch (e) {
+      final errorMessage = e.response?.data?['message'] ?? e.message ?? 'Failed to delete item';
+      final userFriendlyMessage = ErrorHelper.getClientRequirementsError(errorMessage, e.response?.statusCode);
+      
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.message ?? 'Failed to delete item',
+        message: userFriendlyMessage,
       );
     }
   }
@@ -219,10 +224,13 @@ class RequirementFormService {
       );
       return ApiResponse.fromJson(response.data, response.statusCode!);
     } on DioException catch (e) {
+      final errorMessage = e.response?.data?['message'] ?? e.message ?? 'Failed to update client data';
+      final userFriendlyMessage = ErrorHelper.getClientRequirementsError(errorMessage, e.response?.statusCode);
+      
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.message ?? 'Failed to update client data',
+        message: userFriendlyMessage,
       );
     }
   }
@@ -350,8 +358,7 @@ class RequirementFormService {
     required String projectId,
   }) async {
     try {
-      print('✅ Completing Requirement Form for project: $projectId');
-      
+
       // Try the correct endpoint first
       final response = await _dio.patch(
         '/api/requirementform/formcompleted/$projectId',
@@ -359,9 +366,7 @@ class RequirementFormService {
           validateStatus: (status) => status != null && status < 500,
         ),
       );
-      
-      print('✅ Complete Response: ${response.statusCode}');
-      
+
       if (response.data is String) {
         return ApiResponse(
           success: response.statusCode == 200,
@@ -373,7 +378,7 @@ class RequirementFormService {
       
       return ApiResponse.fromJson(response.data, response.statusCode!);
     } on DioException catch (e) {
-      print('❌ Complete Requirement Form Error: ${e.response?.statusCode}');
+      
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,

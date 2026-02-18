@@ -366,7 +366,6 @@
 //   List<Object?> get props => [error];
 // }
 
-
 import 'package:equatable/equatable.dart';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -403,7 +402,6 @@ class RegistrationSubmitted extends RegistrationEvent {
 
 class RegistrationReset extends RegistrationEvent {}
 
-
 abstract class RegistrationState extends Equatable {
   const RegistrationState();
 
@@ -432,9 +430,6 @@ class RegistrationFailure extends RegistrationState {
   @override
   List<Object?> get props => [error];
 }
-
-
-
 
 class RegistrationBloc extends Bloc<RegistrationEvent, RegistrationState> {
   final ApiService apiService = ApiService();

@@ -21,6 +21,7 @@ import 'package:vertical_living/widgets/project_detail_page_drawer.dart';
 import '../../bloc/project_stage/project_stage_state.dart';
 import '../../services/staff/staff assignment service.dart';
 import '../../widgets/staff_assignment_widget.dart';
+import '../../widgets/stage_guideline_widget.dart';
 import '../../widgets/image_gallery_viewer.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:vertical_living/services/work/work_schedule_apis.dart';
@@ -50,9 +51,7 @@ class _CleaningOverviewPageState extends State<CleaningOverviewPage> {
   @override
   void initState() {
     super.initState();
-    print('[Cleaning] CleaningOverviewPage initialized');
-    print('[Cleaning] Project ID: ${widget.project.id}');
-    print('[Cleaning] User Role: ${widget.userRole}');
+
     _loadStatuses();
     _load();
     _loadAssignedStaff();
@@ -63,19 +62,17 @@ class _CleaningOverviewPageState extends State<CleaningOverviewPage> {
     try {
       // Only fetch quality check details to validate completion status
       _qualityCheckDetails = await QualityCheckApi.fetchDetails(widget.project.id);
-      print('[Cleaning] Quality check API status: ${_qualityCheckDetails?['status']}');
-      print('[Cleaning] Quality check completedAt: ${_qualityCheckDetails?['timer']?['completedAt']}');
 
       // Installation details are not required for cleaning access, so we can skip it if it fails
       try {
         _installationDetails = await InstallationApiService.fetchAllDetails(widget.project.id);
-        print('[Cleaning] Installation status: ${_installationDetails?['timer']?['completedAt']}');
+        
       } catch (e) {
-        print('[Cleaning] Installation API failed (not required for cleaning): $e');
+        
         _installationDetails = {};
       }
     } catch (e) {
-      print('[Cleaning] Failed to load quality check status: $e');
+      
       _qualityCheckDetails = {};
       _installationDetails = {};
     }
@@ -87,11 +84,6 @@ class _CleaningOverviewPageState extends State<CleaningOverviewPage> {
     final hasCompletedAt = _qualityCheckDetails?['timer']?['completedAt'] != null;
     final hasCompletedStatus = _qualityCheckDetails?['status'] == 'completed';
     final isCompleted = hasCompletedAt || hasCompletedStatus;
-
-    print('[Cleaning] Quality check completion check:');
-    print('  - completedAt exists: $hasCompletedAt');
-    print('  - status is completed: $hasCompletedStatus');
-    print('  - Overall result: $isCompleted');
 
     return isCompleted;
   }
@@ -120,37 +112,34 @@ class _CleaningOverviewPageState extends State<CleaningOverviewPage> {
   bool _canEdit() {
     final roleStr = widget.userRole.toString().split('.').last.toLowerCase();
     final canEdit = ['owner', 'staff', 'cto'].contains(roleStr);
-    print('[Cleaning] Can edit: $canEdit (role: $roleStr)');
+    
     return canEdit;
   }
   
   bool _canView() {
     final roleStr = widget.userRole.toString().split('.').last.toLowerCase();
     final canView = ['owner', 'staff', 'cto', 'worker'].contains(roleStr);
-    print('[Cleaning] Can view: $canView (role: $roleStr)');
+    
     return canView;
   }
 
   Future<void> _load() async {
     if (!_canView()) {
-      print('[Cleaning] Access denied - user role: ${widget.userRole}');
+      
       setState(() {
         loading = false;
         error = 'Access denied. You do not have permission to view cleaning data.';
       });
       return;
     }
-    
-    print('[Cleaning] Starting to load data for project: ${widget.project.id}');
+
     setState(() => loading = true);
     try {
-      print('[Cleaning] Calling CleaningApi.getProjectCleaning...');
+      
       data = await CleaningApi.getProjectCleaning(widget.project.id);
-      print('[Cleaning] API response received: ${data?.keys?.toList()}');
-      print('[Cleaning] Rooms count: ${(data?['rooms'] as List?)?.length ?? 0}');
-      print('[Cleaning] Timer data: ${data?['timer']}');
+
     } catch (e) {
-      print('[Cleaning] Error loading data: $e');
+      
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Error loading cleaning data: $e'))
       );
@@ -292,19 +281,42 @@ class _CleaningOverviewPageState extends State<CleaningOverviewPage> {
     );
   }
 
+  void _showGuidelinesDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Stage Guidelines'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: StageGuidelineWidget(
+            organizationId: widget.organization.id,
+            stageName: 'cleaning',
+            onGuidelinesUpdated: () {},
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _markCompleted() async {
-    print('[Cleaning] Marking stage as completed...');
+    
     setState(() => updating = true);
     try {
       await CleaningApi.markCompleted(widget.project.id);
-      print('[Cleaning] Stage marked as completed successfully');
+      
       await _load();
-      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_)=>ProjectDeliveryPage(project: widget.project,userRole: widget.userRole, organizationId: widget.organization)));
+      Navigator.push(context, MaterialPageRoute(builder: (_)=>ProjectDeliveryPage(project: widget.project,userRole: widget.userRole, organizationId: widget.organization)));
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Cleaning stage marked as completed'))
       );
     } catch (e) {
-      print('[Cleaning] Error marking completed: $e');
+      
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Error: $e'))
       );
@@ -333,7 +345,7 @@ class _CleaningOverviewPageState extends State<CleaningOverviewPage> {
             child: BackButtonWidget(
               color: const Color(0xFF374151),
               onPressed: () {
-                Navigator.pushReplacement(
+                Navigator.push(
                   context,
                   MaterialPageRoute(
                     builder: (context) => QualityCheckOverviewPage(
@@ -367,6 +379,11 @@ class _CleaningOverviewPageState extends State<CleaningOverviewPage> {
 
         body: BlocBuilder<ProjectStageBloc, ProjectStageBlocState>(
           builder: (context, state) {
+            // Show loading first while statuses are being loaded
+            if (_loadingStatuses || loading) {
+              return Center(child: CircularProgressIndicator());
+            }
+
             bool blocQualityCheckCompleted = false;
             if (state is ProjectStageLoaded) {
               blocQualityCheckCompleted =
@@ -377,137 +394,207 @@ class _CleaningOverviewPageState extends State<CleaningOverviewPage> {
             final overallQualityCheckCompleted = blocQualityCheckCompleted ||
                 apiQualityCheckCompleted;
 
-            print('[Cleaning] Quality check validation:');
-            print('  - Bloc state: $blocQualityCheckCompleted');
-            print('  - API response: $apiQualityCheckCompleted');
-            print('  - Overall result: $overallQualityCheckCompleted');
-
+            // Show error box only after loading is complete
             if (!overallQualityCheckCompleted) {
-              return _buildQualityCheckErrorBox(r);
+              return RefreshIndicator(
+                onRefresh: _load,
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  child: Container(
+                    height: MediaQuery.of(context).size.height - 200,
+                    child: _buildQualityCheckErrorBox(r),
+                  ),
+                ),
+              );
             }
-            return _loadingStatuses
-                ? Center(child: CircularProgressIndicator())
-                : loading
-                ? Center(child: CircularProgressIndicator())
-                : error != null
-                ? Center(
-              child: Padding(
-                padding: EdgeInsets.all(16),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.error_outline, size: 64, color: Colors.red),
-                    SizedBox(height: 16),
-                    Text(error!, textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 16)),
-                    SizedBox(height: 16),
-                    ElevatedButton(
-                      onPressed: _load,
-                      child: Text('Retry'),
+
+            // Show error if there's an error after loading
+            if (error != null) {
+              return RefreshIndicator(
+                onRefresh: _load,
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  child: Container(
+                    height: MediaQuery.of(context).size.height - 200,
+                    child: Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(16),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.error_outline, size: 64, color: Colors.red),
+                            SizedBox(height: 16),
+                            Text(error!, textAlign: TextAlign.center,
+                                style: TextStyle(fontSize: 16)),
+                            SizedBox(height: 16),
+                            ElevatedButton(
+                              onPressed: _load,
+                              child: Text('Retry'),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ],
+                  ),
                 ),
-              ),
-            )
-                : loading
-                ? Center(child: CircularProgressIndicator())
-                : error != null
-                ? Center(
-              child: Padding(
-                padding: EdgeInsets.all(16),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.error_outline, size: 64, color: Colors.red),
-                    SizedBox(height: 16),
-                    Text(error!, textAlign: TextAlign.center, style: TextStyle(
-                        fontSize: 16)),
-                    SizedBox(height: 16),
-                    ElevatedButton(
-                      onPressed: _load,
-                      child: Text('Retry'),
-                    ),
-                  ],
-                ),
-              ),
-            )
-                : Column(
+              );
+            }
+
+            // Show main content
+            return Column(
               children: [
                 // Action Buttons Section
                 Container(
                   width: double.infinity,
                   padding: EdgeInsets.all(isWide ? 16 : 12),
-                  child: Column(
-                    children: [
-                      StageCompletionHelper.buildCompletionButton(
-                        context: context,
-                        stageIndex: 13,
-                        canAccess: _canEdit(),
-                        onPressed: () async {
-                          if (StageCompletionHelper.checkAndShowIfCompleted(
-                              context, 13, onNavigateNext: () {
-                            Navigator.pushReplacement(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) =>
-                                    CleaningOverviewPage(
-                                        project: widget.project,
-                                        organization: widget.organization,
-                                        userRole: widget.userRole,
-                                        qualityCheckCompleted: widget
-                                            .qualityCheckCompleted),
+                  child: BlocBuilder<ProjectStageBloc, ProjectStageBlocState>(
+                    builder: (context, state) {
+                      bool isCompleted = false;
+                      if (state is ProjectStageLoaded) {
+                        isCompleted = state.stageState.CleaningCompleted;
+                      }
+
+                      final completedAt = data?['timer']?['completedAt'] != null
+                          ? DateTime.parse(data!['timer']['completedAt'])
+                          : null;
+                      final isStageCompleted = completedAt != null;
+
+                      return Column(
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: SizedBox(
+                                  height: r.getButtonHeight(),
+                                  child: ElevatedButton.icon(
+                                    onPressed: !_canEdit()
+                                        ? null
+                                        : updating || loading
+                                        ? null
+                                        : () async {
+                                      if (StageCompletionHelper.checkAndShowIfCompleted(
+                                          context, 13, onNavigateNext: () {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (context) => CleaningOverviewPage(
+                                                project: widget.project,
+                                                organization: widget.organization,
+                                                userRole: widget.userRole,
+                                                qualityCheckCompleted: widget.qualityCheckCompleted),
+                                          ),
+                                        );
+                                      })) return;
+
+                                      try {
+                                        await CleaningApi.markCompleted(widget.project.id);
+                                        context.read<ProjectStageBloc>().add(CompleteStage(widget.project.id, 13));
+                                        ToastHelper.showSuccess('Cleaning Stage Marked As Completed');
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (context) => ProjectDeliveryPage(
+                                                project: widget.project,
+                                                organizationId: widget.organization,
+                                                userRole: widget.userRole),
+                                          ),
+                                        );
+                                      } catch (e) {
+                                        ToastHelper.showError('Failed to complete stage');
+                                      }
+                                    },
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: isStageCompleted
+                                          ? const Color(0xFF059669)
+                                          : !_canEdit()
+                                          ? const Color(0xFFD1D5DB)
+                                          : const Color(0xFF10B981),
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                      elevation: 0,
+                                    ),
+                                    icon: updating
+                                        ? SizedBox(
+                                      width: r.getIconSize(18),
+                                      height: r.getIconSize(18),
+                                      child: const CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                    )
+                                        : Icon(
+                                      isStageCompleted ? Icons.check_circle : Icons.check_circle_outline,
+                                      size: r.getIconSize(20),
+                                    ),
+                                    label: Text(
+                                      updating
+                                          ? 'Processing...'
+                                          : loading
+                                          ? 'Loading...'
+                                          : isStageCompleted
+                                          ? 'Completed'
+                                          : 'Mark Complete',
+                                      style: TextStyle(fontSize: r.getFontSize(14), fontWeight: FontWeight.w600, color: Colors.white),
+                                    ),
+                                  ),
+                                ),
                               ),
-                            );
-                          })) return;
-
-                          try {
-                            print('✅ Completing stage for project: ${widget
-                                .project.id}');
-                            await CleaningApi.markCompleted(widget.project.id);
-
-                            context.read<ProjectStageBloc>().add(
-                                CompleteStage(widget.project.id, 13));
-                            ToastHelper.showSuccess(
-                                'Cleaning Stage Marked As Completed');
-
-                            Navigator.pushReplacement(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) =>
-                                    ProjectDeliveryPage(project: widget.project,
-                                        organizationId: widget.organization,
-                                        userRole: widget.userRole),
+                              SizedBox(width: r.getSpacing(12)),
+                              Expanded(
+                                child: SizedBox(
+                                  height: r.getButtonHeight(),
+                                  child: ElevatedButton.icon(
+                                    onPressed: _canEdit() ? () {
+                                      context.read<ProjectStageBloc>().add(ResetStage(widget.project.id, 13));
+                                      ToastHelper.showSuccess('Cleaning stage reset');
+                                    } : null,
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: _canEdit() ? const Color(0xFFDC2626) : const Color(0xFFD1D5DB),
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                      elevation: 0,
+                                    ),
+                                    icon: Icon(Icons.restart_alt, size: r.getIconSize(20)),
+                                    label: Text('Reset Stage', style: TextStyle(fontSize: r.getFontSize(14), fontWeight: FontWeight.w600, color: Colors.white)),
+                                  ),
+                                ),
                               ),
-                            );
-                          } catch (e) {
-                            ToastHelper.showError('Failed to complete stage');
-                          }
-                        },
-                        height: r.getButtonHeight(),
-                        fontSize: r.getFontSize(16),
-                        iconSize: r.getIconSize(20),
-                      ),
-                      SizedBox(height: 12),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 48,
-                        child: ElevatedButton.icon(
-                          onPressed: _canEdit() ? () {} : null,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.red[600],
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12)),
+                            ],
                           ),
-                          icon: Icon(Icons.refresh, size: 20),
-                          label: Text(
-                              'Reset Stage',
-                              style: TextStyle(fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.white)
+                          SizedBox(height: r.getSpacing(12)),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: SizedBox(
+                                  height: r.getButtonHeight(),
+                                  child: ElevatedButton.icon(
+                                    onPressed: _canEdit() ? () => ToastHelper.showSuccess('Will Update Soon..') : null,
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: _canEdit() ? const Color(0xFF10B981) : const Color(0xFFD1D5DB),
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                      elevation: 0,
+                                    ),
+                                    icon: Icon(Icons.share, size: r.getIconSize(20)),
+                                    label: Text('Share Doc', style: TextStyle(fontSize: r.getFontSize(14), fontWeight: FontWeight.w600, color: Colors.white)),
+                                  ),
+                                ),
+                              ),
+                              SizedBox(width: r.getSpacing(12)),
+                              Expanded(
+                                child: SizedBox(
+                                  height: r.getButtonHeight(),
+                                  child: ElevatedButton.icon(
+                                    onPressed: _canEdit() ? () => _showGuidelinesDialog() : null,
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: _canEdit() ? const Color(0xFF7C3AED) : const Color(0xFFD1D5DB),
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                      elevation: 0,
+                                    ),
+                                    icon: Icon(Icons.help_outline, size: r.getIconSize(20)),
+                                    label: Text('Guidelines', style: TextStyle(fontSize: r.getFontSize(14), fontWeight: FontWeight.w600, color: Colors.white)),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                      ),
-                    ],
+                        ],
+                      );
+                    },
                   ),
                 ),
                 SizedBox(height: r.getSpacing(16)),
@@ -528,12 +615,15 @@ class _CleaningOverviewPageState extends State<CleaningOverviewPage> {
                 SizedBox(height: r.getSpacing(16)),
                 // Content Section
                 Expanded(
-                  child: SingleChildScrollView(
-                    padding: EdgeInsets.symmetric(
-                        horizontal: isWide ? 16 : 8,
-                        vertical: 8
-                    ),
-                    child: Column(
+                  child: RefreshIndicator(
+                    onRefresh: _load,
+                    child: SingleChildScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: EdgeInsets.symmetric(
+                          horizontal: isWide ? 16 : 8,
+                          vertical: 8
+                      ),
+                      child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _buildStageTimings(scale),
@@ -588,6 +678,7 @@ class _CleaningOverviewPageState extends State<CleaningOverviewPage> {
                       ],
                     ),
                   ),
+                ),
                 ),
               ],
             );
@@ -649,7 +740,7 @@ class _CleaningOverviewPageState extends State<CleaningOverviewPage> {
                     height: r.getButtonHeight(),
                     child: ElevatedButton.icon(
                       onPressed: () {
-                        Navigator.pushReplacement(
+                        Navigator.push(
                           context,
                           MaterialPageRoute(
                             builder: (context) => QualityCheckOverviewPage(
@@ -786,37 +877,34 @@ class _CleaningRoomDetailPageState extends State<CleaningRoomDetailPage> {
   Map<String, dynamic>? room;
   bool loading = true;
   bool updating = false;
+  bool _uploading = false;
   bool editingNotes = false;
   TextEditingController notesCtrl = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    print('[CleaningRoom] CleaningRoomDetailPage initialized');
-    print('[CleaningRoom] Project ID: ${widget.projectId}');
-    print('[CleaningRoom] Room ID: ${widget.roomId}');
-    print('[CleaningRoom] Room Name: ${widget.roomName}');
-    print('[CleaningRoom] User Role: ${widget.userRole}');
+
     _load();
   }
 
   bool get canEdit {
     final roleStr = widget.userRole.toString().split('.').last.toLowerCase();
     final canEdit = ['owner', 'cto', 'staff'].contains(roleStr);
-    print('[CleaningRoom] Can edit: $canEdit (role: $roleStr)');
+    
     return canEdit;
   }
   
   bool get canView {
     final roleStr = widget.userRole.toString().split('.').last.toLowerCase();
     final canView = ['owner', 'cto', 'staff', 'worker'].contains(roleStr);
-    print('[CleaningRoom] Can view: $canView (role: $roleStr)');
+    
     return canView;
   }
 
   Future<void> _load() async {
     if (!canView) {
-      print('[CleaningRoom] Access denied - user role: ${widget.userRole}');
+      
       setState(() {
         loading = false;
       });
@@ -825,21 +913,18 @@ class _CleaningRoomDetailPageState extends State<CleaningRoomDetailPage> {
       );
       return;
     }
-    
-    print('[CleaningRoom] Loading room data - Project: ${widget.projectId}, Room: ${widget.roomId}');
+
     setState(() => loading = true);
     try {
-      print('[CleaningRoom] Calling CleaningApi.getRoom...');
+      
       final data = await CleaningApi.getRoom(widget.projectId, widget.roomId);
-      print('data:${data}');
-      print('[CleaningRoom] Room data received: ${data?.keys?.toList()}');
-      print('[CleaningRoom] Uploads count: ${(data?['uploads'] as List?)?.length ?? 0}');
+
       setState(() {
         room = data;
         notesCtrl.text = data['notes'] ?? '';
       });
     } catch (e) {
-      print('[CleaningRoom] Error loading room data: $e');
+      
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
     }
     setState(() => loading = false);
@@ -1021,7 +1106,7 @@ class _CleaningRoomDetailPageState extends State<CleaningRoomDetailPage> {
   }
   
   Future<void> _performUpload(List<XFile> files) async {
-    setState(() => updating = true);
+    setState(() => _uploading = true);
     try {
       // Convert XFile to MultipartFile
       List<MultipartFile> multipartFiles = [];
@@ -1032,14 +1117,13 @@ class _CleaningRoomDetailPageState extends State<CleaningRoomDetailPage> {
         );
         multipartFiles.add(multipartFile);
       }
-      
-      print('[CleaningRoom] Uploading ${multipartFiles.length} files...');
+
       await CleaningApi.uploadFiles(widget.projectId, widget.roomId, multipartFiles);
       
       // Force a complete rebuild by clearing room data first
       setState(() {
         room = null;
-        updating = false;
+        _uploading = false;
       });
       
       // Then reload the data
@@ -1051,13 +1135,13 @@ class _CleaningRoomDetailPageState extends State<CleaningRoomDetailPage> {
         );
       }
     } catch (e) {
-      print('[CleaningRoom] Upload error: $e');
+      
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Upload failed: $e'))
         );
       }
-      setState(() => updating = false);
+      setState(() => _uploading = false);
     }
   }
 
@@ -1076,12 +1160,10 @@ class _CleaningRoomDetailPageState extends State<CleaningRoomDetailPage> {
   @override
   Widget build(BuildContext context) {
     final uploads = (room?['uploads'] as List?) ?? [];
-    print('[CleaningRoom] Building UI with ${uploads.length} uploads');
-    
+
     // Debug each upload to see its structure
     uploads.forEach((upload) {
-      print('[CleaningRoom] Upload structure: ${upload.keys.toList()}');
-      print('[CleaningRoom] Upload data: $upload');
+
     });
     
     final pdfs = uploads.where((f) {
@@ -1089,7 +1171,7 @@ class _CleaningRoomDetailPageState extends State<CleaningRoomDetailPage> {
       final mimeType = (f['mimeType'] ?? '').toString().toLowerCase();
       final fileName = (f['fileName'] ?? f['originalName'] ?? '').toString().toLowerCase();
       final isPdf = type == 'pdf' || mimeType.contains('pdf') || fileName.endsWith('.pdf');
-      print('[CleaningRoom] File categorization - type: $type, mimeType: $mimeType, fileName: $fileName, isPdf: $isPdf');
+      
       return isPdf;
     }).toList();
     
@@ -1103,11 +1185,10 @@ class _CleaningRoomDetailPageState extends State<CleaningRoomDetailPage> {
              fileName.endsWith('.png') || 
              fileName.endsWith('.gif') || 
              fileName.endsWith('.webp');
-      print('[CleaningRoom] File categorization - type: $type, mimeType: $mimeType, fileName: $fileName, isImage: $isImage');
+      
       return isImage;
     }).toList();
-    
-    print('[CleaningRoom] Categorized: ${images.length} images, ${pdfs.length} PDFs');
+
     final size = MediaQuery.of(context).size;
     final width = size.width;
     final height = size.height;
@@ -1154,15 +1235,24 @@ class _CleaningRoomDetailPageState extends State<CleaningRoomDetailPage> {
                   SizedBox(width: 12),
                   Expanded(
                     child: ElevatedButton.icon(
-                      onPressed: canEdit ? _uploadFiles : null,
+                      onPressed: canEdit && !_uploading ? _uploadFiles : null,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: canEdit ? Colors.orange[600] : Colors.grey,
+                        backgroundColor: _uploading ? Colors.grey : (canEdit ? Colors.orange[600] : Colors.grey),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         padding: EdgeInsets.symmetric(vertical: 12),
                       ),
-                      icon: Icon(Icons.upload, size: 18),
+                      icon: _uploading 
+                          ? SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Icon(Icons.upload, size: 18),
                       label: Text(
-                        'Upload Files',
+                        _uploading ? 'Uploading...' : 'Upload Files',
                         style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white)
                       ),
                     ),
@@ -1174,8 +1264,10 @@ class _CleaningRoomDetailPageState extends State<CleaningRoomDetailPage> {
             Expanded(
               child: loading || room == null
                   ? Center(child: CircularProgressIndicator())
-                  : SafeArea(
+                  : RefreshIndicator(
+                      onRefresh: _load,
                       child: SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
                         padding: EdgeInsets.symmetric(
                           horizontal: isWide ? 16 : 8, 
                           vertical: 8
@@ -1261,8 +1353,27 @@ class _CleaningRoomDetailPageState extends State<CleaningRoomDetailPage> {
                       child: Text("Choose Files (not implemented)"),
                     ),
                     ElevatedButton(
-                      onPressed: updating ? null : _uploadFiles,
-                      child: Text("Upload file(s)"),
+                      onPressed: _uploading ? null : _uploadFiles,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _uploading ? Colors.grey : null,
+                      ),
+                      child: _uploading
+                          ? Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                SizedBox(width: 8),
+                                Text("Uploading..."),
+                              ],
+                            )
+                          : Text("Upload file(s)"),
                     )
                   ],
                 ),

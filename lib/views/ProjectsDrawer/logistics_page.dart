@@ -50,7 +50,7 @@ class _LogisticsShipmentsPageState extends State<LogisticsShipmentsPage> {
     setState(() => _loadingProjects = true);
     final apiService = ApiService();
     final res = await apiService.getProjects(widget.organization.id);
-    print('getProjects response: $res');
+    
     if (!mounted) return;
 
     if (res.success && res.data != null) {
@@ -672,7 +672,6 @@ class _LogisticsShipmentsPageState extends State<LogisticsShipmentsPage> {
       ),
     );
   }
-
 
   void _openShipmentDetail(String shipmentId, {bool edit = false}) async {
     final refreshed = await Navigator.of(context).push<bool>(

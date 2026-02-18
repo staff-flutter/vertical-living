@@ -20,9 +20,13 @@ class StageTimingsWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String? startedAtStr = timer?['startedAt'] as String?;
-    final String? deadLineStr = timer?['deadLine'] as String?;
-    final String? completedAtStr = timer?['completedAt'] as String? ?? stageInfo?['completedAt'] as String?;
+    // Prioritize stage-specific timer over general timer
+    final stageTimer = stageInfo?['timer'] as Map<String, dynamic>?;
+    final deadline = stageTimer != null && stageTimer['deadLine'] != null;
+
+    final String? startedAtStr = stageTimer?['startedAt'] as String? ?? timer?['startedAt'] as String?;
+    final String? deadLineStr = deadline ? stageTimer['deadLine'] as String? : stageInfo?['deadLine'] as String?;
+    final String? completedAtStr = stageTimer?['completedAt'] as String? ?? timer?['completedAt'] as String? ?? stageInfo?['completedAt'] as String?;
 
     final DateTime now = DateTime.now();
     final DateTime? startedAt =

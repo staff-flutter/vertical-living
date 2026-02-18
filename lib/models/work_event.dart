@@ -9,6 +9,7 @@ class WorkEvent {
   final String manpower;
   final String status;
   final String? scheduleId;  // The main schedule ID for updates
+  final List<String>? uploadedImages;  // Store uploaded image URLs
 
   WorkEvent({
     required this.id,
@@ -21,6 +22,7 @@ class WorkEvent {
     required this.manpower,
     this.status = 'planned',
     this.scheduleId,
+    this.uploadedImages,
   });
 
   DateTime get parsedDate => DateTime.parse(date);

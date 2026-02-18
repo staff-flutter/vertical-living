@@ -25,10 +25,9 @@ class TicketService {
         'isMessageRequired': isMessageRequired,
         if (dropdownOptions != null) 'dropdownOptions': dropdownOptions,
       };
-      
-      print('🔍 FormData contents:');
+
       formDataMap.forEach((key, value) {
-        print('  $key: "$value" (${value.runtimeType})');
+        
       });
       
       FormData formData = FormData.fromMap(formDataMap);
@@ -48,13 +47,7 @@ class TicketService {
         options: Options(validateStatus: (status) => status != null && status < 500),
       );
 
-      print('🔍 API Response Status: ${response.statusCode}');
-      print('🔍 API Response Data: ${response.data}');
-      
       // Log the actual request that was sent
-      print('🔍 Request URL: /api/issuediscussion/createissue');
-      print('🔍 Request Method: POST');
-      print('🔍 Files attached: ${files?.length ?? 0}');
 
       if ((response.statusCode == 200 || response.statusCode == 201) && response.data['ok'] == true) {
         return ApiResponse<Map<String, dynamic>>(
@@ -71,9 +64,7 @@ class TicketService {
         message: response.data['message'] ?? 'Failed to create issue',
       );
     } on DioException catch (e) {
-      print('🚨 DioException Status: ${e.response?.statusCode}');
-      print('🚨 DioException Data: ${e.response?.data}');
-      print('🚨 DioException Message: ${e.message}');
+
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
@@ -114,11 +105,10 @@ class TicketService {
       }
       return null;
     } on DioException catch (e) {
-      print('Error providing solution: ${e.response?.data ?? e.message}');
+      
       return null;
     }
   }
-
 
   static Future<ApiResponse<Map<String, dynamic>>> getAllDiscussions({
     required String organizationId,
@@ -139,23 +129,16 @@ class TicketService {
         'sortBy': 'createdAt',
         'sortOrder': 'desc',
       };
-      
-      print('🔍 API Call: /api/issuediscussion/getall/$organizationId');
-      print('🔍 Query Parameters: $queryParams');
-      
+
       final response = await ApiService.dio.get(
         '/api/issuediscussion/getall/$organizationId',
         queryParameters: queryParams,
         options: Options(validateStatus: (status) => status != null && status < 500),
       );
 
-      print('🔍 API Response Status: ${response.statusCode}');
-      print('🔍 API Response Data Keys: ${response.data?.keys}');
-      
       if (response.statusCode == 200 && response.data['ok'] == true) {
         final discussions = response.data['data']?['discussions'] as List? ?? [];
-        print('🔍 Found ${discussions.length} discussions after filtering');
-        
+
         return ApiResponse<Map<String, dynamic>>(
           success: true,
           statusCode: 200,
@@ -199,7 +182,7 @@ class TicketService {
       }
       return null;
     } on DioException catch (e) {
-      print('Error forwarding issue: ${e.response?.data ?? e.message}');
+      
       return null;
     }
   }
@@ -273,13 +256,11 @@ class TicketService {
     required String convoId,
   }) async {
     try {
-      print('🗑️ Deleting ticket: $convoId from organization: $organizationId');
+      
       final response = await ApiService.dio.delete(
         '/api/issuediscussion/deletemessage/$organizationId/$convoId',
         options: Options(validateStatus: (status) => status != null && status < 500),
       );
-
-      print('🗑️ Delete response: ${response.statusCode} - ${response.data}');
 
       if (response.statusCode == 200 && response.data['ok'] == true) {
         return ApiResponse<Map<String, dynamic>>(
@@ -296,7 +277,7 @@ class TicketService {
         message: response.data['message'] ?? 'Failed to delete ticket',
       );
     } on DioException catch (e) {
-      print('🗑️ Delete error: ${e.response?.statusCode} - ${e.response?.data}');
+      
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
@@ -304,6 +285,5 @@ class TicketService {
       );
     }
   }
-
 
 }

@@ -39,28 +39,25 @@ class _ClientConsentPageState extends State<ClientConsentPage> {
     setState(() => _loading = true);
     try {
       final data = await PaymentConfirmationService.getPaymentConfirmation(widget.project!.id);
-      print('📝 ConsentPage: Full API response: ${data.toString()}');
-      
+
       final consent = data['paymentClientConsent'];
-      print('📝 ConsentPage: Consent data: ${consent.toString()}');
-      
+
       setState(() {
         _isConsentRequired = data['isConsentRequired'] ?? true;
         if (consent != null) {
           // Check isAgreed field instead of agreedByClientId
           final isAgreed = consent['isAgreed'] ?? false;
           _agreedByClientId = isAgreed ? 'client' : null;
-          print('📝 ConsentPage: Is agreed: $isAgreed');
-          print('📝 ConsentPage: Agreed by client ID: $_agreedByClientId');
+
           if (consent['agreedAt'] != null) {
             _agreedAt = DateTime.parse(consent['agreedAt']);
-            print('📝 ConsentPage: Agreed at: $_agreedAt');
+            
           }
         }
         _loading = false;
       });
     } catch (e) {
-      print('❌ ConsentPage: Load consent data error: $e');
+      
       setState(() => _loading = false);
       ToastHelper.showError('Failed to load consent data');
     }
@@ -68,13 +65,13 @@ class _ClientConsentPageState extends State<ClientConsentPage> {
 
   bool _canToggleConsent() {
     if (widget.userRole == null || _loading) return false;
-    print('🔍 ConsentPage: Toggle consent check - Role: ${widget.userRole}, Loading: $_loading');
+    
     return widget.userRole == UserRole.owner || widget.userRole == UserRole.cto || widget.userRole == UserRole.staff;
   }
 
   bool _canGenerateLink() {
     if (widget.userRole == null || widget.project == null || _loading) return false;
-    print('🔍 ConsentPage: Generate link check - Role: ${widget.userRole}, Required: $_isConsentRequired, Agreed: $_agreedByClientId, Loading: $_loading');
+    
     return (widget.userRole == UserRole.owner || widget.userRole == UserRole.cto || widget.userRole == UserRole.staff) && _isConsentRequired && _agreedByClientId == null;
   }
 

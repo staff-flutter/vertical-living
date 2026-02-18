@@ -4,56 +4,84 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
+import 'package:vertical_living/views/ProjectsDrawer/accounting/bill_pdf_template_page.dart';
 import 'package:vertical_living/views/ProjectsDrawer/accounting/bills_page.dart';
 import 'package:vertical_living/views/ProjectsDrawer/accounting/expenses_account_page.dart';
 import 'package:vertical_living/views/ProjectsDrawer/accounting/purchase_orders.dart';
+import 'package:vertical_living/views/ProjectsDrawer/accounting/sales_order_page.dart';
 import 'package:vertical_living/views/ProjectsDrawer/accounting/vendor.dart';
 import 'package:vertical_living/views/ProjectsDrawer/accounting/vendors_payment.dart';
+import 'package:vertical_living/views/accounting/invoices/invoice_section.dart';
+import 'package:vertical_living/views/customers/customers_section.dart';
 
 import '../../../services/accounting/accounts_service.dart';
 import '../../../services/core/api_service_auth.dart';
-import '../../../utiils/responsive_helper.dart';
-import '../../../utiils/toast_helper.dart';
+import '../../../utils/responsive_helper.dart';
+import '../../../utils/toast_helper.dart';
+import '../../accounting/retail_invoice/retail_invoice_section.dart';
+import 'account_detail_page.dart';
 import 'accounting_bottom_sheet.dart';
 
+// ==================== BLOC SECTION ====================
 
 class AccountingBloc extends Cubit<AccountingState> {
   AccountingBloc() : super(LoadingRecords());
 
+  // Main event handler
   void add(AccountingEvent event) async {
     if (event is LoadRecords) {
-      print('[AccountingBloc] 📨 Received LoadRecords event for org: ${event.organizationId}');
-      await _loadRecords(event.organizationId);
+      await _fetchFromApi(
+        organizationId: event.organizationId,
+        page: 1,
+        limit: 20,
+        minAmount: 0,
+        maxAmount: 1000000,
+      );
     } else if (event is FilterRecords) {
-      print('[AccountingBloc] 📨 Received FilterRecords event - org: ${event.organizationId}, search: ${event.searchQuery}, status: ${event.status}, type: ${event.type}');
-      if (_allRecords.isEmpty) {
-        // If we don't have records yet, load them first
-        await _loadRecords(event.organizationId);
-      }
-      // Then apply filters
-      _applyFilters(event);
+      await _fetchFromApi(
+        organizationId: event.organizationId,
+        search: event.searchQuery,
+        status: event.status,
+        type: event.type,
+        page: event.page,
+        limit: event.limit,
+        minAmount: event.minAmount,
+        maxAmount: event.maxAmount,
+      );
     }
   }
-  
-  List<AccountingRecord> _allRecords = []; // Store all records for filtering
 
-  Future<void> _loadRecords(String organizationId) async {
+  // Helper to fetch data from API
+  Future<void> _fetchFromApi({
+    required String organizationId,
+    String? search,
+    String? status,
+    String? type,
+    int page = 1,
+    int limit = 20,
+    int minAmount = 0,
+    int maxAmount = 1000000,
+  }) async {
     try {
-      print('[AccountingBloc] 🔄 _loadRecords called with organizationId: $organizationId');
       emit(LoadingRecords());
 
-      print('[AccountingBloc] 📡 Calling AccountsService.getAllRecords...');
-      final response = await AccountsService.getAllRecords(organizationId: organizationId);
-      print('[AccountingBloc] 📡 API Response - success: ${response.success}, statusCode: ${response.statusCode}');
-      print('[AccountingBloc] 📡 API Response - message: ${response.message}');
-      print('[AccountingBloc] 📡 API Response - data keys: ${response.data?.keys.toList()}');
+      // Call API with the specific payload structure requested
+      final response = await AccountsService.getAllRecords(
+        organizationId: organizationId,
+        search: search,
+        status: (status == 'All' || status == '') ? null : status,
+        type: (type == 'All Sources' || type == '') ? null : type,
+        page: page,
+        limit: limit,
+        minAmount: minAmount,
+        maxAmount: maxAmount,
+      );
 
       if (response.success && response.data != null) {
         final recordsData = response.data!['records'] as List;
-        print('[AccountingBloc] 📊 Found ${recordsData.length} records in response');
 
-        _allRecords = recordsData.map((r) {
-          final record = AccountingRecord(
+        final records = recordsData.map((r) {
+          return AccountingRecord(
             id: r['_id'] ?? '',
             type: r['type'] ?? 'N/A',
             status: r['status'] ?? 'pending',
@@ -64,59 +92,19 @@ class AccountingBloc extends Cubit<AccountingState> {
             paymentDetails: r['paymentDetails'],
             person: r['person'],
           );
-          print('[AccountingBloc] 📝 Created record: ${record.id} - ${record.type} - ${record.status} - \$${record.amount}');
-          return record;
         }).toList();
 
-        print('[AccountingBloc] ✅ Loaded ${_allRecords.length} total records, emitting RecordsLoaded');
-        emit(RecordsLoaded(_allRecords));
+        emit(RecordsLoaded(records));
       } else {
-        print('[AccountingBloc] ❌ API call failed: ${response.message}');
         emit(AccountingError(response.message));
       }
     } catch (e) {
-      print('[AccountingBloc] 💥 Exception in _loadRecords: $e');
       emit(AccountingError(e.toString()));
     }
   }
-
-  void _applyFilters(FilterRecords event) {
-    print('[AccountingBloc] 🎯 Applying filters to ${_allRecords.length} records');
-    print('[AccountingBloc] 🎯 Filter criteria - search: "${event.searchQuery}", status: ${event.status}, type: ${event.type}');
-
-    List<AccountingRecord> filteredRecords = List.from(_allRecords);
-
-    // Apply search filter
-    if (event.searchQuery != null && event.searchQuery!.isNotEmpty) {
-      final query = event.searchQuery!.toLowerCase();
-      filteredRecords = filteredRecords.where((record) {
-        return record.type.toLowerCase().contains(query) ||
-               record.status.toLowerCase().contains(query) ||
-               record.amount.toString().contains(query);
-      }).toList();
-      print('[AccountingBloc] 🎯 After search filter: ${filteredRecords.length} records');
-    }
-
-    // Apply status filter
-    if (event.status != null && event.status!.isNotEmpty) {
-      filteredRecords = filteredRecords.where((record) =>
-        record.status.toLowerCase() == event.status!.toLowerCase()
-      ).toList();
-      print('[AccountingBloc] 🎯 After status filter: ${filteredRecords.length} records');
-    }
-
-    // Apply type filter
-    if (event.type != null && event.type!.isNotEmpty) {
-      filteredRecords = filteredRecords.where((record) =>
-        record.type.toLowerCase().contains(event.type!.toLowerCase())
-      ).toList();
-      print('[AccountingBloc] 🎯 After type filter: ${filteredRecords.length} records');
-    }
-
-    print('[AccountingBloc] ✅ Emitting RecordsLoaded with ${filteredRecords.length} filtered records');
-    emit(RecordsLoaded(filteredRecords));
-  }
 }
+
+// ==================== STATES & EVENTS ====================
 
 abstract class AccountingState {}
 class LoadingRecords extends AccountingState {}
@@ -139,7 +127,21 @@ class FilterRecords extends AccountingEvent {
   final String? searchQuery;
   final String? status;
   final String? type;
-  FilterRecords({required this.organizationId, this.searchQuery, this.status, this.type});
+  final int page;
+  final int limit;
+  final int minAmount;
+  final int maxAmount;
+
+  FilterRecords({
+    required this.organizationId,
+    this.searchQuery,
+    this.status,
+    this.type,
+    this.page = 1,
+    this.limit = 20,
+    this.minAmount = 0,
+    this.maxAmount = 1000000,
+  });
 }
 
 class AccountingRecord {
@@ -149,15 +151,16 @@ class AccountingRecord {
   final double amount;
   final DateTime date;
   final String? recordNumber;
+
   final Map<String, dynamic>? sourceDetails;
   final Map<String, dynamic>? paymentDetails;
   final Map<String, dynamic>? person;
-  
+
   AccountingRecord({
-    required this.id, 
-    required this.type, 
-    required this.status, 
-    required this.amount, 
+    required this.id,
+    required this.type,
+    required this.status,
+    required this.amount,
     required this.date,
     this.recordNumber,
     this.sourceDetails,
@@ -166,16 +169,16 @@ class AccountingRecord {
   });
 }
 
+// ==================== UI SECTION ====================
+
 class AccountingPage extends StatelessWidget {
   final String organizationId;
   const AccountingPage({Key? key, required this.organizationId}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
-    print('[AccountingPage] 🏗️ Building AccountingPage with organizationId: $organizationId');
     return BlocProvider(
       create: (context) {
-        print('[AccountingPage] 🧱 Creating AccountingBloc and dispatching LoadRecords');
         return AccountingBloc()..add(LoadRecords(organizationId));
       },
       child: AccountingView(organizationId: organizationId),
@@ -204,15 +207,14 @@ class _AccountingViewState extends State<AccountingView> {
   @override
   void initState() {
     super.initState();
-    print('[AccountingView] 🎬 initState called for organizationId: ${widget.organizationId}');
     _loadProjects();
   }
-  
+
   Future<void> _loadProjects() async {
     try {
       final apiService = ApiService();
       final response = await apiService.getProjects(widget.organizationId);
-      
+
       if (response.success && response.data != null) {
         setState(() {
           projects = response.data!.map((project) => {
@@ -221,14 +223,10 @@ class _AccountingViewState extends State<AccountingView> {
           }).toList();
         });
       } else {
-        setState(() {
-          projects = [];
-        });
+        setState(() { projects = []; });
       }
     } catch (e) {
-      setState(() {
-        projects = [];
-      });
+      setState(() { projects = []; });
     }
   }
 
@@ -239,12 +237,17 @@ class _AccountingViewState extends State<AccountingView> {
   }
 
   void _applyFilters() {
-    print('[AccountingView] 🎯 Applying filters - search: "${_searchController.text}", status: $selectedStatus, sourceType: $selectedSourceType');
+    // Dispatch event with the specific default payload values requested
     context.read<AccountingBloc>().add(FilterRecords(
       organizationId: widget.organizationId,
-      searchQuery: _searchController.text,
-      status: selectedStatus == 'All' ? null : selectedStatus,
-      type: selectedSourceType == 'All Sources' ? null : selectedSourceType,
+      searchQuery: _searchController.text.trim().isEmpty ? null : _searchController.text.trim(),
+      status: selectedStatus,
+      type: selectedSourceType,
+      // Payload specific requirements:
+      page: 1,
+      limit: 20,
+      minAmount: 0,
+      maxAmount: 1000000,
     ));
   }
 
@@ -262,51 +265,52 @@ class _AccountingViewState extends State<AccountingView> {
 
   void _showCreateBottomSheet() async {
     final result = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) => CreateAccountingBottomSheet()
+        context: context,
+        isScrollControlled: true,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        builder: (context) => CreateAccountingBottomSheet()
     );
-    
+
     if (result != null && mounted) {
       _navigateToPage(result);
     }
   }
-  
+
   void _navigateToPage(String option) {
     switch (option) {
       case 'Vendor':
       case 'vendor':
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => VendorPage(organizationId: widget.organizationId)),
-        );
+        Navigator.push(context, MaterialPageRoute(builder: (_) => VendorPage(organizationId: widget.organizationId)));
         break;
       case 'Expense':
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => ExpenseAccountsPage(organizationId: widget.organizationId)),
-        );
+        Navigator.push(context, MaterialPageRoute(builder: (_) => ExpenseAccountsPage(organizationId: widget.organizationId)));
         break;
       case 'Bills':
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => BillSection(organizationId: widget.organizationId)),
-        );
+        Navigator.push(context, MaterialPageRoute(builder: (_) => BillSection(organizationId: widget.organizationId)));
         break;
       case 'Purchase Order':
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => PurchaseOrders(organizationId: widget.organizationId)),
-        );
+        Navigator.push(context, MaterialPageRoute(builder: (_) => PurchaseOrders(organizationId: widget.organizationId)));
         break;
       case 'Vendor Payments':
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => VendorsPayment(organizationId: widget.organizationId)),
-        );
+        Navigator.push(context, MaterialPageRoute(builder: (_) => VendorsPayment(organizationId: widget.organizationId)));
+        break;
+      case 'Customer':
+        Navigator.push(context, MaterialPageRoute(builder: (_) => CustomersSection(organizationId: widget.organizationId)));
+        break;
+      case 'Invoice':
+        Navigator.push(context, MaterialPageRoute(builder: (_) => InvoiceSection(organizationId: widget.organizationId)));
+        break;
+      case 'Retail Invoice':
+        Navigator.push(context, MaterialPageRoute(builder: (_) => RetailInvoiceSection(organizationId: widget.organizationId)));
+        break;
+      case 'Sales Order':
+        Navigator.push(context, MaterialPageRoute(builder: (_) => SalesOrderPage(organizationId: widget.organizationId)));
+        break;
+      case 'Design Bills':
+        ToastHelper.showInfo('This $option will UPDATED soon...');
+        // Navigator.push(context, MaterialPageRoute(builder: (_) => BillPdfSection(organizationId: widget.organizationId)));
         break;
       default:
         ToastHelper.showInfo('Opening $option form');
@@ -317,7 +321,7 @@ class _AccountingViewState extends State<AccountingView> {
   Widget build(BuildContext context) {
     final responsive = ResponsiveHelper(context);
     return Scaffold(
-      backgroundColor: Color(0xFFF5F7FA),
+      backgroundColor: const Color(0xFFF5F7FA),
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 1,
@@ -330,37 +334,24 @@ class _AccountingViewState extends State<AccountingView> {
               style: TextStyle(
                 fontSize: responsive.getFontSize(18),
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF1F2937),
+                color: const Color(0xFF1F2937),
               ),
             ),
           ],
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.search, color: Color(0xFF2563EB)),
-            onPressed: () {
-              // Optional: Implement global search toggle if needed
-            },
-          ),
-        ],
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: _showCreateBottomSheet,
-        backgroundColor:  Color(0xFF2563EB),
+        backgroundColor: const Color(0xFF2563EB),
         child: const Icon(Icons.add, color: Colors.white),
       ),
       body: SafeArea(
         child: BlocConsumer<AccountingBloc, AccountingState>(
           listener: (context, state) {
-            print('[AccountingView] 🎧 BlocConsumer listener - state type: ${state.runtimeType}');
             if (state is AccountingError) {
-              print('[AccountingView] ❌ Error state: ${state.message}');
               ToastHelper.showError(state.message);
             } else if (state is RecordsLoaded) {
-              print('[AccountingView] ✅ Records loaded: ${state.records.length} records');
-              ToastHelper.showSuccess('Records updated');
-            } else if (state is LoadingRecords) {
-              print('[AccountingView] ⏳ Loading records...');
+              // Optional toast
             }
           },
           builder: (context, state) {
@@ -415,13 +406,13 @@ class _AccountingViewState extends State<AccountingView> {
                   style: TextStyle(
                     fontSize: responsive.getFontSize(16),
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF1F2937),
+                    color: const Color(0xFF1F2937),
                   ),
                 ),
-                Spacer(),
+                const Spacer(),
                 Icon(
                   _isFiltersExpanded ? Icons.expand_less : Icons.expand_more,
-                  color: Color(0xFF2563EB),
+                  color: const Color(0xFF2563EB),
                 ),
               ],
             ),
@@ -435,7 +426,7 @@ class _AccountingViewState extends State<AccountingView> {
                   decoration: InputDecoration(
                     labelText: 'Status',
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                    contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   ),
                   items: statusOptions
                       .map((s) => DropdownMenuItem(value: s, child: Text(s, style: TextStyle(fontSize: responsive.getFontSize(14)))))
@@ -448,7 +439,7 @@ class _AccountingViewState extends State<AccountingView> {
                   decoration: InputDecoration(
                     labelText: 'Source Type',
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                    contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   ),
                   items: sourceTypeOptions
                       .map((t) => DropdownMenuItem(value: t, child: Text(t, style: TextStyle(fontSize: responsive.getFontSize(14)))))
@@ -461,7 +452,7 @@ class _AccountingViewState extends State<AccountingView> {
                   decoration: InputDecoration(
                     labelText: 'Select Project',
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                    contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   ),
                   items: [
                     DropdownMenuItem(value: null, child: Text('All Projects', style: TextStyle(fontSize: responsive.getFontSize(14)))),
@@ -479,7 +470,7 @@ class _AccountingViewState extends State<AccountingView> {
                     labelText: 'Search Records',
                     prefixIcon: const Icon(Icons.search),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                    contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   ),
                   style: TextStyle(fontSize: responsive.getFontSize(14)),
                 ),
@@ -489,8 +480,8 @@ class _AccountingViewState extends State<AccountingView> {
                   child: ElevatedButton(
                     onPressed: _applyFilters,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Color(0xFF2563EB),
-                      padding: EdgeInsets.symmetric(vertical: 12),
+                      backgroundColor: const Color(0xFF2563EB),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
                       ),
@@ -525,7 +516,7 @@ class _AccountingViewState extends State<AccountingView> {
         'title': 'Expense Transactions',
         'icon': Icons.payment,
         'color': Colors.orange,
-        'options': ['Expense', 'Bills', 'Vendor Payments'],
+        'options': ['Expense', 'Bills', 'Design Bills', 'Vendor Payments'],
       },
       {
         'title': 'Office Records',
@@ -576,7 +567,7 @@ class _AccountingViewState extends State<AccountingView> {
                       style: TextStyle(
                         fontSize: responsive.getFontSize(16),
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF1F2937),
+                        color: const Color(0xFF1F2937),
                       ),
                     ),
                   ),
@@ -599,7 +590,7 @@ class _AccountingViewState extends State<AccountingView> {
                               child: Text(
                                 option,
                                 style: TextStyle(
-                                  color: color, 
+                                  color: color,
                                   fontWeight: FontWeight.w500,
                                   fontSize: responsive.getFontSize(12),
                                 ),
@@ -622,17 +613,11 @@ class _AccountingViewState extends State<AccountingView> {
   }
 
   Widget _buildRecordsTable(ResponsiveHelper responsive, AccountingState state) {
-    print('[AccountingView] 📊 _buildRecordsTable called with state: ${state.runtimeType}');
     List<AccountingRecord> records = [];
     if (state is RecordsLoaded) {
       records = state.records;
-      print('[AccountingView] 📋 RecordsLoaded state with ${records.length} records');
-      for (var i = 0; i < records.length; i++) {
-        print('[AccountingView] 📄 Record $i: ${records[i].id} - ${records[i].type} - ${records[i].status} - \$${records[i].amount}');
-      }
-    } else {
-      print('[AccountingView] 📋 State is not RecordsLoaded, records will be empty');
     }
+
     return Container(
       padding: responsive.getCardPadding(),
       decoration: BoxDecoration(
@@ -672,33 +657,57 @@ class _AccountingViewState extends State<AccountingView> {
                         color: const Color(0xFF9CA3AF),
                       ),
                     ),
-                    SizedBox(height: 8),
-                    Text(
-                      'State: ${state.runtimeType}',
-                      style: TextStyle(
-                        fontSize: responsive.getFontSize(12),
-                        color: Colors.red,
-                      ),
-                    ),
                   ],
                 ),
               ),
             )
           else
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: DataTable(
-                columns: const [
-                  DataColumn(label: Text('Type')),
-                  DataColumn(label: Text('Status')),
-                  DataColumn(label: Text('Amount')),
-                  DataColumn(label: Text('Date')),
-                  DataColumn(label: Text('Actions')),
-                ],
-                rows: records.map((record) => DataRow(
-                  cells: [
-                    DataCell(Text(record.type)),
-                    DataCell(
+            _buildRecordsCards(responsive, records),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRecordsCards(ResponsiveHelper responsive, List<AccountingRecord> records) {
+    return ListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: records.length,
+      itemBuilder: (context, index) {
+        final record = records[index];
+        return InkWell(
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => AccountDetailPage(recordId: record.id),
+              ),
+            );
+          },
+          child: Card(
+            elevation: 2,
+            margin: EdgeInsets.only(bottom: responsive.getSpacing(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Padding(
+              padding: EdgeInsets.all(responsive.getSpacing(16)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Type: ${record.type}',
+                          style: TextStyle(
+                            fontSize: responsive.getFontSize(16),
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF1F2937),
+                          ),
+                        ),
+                      ),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
@@ -707,48 +716,131 @@ class _AccountingViewState extends State<AccountingView> {
                         ),
                         child: Text(
                           record.status,
-                          style: const TextStyle(color: Colors.white),
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: responsive.getFontSize(12),
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
+                    ],
+                  ),
+                  SizedBox(height: responsive.getSpacing(12)),
+                  Text(
+                    'Vendor/Customer: ${record.person?['name'] ?? 'Unknown'}',
+                    style: TextStyle(
+                      fontSize: responsive.getFontSize(14),
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF6B7280),
                     ),
-                    DataCell(Text('\$${record.amount.toStringAsFixed(2)}')),
-                    DataCell(Text(DateFormat('dd/MM/yyyy').format(record.date))),
-                    DataCell(
-                      Row(
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.edit),
-                            onPressed: () {
-                              // Implement edit functionality
-                              ToastHelper.showInfo('Edit record');
-                            },
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.delete, color: Colors.red),
-                            onPressed: () {
-                              // Implement delete functionality
-                              ToastHelper.showInfo('Delete record');
-                            },
-                          ),
-                        ],
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  SizedBox(height: responsive.getSpacing(12)),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Amount',
+                              style: TextStyle(
+                                fontSize: responsive.getFontSize(12),
+                                color: const Color(0xFF6B7280),
+                              ),
+                            ),
+                            Text(
+                              '₹${record.amount.toStringAsFixed(2)}',
+                              style: TextStyle(
+                                fontSize: responsive.getFontSize(14),
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF1F2937),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Date',
+                              style: TextStyle(
+                                fontSize: responsive.getFontSize(12),
+                                color: const Color(0xFF6B7280),
+                              ),
+                            ),
+                            Text(
+                              DateFormat('dd/MM/yyyy').format(record.date),
+                              style: TextStyle(
+                                fontSize: responsive.getFontSize(14),
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF1F2937),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: responsive.getSpacing(8)),
+                  if (record.recordNumber != null)
+                    Text(
+                      'Acc.Rec No : ${record.recordNumber}',
+                      style: TextStyle(
+                        fontSize: responsive.getFontSize(12),
+                        color: const Color(0xFF6B7280),
+                      ),
+                    ),
+
+                  if (record.sourceDetails?['deptNumber'] != null) ...[
+                    SizedBox(height: responsive.getSpacing(8)),
+                    Text(
+                      'Dept.Rec No: ${record.sourceDetails!['deptNumber']}',
+                      style: TextStyle(
+                        fontSize: responsive.getFontSize(12),
+                        color: const Color(0xFF6B7280),
                       ),
                     ),
                   ],
-                )).toList(),
+
+                  SizedBox(height: responsive.getSpacing(12)),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      IconButton(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => AccountDetailPage(recordId: record.id),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.remove_red_eye, color: Color(0xFF2563EB)),
+                        iconSize: responsive.getIconSize(20),
+                        tooltip: "View Details",
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
-        ],
-      ),
+          ),
+        );
+      },
     );
   }
 
   Color _getStatusColor(String status) {
-    switch (status) {
-      case 'Pending':
+    switch (status.toLowerCase()) {
+      case 'pending':
         return Colors.orange;
-      case 'Paid':
+      case 'paid':
         return Colors.green;
-      case 'Overdue':
+      case 'overdue':
         return Colors.red;
       default:
         return Colors.grey;

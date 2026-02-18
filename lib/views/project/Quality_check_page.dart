@@ -21,7 +21,11 @@ import 'package:vertical_living/utils/toast_helper.dart';
 import 'package:vertical_living/utils/stage_completion_helper.dart';
 import 'package:vertical_living/widgets/back_button_widget.dart';
 import 'package:vertical_living/widgets/image_gallery_viewer.dart';
+import 'package:vertical_living/widgets/staff_assignment_widget.dart';
+import 'package:vertical_living/widgets/stage_guideline_widget.dart';
+import 'package:vertical_living/services/staff/staff assignment service.dart';
 
+import '../../bloc/project_stage/project_stage_state.dart';
 
 // ---- Main Quality Check Page ----
 class QualityCheckOverviewPage extends StatefulWidget {
@@ -42,14 +46,35 @@ class _QualityCheckOverviewPageState extends State<QualityCheckOverviewPage> {
   bool updating = false;
   bool _submittingComplete = false;
   String? error;
+  String? _assignedStaffId;
+  String? _assignedStaffName;
 
   // Removed installation dependency - quality check is now always accessible
 
   @override
   void initState() {
     super.initState();
-    print('[QualityCheck] Initializing and calling _loadDetails');
+    
     _loadDetails();
+    _loadAssignedStaff();
+  }
+
+  Future<void> _loadAssignedStaff() async {
+    try {
+      final service = StaffAssignmentService();
+      final assignment = await service.getStageAssignment(
+        projectId: widget.project.id,
+        stageName: 'QualityCheckModel',
+      );
+      if (assignment != null && mounted) {
+        setState(() {
+          _assignedStaffId = assignment['staffId'];
+          _assignedStaffName = assignment['staffName'];
+        });
+      }
+    } catch (e) {
+      // Handle error silently
+    }
   }
   
   @override
@@ -74,24 +99,18 @@ class _QualityCheckOverviewPageState extends State<QualityCheckOverviewPage> {
   Future<void> _loadDetails() async {
     setState(() { error = null; loading = true; });
     try {
-      print('[QualityCheck] Fetching details for project ID: ${widget.project.id}');
-      final response = await QualityCheckApi.fetchDetails(widget.project.id);
-      print('[QualityCheck] Raw API response: $response');
-      print('[QualityCheck] Response type: ${response.runtimeType}');
-      print('[QualityCheck] Response keys: ${response?.keys?.toList()}');
       
+      final response = await QualityCheckApi.fetchDetails(widget.project.id);
+
       // Debug specific data sections
       if (response != null) {
-        print('[QualityCheck] Timer data: ${response['timer']}');
-        print('[QualityCheck] Rooms data: ${response['rooms']}');
-        print('[QualityCheck] Form ID: ${response['_id']}');
-        print('[QualityCheck] Wall sections data: ${response['wallSections']}');
+
       }
       
       setState(() { _qcDetails = response; });
-      print('[QualityCheck] State updated with _qcDetails: $_qcDetails');
+      
     } catch (e) {
-      print('[QualityCheck] Error loading details: $e');
+      
       setState(() { error = e.toString(); });
     }
     setState(() { loading = false; });
@@ -161,7 +180,7 @@ class _QualityCheckOverviewPageState extends State<QualityCheckOverviewPage> {
   //   try {
   //     await QualityCheckApi.markCompleted(widget.project.id);
   //     await _loadDetails();
-  //     Navigator.pushReplacement(
+  //     Navigator.push(
   //       context,
   //       MaterialPageRoute(
   //         builder: (context) => CleaningOverviewPage(
@@ -194,7 +213,7 @@ class _QualityCheckOverviewPageState extends State<QualityCheckOverviewPage> {
             child: BackButtonWidget(
               color: const Color(0xFF374151),
               onPressed: () {
-                Navigator.pushReplacement(
+                Navigator.push(
                   context,
                   MaterialPageRoute(
                     builder: (context) => InstallationPage(
@@ -229,27 +248,45 @@ class _QualityCheckOverviewPageState extends State<QualityCheckOverviewPage> {
             ? Center(child: CircularProgressIndicator())
             : error != null
             ? Center(child: Text(error!))
-            : SingleChildScrollView(
-          padding: EdgeInsets.symmetric(vertical: 7, horizontal: isWide ? 24 : 7),
-          child: Column(
+            : RefreshIndicator(
+              onRefresh: _loadDetails,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.symmetric(vertical: 7, horizontal: isWide ? 24 : 7),
+                child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // STAGE ACTIONS AND TIMINGS
               _buildActionButtons(r),
+              SizedBox(height: 8),
+              StaffAssignmentWidget(
+                project: widget.project,
+                organization: widget.organization,
+                userRole: widget.userRole,
+                stageName: 'QualityCheckModel',
+                assignedStaffId: _assignedStaffId,
+                assignedStaffName: _assignedStaffName,
+                onStaffAssigned: (staffId, staffName) {
+                  setState(() {
+                    _assignedStaffId = staffId;
+                    _assignedStaffName = staffName;
+                  });
+                },
+              ),
               SizedBox(height: 8),
               _buildStageTimings(r),
               SizedBox(height: r.space(13)),
               // ROOMS
               Text("Rooms", style: TextStyle(fontWeight: FontWeight.bold, fontSize: r.fs(16))),
               Builder(builder: (context) {
-                print('[QualityCheck] Building rooms card with data: ${_qcDetails?['rooms']}');
+                
                 return _buildRoomsCard(isWide, r);
               }),
               SizedBox(height: r.space(20)),
               Text("Walls SOP Section", style: TextStyle(fontWeight: FontWeight.bold, fontSize: r.fs(16))),
 
               Builder(builder: (context) {
-                print('[QualityCheck] Building wall sections with data: ${_qcDetails?['wallSections']}');
+                
                 return Row(
                   children: [
                     Expanded(child: _wallSectionCard("Admin Section", r)),
@@ -262,99 +299,160 @@ class _QualityCheckOverviewPageState extends State<QualityCheckOverviewPage> {
           ),
         ),
       ),
+      ),
     );
   }
 
   Widget _buildActionButtons(ResponsiveHelper r) {
-    final completed = _qcDetails?['timer']?['completedAt'] != null;
-    print('[QualityCheck] Building action buttons - completed: $completed');
-    print('[QualityCheck] Timer data in action buttons: ${_qcDetails?['timer']}');
-    
-    return Column(
-      children: [
+    return BlocBuilder<ProjectStageBloc, ProjectStageBlocState>(
+      builder: (context, state) {
+        bool isCompleted = false;
+        if (state is ProjectStageLoaded) {
+          isCompleted = state.stageState.QualityCheckCompleted;
+        }
 
-        StageCompletionHelper.buildCompletionButton(
-          context: context,
-          stageIndex: 12,
-          canAccess: _hasAccess(),
-          isLoading: _submittingComplete,
-          onPressed: () async {
-            if (_submittingComplete) return;
-            if (StageCompletionHelper.checkAndShowIfCompleted(context, 12, onNavigateNext: () {
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => CleaningOverviewPage(project: widget.project, organization: widget.organization, userRole: widget.userRole),
+        final completedAt = _qcDetails?['timer']?['completedAt'] != null
+            ? DateTime.parse(_qcDetails!['timer']['completedAt'])
+            : null;
+        final isStageCompleted = completedAt != null;
+
+        return Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: r.getButtonHeight(),
+                    child: ElevatedButton.icon(
+                      onPressed: !_hasAccess()
+                          ? null
+                          : _submittingComplete || loading
+                          ? null
+                          : () async {
+                        if (StageCompletionHelper.checkAndShowIfCompleted(context, 12, onNavigateNext: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => CleaningOverviewPage(project: widget.project, organization: widget.organization, userRole: widget.userRole),
+                            ),
+                          );
+                        })) return;
+
+                        setState(() => _submittingComplete = true);
+                        try {
+                          final result = await QualityCheckApi.markCompleted(widget.project.id);
+                          context.read<ProjectStageBloc>().add(CompleteStage(widget.project.id, 12));
+                          ToastHelper.showSuccess('Quality Check stage completed');
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => CleaningOverviewPage(project: widget.project, organization: widget.organization, userRole: widget.userRole),
+                            ),
+                          );
+                        } catch (e) {
+                          ToastHelper.showError('Failed to complete stage');
+                        } finally {
+                          setState(() => _submittingComplete = false);
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: isStageCompleted
+                            ? const Color(0xFF059669)
+                            : !_hasAccess()
+                            ? const Color(0xFFD1D5DB)
+                            : const Color(0xFF10B981),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
+                      ),
+                      icon: _submittingComplete
+                          ? SizedBox(
+                        width: r.getIconSize(18),
+                        height: r.getIconSize(18),
+                        child: const CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                          : Icon(
+                        isStageCompleted ? Icons.check_circle : Icons.check_circle_outline,
+                        size: r.getIconSize(20),
+                      ),
+                      label: Text(
+                        _submittingComplete
+                            ? 'Processing...'
+                            : loading
+                            ? 'Loading...'
+                            : isStageCompleted
+                            ? 'Completed'
+                            : 'Mark Complete',
+                        style: TextStyle(fontSize: r.getFontSize(14), fontWeight: FontWeight.w600, color: Colors.white),
+                      ),
+                    ),
+                  ),
                 ),
-              );
-            })) return;
-
-            setState(() => _submittingComplete = true);
-
-            try {
-              print('✅ Completing stage for project: ${widget.project.id}');
-              final result = await QualityCheckApi.markCompleted(widget.project.id);
-              print('✅ Stage completion result: $result');
-              context.read<ProjectStageBloc>().add(CompleteStage(widget.project.id, 12));
-              ToastHelper.showSuccess('Quality Check stage completed');
-
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => CleaningOverviewPage(project: widget.project, organization: widget.organization, userRole: widget.userRole),
+                SizedBox(width: r.getSpacing(12)),
+                Expanded(
+                  child: SizedBox(
+                    height: r.getButtonHeight(),
+                    child: ElevatedButton.icon(
+                      onPressed: _hasAccess() ? () {
+                        context.read<ProjectStageBloc>().add(ResetStage(widget.project.id, 12));
+                        ToastHelper.showSuccess('Quality Check stage reset');
+                      } : null,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _hasAccess() ? const Color(0xFFDC2626) : const Color(0xFFD1D5DB),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
+                      ),
+                      icon: Icon(Icons.restart_alt, size: r.getIconSize(20)),
+                      label: Text('Reset Stage', style: TextStyle(fontSize: r.getFontSize(14), fontWeight: FontWeight.w600, color: Colors.white)),
+                    ),
+                  ),
                 ),
-              );
-            } catch (e) {
-              ToastHelper.showError('Failed to complete stage');
-            } finally {
-              setState(() => _submittingComplete = false);
-            }
-          },
-          height: r.getButtonHeight(),
-          fontSize: r.getFontSize(16),
-          iconSize: r.getIconSize(20),
-        ),
-        SizedBox(height: r.getSpacing(12)),
-        SizedBox(
-          width: double.infinity,
-          height: r.getButtonHeight(),
-          child: ElevatedButton.icon(
-            onPressed: _hasAccess() ? () {
-              context.read<ProjectStageBloc>().add(ResetStage(widget.project.id, 12));
-              ToastHelper.showSuccess('Quality Check stage reset');
-            } : null,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _hasAccess() ? const Color(0xFFDC2626) : const Color(0xFFD1D5DB),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              elevation: 0,
+              ],
             ),
-            icon: Icon(Icons.restart_alt, size: r.getIconSize(20)),
-            label: Text('Reset Stage', style: TextStyle(fontSize: r.getFontSize(16), fontWeight: FontWeight.w600, color: Colors.white)),
-          ),
-        ),
-        SizedBox(height: r.getSpacing(12)),
-        SizedBox(
-          width: double.infinity,
-          height: r.getButtonHeight(),
-          child: ElevatedButton.icon(
-            onPressed: _hasAccess() ? () => ToastHelper.showSuccess('Document shared') : null,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _hasAccess()? const Color(0xFF10B981) : const Color(0xFFD1D5DB),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              elevation: 0,
+            SizedBox(height: r.getSpacing(12)),
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: r.getButtonHeight(),
+                    child: ElevatedButton.icon(
+                      onPressed: _hasAccess() ? () => ToastHelper.showSuccess('Will Update Soon..') : null,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _hasAccess() ? const Color(0xFF10B981) : const Color(0xFFD1D5DB),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
+                      ),
+                      icon: Icon(Icons.share, size: r.getIconSize(20)),
+                      label: Text('Share Doc', style: TextStyle(fontSize: r.getFontSize(14), fontWeight: FontWeight.w600, color: Colors.white)),
+                    ),
+                  ),
+                ),
+                SizedBox(width: r.getSpacing(12)),
+                Expanded(
+                  child: SizedBox(
+                    height: r.getButtonHeight(),
+                    child: ElevatedButton.icon(
+                      onPressed: _hasAccess() ? () => _showGuidelinesDialog() : null,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _hasAccess() ? const Color(0xFF7C3AED) : const Color(0xFFD1D5DB),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
+                      ),
+                      icon: Icon(Icons.help_outline, size: r.getIconSize(20)),
+                      label: Text('Guidelines', style: TextStyle(fontSize: r.getFontSize(14), fontWeight: FontWeight.w600, color: Colors.white)),
+                    ),
+                  ),
+                ),
+              ],
             ),
-            icon: Icon(Icons.share, size: r.getIconSize(20)),
-            label: Text('Share Doc', style: TextStyle(fontSize: r.getFontSize(16), fontWeight: FontWeight.w600, color: Colors.white)),
-          ),
-        ),
-      ],
+          ],
+        );
+      },
     );
   }
 
   Widget _buildStageTimings(ResponsiveHelper r) {
     final timer = _qcDetails?['timer'] ?? {};
-    print('[QualityCheck] Building stage timings with timer: $timer');
-    
+
     return Card(
       child: Padding(
         padding: EdgeInsets.all(16),
@@ -469,15 +567,11 @@ class _QualityCheckOverviewPageState extends State<QualityCheckOverviewPage> {
     );
   }
 
-
   Widget _wallSectionCard(String title, ResponsiveHelper r) {
     final wallSections = _qcDetails?['wallSections'] ?? {};
     final sectionKey = title.toLowerCase().contains('admin') ? 'admin' : 'worker';
     final sectionData = wallSections[sectionKey] ?? {};
-    
-    print('[QualityCheck] Building wall section "$title" with key "$sectionKey"');
-    print('[QualityCheck] Section data: $sectionData');
-    
+
     return Card(
       child: Padding(
         padding: EdgeInsets.all(16),
@@ -490,7 +584,7 @@ class _QualityCheckOverviewPageState extends State<QualityCheckOverviewPage> {
               Text('No data available')
             else
               ...sectionData.entries.map<Widget>((entry) {
-                print('[QualityCheck] Processing section entry: ${entry.key} = ${entry.value}');
+                
                 return Padding(
                   padding: EdgeInsets.symmetric(vertical: 2),
                   child: Text('${entry.key}: ${entry.value}'),
@@ -498,6 +592,29 @@ class _QualityCheckOverviewPageState extends State<QualityCheckOverviewPage> {
               }).toList(),
           ],
         ),
+      ),
+    );
+  }
+
+  void _showGuidelinesDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Stage Guidelines'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: StageGuidelineWidget(
+            organizationId: widget.organization.id,
+            stageName: 'qualitycheck',
+            onGuidelinesUpdated: () {},
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
       ),
     );
   }
@@ -539,8 +656,7 @@ class _RoomQualityCheckPageState extends State<RoomQualityCheckPage> {
     setState(() {loading = true; error = null;});
     try {
       final response = await QualityCheckApi.fetchDetails(widget.projectId);
-      print('Full API response: $response');
-      
+
       if (response != null && response['rooms'] != null) {
         final rooms = response['rooms'] as List;
         room = rooms.firstWhere((r) => r['roomName'] == widget.roomName, orElse: () => {'tasks': []});
@@ -549,12 +665,10 @@ class _RoomQualityCheckPageState extends State<RoomQualityCheckPage> {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error in loading itmes')));
         room = response;
       }
-      
-      print('Fetched room data: ${room?['tasks']?.length} tasks');
-      print('Updated room tasks: ${room?['tasks']?.map((t) => '${t['workName']}: ${t['upload'] != null ? 'has upload' : 'no upload'}').toList()}');
+
     } catch (e) {
       error = e.toString();
-      print('Fetch error: $e');
+      
     }
     setState(() {loading = false;});
   }
@@ -571,11 +685,11 @@ class _RoomQualityCheckPageState extends State<RoomQualityCheckPage> {
   Future<void> _editItem(int i, Map<String, dynamic> payload) async {
     try {
       final item = items[i];
-      print('Editing item ${item['_id']} with payload: ${payload.keys.toList()}');
+      
       final result = await QualityCheckApi.editItem(
         projectId: widget.projectId, roomName: widget.roomName, itemId: item['_id'], payload: payload,
       );
-      print('Edit API result: ${result?.keys?.toList()}');
+      
       setState(() {
         editIndex = null;
         editImagePaths.remove(i); // Clear stored image path
@@ -586,22 +700,22 @@ class _RoomQualityCheckPageState extends State<RoomQualityCheckPage> {
         final rooms = result['rooms'] as List;
         final updatedRoom = rooms.firstWhere((r) => r['roomName'] == widget.roomName, orElse: () => null);
         if (updatedRoom != null) {
-          print('Using updated room data from edit result');
+          
           setState(() {
             room = updatedRoom;
           });
         } else {
-          print('Room not found in edit result, fetching...');
+          
           await fetch();
         }
       } else {
-        print('Edit result does not contain rooms, fetching...');
+        
         await fetch();
-        print('After fetch - room has ${room?['tasks']?.length} tasks');
+        
       }
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Task updated successfully')));
     } catch (e) {
-      print('Edit error: $e');
+      
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
@@ -649,36 +763,33 @@ class _RoomQualityCheckPageState extends State<RoomQualityCheckPage> {
                       ),
                       ElevatedButton.icon(
                         onPressed: () async {
-                          print('Upload button clicked - starting image picker');
+                          
                           try {
                             final ImagePicker picker = ImagePicker();
-                            print('ImagePicker initialized');
-                            
+
                             final XFile? image = await picker.pickImage(
                               source: ImageSource.gallery,
                               maxWidth: 1024,
                               maxHeight: 1024,
                               imageQuality: 80,
                             );
-                            
-                            print('Image picker result: ${image?.path}');
-                            
+
                             if (image != null) {
                               setDialogState(() {
                                 selectedImagePaths = [image.path];
                               });
-                              print('Image selected: ${image.path}');
+                              
                               scaffoldMessenger.showSnackBar(
                                 SnackBar(content: Text('Image selected: ${image.name}'))
                               );
                             } else {
-                              print('No image selected');
+                              
                               scaffoldMessenger.showSnackBar(
                                 SnackBar(content: Text('No image selected'))
                               );
                             }
                           } catch (e) {
-                            print('Image picker error: $e');
+                            
                             scaffoldMessenger.showSnackBar(
                               SnackBar(content: Text('Error selecting image: $e'))
                             );
@@ -709,9 +820,7 @@ class _RoomQualityCheckPageState extends State<RoomQualityCheckPage> {
                   if (selectedImagePaths.isNotEmpty) {
                     payload['file'] = selectedImagePaths.first;
                   }
-                  
-                  print('Adding task with payload: $payload');
-                  print('Selected image paths: $selectedImagePaths');
+
                   Navigator.pop(ctx);
                   
                   try {
@@ -729,35 +838,31 @@ class _RoomQualityCheckPageState extends State<RoomQualityCheckPage> {
                           selectedImagePaths.first,
                           filename: selectedImagePaths.first.split('/').last,
                         );
-                        print('File converted to MultipartFile: ${selectedImagePaths.first.split('/').last}');
+                        
                       } else {
-                        print('File does not exist: ${selectedImagePaths.first}');
+                        
                       }
                     }
-                    
-                    print('Final API payload keys: ${apiPayload.keys.toList()}');
-                    print('Has file: ${apiPayload.containsKey('file')}');
-                    
+
                     final result = await QualityCheckApi.addItem(
                       projectId: widget.projectId,
                       roomName: widget.roomName,
                       payload: apiPayload,
                     );
-                    print('Add item API result: $result');
-                    
+
                     // Use the result directly since it contains the updated room data
                     if (result != null && result['roomName'] == widget.roomName) {
                       setState(() {
                         room = result;
                       });
-                      print('Updated room data from API result: ${result['tasks']?.length} tasks');
+                      
                     } else {
                       await fetch();
-                      print('Fetched updated room data after adding item');
+                      
                     }
                     scaffoldMessenger.showSnackBar(SnackBar(content: Text('Task added successfully')));
                   } catch (e) {
-                    print('Error adding task: $e');
+                    
                     scaffoldMessenger.showSnackBar(SnackBar(content: Text(e.toString())));
                   }
                 },
@@ -786,9 +891,11 @@ class _RoomQualityCheckPageState extends State<RoomQualityCheckPage> {
       ),
       body: loading
           ? Center(child: CircularProgressIndicator())
-          :SingleChildScrollView(
-        padding: EdgeInsets.symmetric(horizontal: isWide ? 20 : 5, vertical: 13),
-        child: Column(
+          : RefreshIndicator(
+            onRefresh: fetch,
+            child: SingleChildScrollView(
+              padding: EdgeInsets.symmetric(horizontal: isWide ? 20 : 5, vertical: 13),
+              child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SingleChildScrollView(
@@ -846,6 +953,7 @@ class _RoomQualityCheckPageState extends State<RoomQualityCheckPage> {
           ],
         ),
       ),
+    ),
     );
   }
 
@@ -990,12 +1098,12 @@ class _RoomQualityCheckPageState extends State<RoomQualityCheckPage> {
                               setState(() {
                                 editImagePaths[i] = image.path;
                               });
-                              print('Edit row - Image selected: ${image.path}');
+                              
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(content: Text('Image selected: ${image.name}'))
                               );
                             } else {
-                              print('Edit row - No image selected');
+                              
                             }
                           } catch (e) {
                             ScaffoldMessenger.of(context).showSnackBar(
@@ -1036,15 +1144,14 @@ class _RoomQualityCheckPageState extends State<RoomQualityCheckPage> {
                                 currentImagePath,
                                 filename: currentImagePath.split('/').last,
                               );
-                              print('Added MultipartFile to edit payload: ${currentImagePath.split('/').last}');
+                              
                             } else {
-                              print('File does not exist: $currentImagePath');
+                              
                             }
                           } else {
-                            print('No new image selected for edit (currentImagePath: $currentImagePath)');
+                            
                           }
-                          
-                          print('Edit payload has file: ${payload.containsKey('file')}');
+
                           await _editItem(i, payload);
                         },
                         child: Text("Save", style: TextStyle(fontSize: r.getFontSize(11), color: Colors.white)),

@@ -9,7 +9,7 @@ class NetworkHelper {
       return result.isNotEmpty && result[0].rawAddress.isNotEmpty;
     } catch (e) {
       if (kDebugMode) {
-        print('❌ Cannot resolve S3 hostname: $e');
+        
       }
       return false;
     }
@@ -22,7 +22,7 @@ class NetworkHelper {
       return result.isNotEmpty && result[0].rawAddress.isNotEmpty;
     } catch (e) {
       if (kDebugMode) {
-        print('❌ No internet connection: $e');
+        
       }
       return false;
     }
@@ -63,7 +63,7 @@ class NetworkHelper {
         client.close();
       } catch (e) {
         if (kDebugMode) {
-          print('❌ Failed to access image with base URL: $baseUrls');
+          
         }
         continue;
       }

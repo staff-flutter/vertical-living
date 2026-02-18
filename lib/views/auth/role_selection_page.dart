@@ -4,7 +4,6 @@ import 'package:vertical_living/models/user_role.dart';
 import 'package:vertical_living/utiils/responsive_helper.dart';
 import 'admin_login_page.dart';
 
-
 class RoleSelectionPage extends StatefulWidget {
   const RoleSelectionPage({Key? key}) : super(key: key);
 

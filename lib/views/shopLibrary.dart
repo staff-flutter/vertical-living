@@ -55,7 +55,7 @@ class _ShopLibraryPageState extends State<ShopLibraryPage> {
     });
     final response = await ShopLibraryService.getShops(organizationId: widget.organizationId);
     if (response.success) {
-      print(response.data); // See what you get here
+       // See what you get here
       final shopsData = response.data?['data'] as List<dynamic>? ?? [];
       setState(() {
         _shops = shopsData.map((e) => Map<String, dynamic>.from(e)).toList();
@@ -69,7 +69,6 @@ class _ShopLibraryPageState extends State<ShopLibraryPage> {
       _loading = false;
     });
   }
-
 
   Future<void> _showAddShopDialog() async {
     final shopNameController = TextEditingController();

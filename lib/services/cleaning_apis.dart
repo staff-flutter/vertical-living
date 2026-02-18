@@ -6,7 +6,7 @@ class CleaningApi {
     // Ensure ApiService is initialized
     final dioInstance = ApiService.dio;
     if (dioInstance.options.baseUrl.isEmpty) {
-      print('[CleaningApi] WARNING: Base URL is empty, reinitializing...');
+      
       // Fallback initialization
       dioInstance.options.baseUrl = 'https://houseofram.in';
     }
@@ -26,31 +26,27 @@ class CleaningApi {
   // 1. Get all cleaning details
   static Future<Map<String, dynamic>> getProjectCleaning(String projectId) async {
     try {
-      print('[CleaningApi] Base URL: ${dio.options.baseUrl}');
-      print('[CleaningApi] Calling GET /api/cleaning/$projectId');
+
       final res = await dio.get('/api/cleaning/$projectId');
-      print('[CleaningApi] Response status: ${res.statusCode}');
-      print('[CleaningApi] Response data keys: ${res.data?.keys?.toList()}');
+
       final data = res.data['data'];
-      print('[CleaningApi] Extracted data keys: ${data?.keys?.toList()}');
+      
       return data;
     } catch (e) {
-      print('[CleaningApi] Error in getProjectCleaning: $e');
+      
       throw _parseError(e);
     }
   }
 
-
   // 2. Get single room details
   static Future<Map<String, dynamic>> getRoom(String projectId, String roomId) async {
     try {
-      print('[CleaningApi] Calling GET /api/cleaning/$projectId/$roomId');
+      
       final res = await dio.get('/api/cleaning/$projectId/$roomId');
-      print('[CleaningApi] Room response status: ${res.statusCode}');
-      print('[CleaningApi] Room response data keys: ${res.data?.keys?.toList()}');
+
       return res.data['data'];
     } catch (e) {
-      print('[CleaningApi] Error in getRoom: $e');
+      
       throw _parseError(e);
     }
   }
@@ -100,11 +96,11 @@ class CleaningApi {
   // 8. Mark cleaning and sanitation as completed
   static Future<void> markCompleted(String projectId) async {
     try {
-      print('[CleaningApi] Calling PUT /api/cleaning/completionstatus/$projectId');
+      
       final res = await dio.put('/api/cleaning/completionstatus/$projectId');
-      print('[CleaningApi] Mark completed response status: ${res.statusCode}');
+      
     } catch (e) {
-      print('[CleaningApi] Error in markCompleted: $e');
+      
       throw _parseError(e);
     }
   }

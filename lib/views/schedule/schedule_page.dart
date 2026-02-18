@@ -98,9 +98,7 @@ class _ScheduleApprovalPageState extends State<ScheduleApprovalPage> {
   }
 
   Future<void> _updateDueDate() async {
-    print('📅 SchedulePage: _updateDueDate called');
-    print('🔐 SchedulePage: Can update due date: ${_canUpdateDueDate()}');
-    
+
     if (!_canUpdateDueDate()) {
       ToastHelper.showError('You do not have permission to update due date');
       return;
@@ -114,21 +112,18 @@ class _ScheduleApprovalPageState extends State<ScheduleApprovalPage> {
     );
 
     if (selectedDate != null) {
-      print('📅 SchedulePage: Selected date: $selectedDate');
-      print('📅 SchedulePage: ISO string: ${selectedDate.toIso8601String()}');
-      print('📅 SchedulePage: Project ID: ${widget.project!.id}');
-      
+
       setState(() => _loading = true);
       try {
         await PaymentConfirmationService.updateDueDate(
           widget.project!.id, 
           selectedDate.toIso8601String()
         );
-        print('✅ SchedulePage: Due date updated successfully');
+        
         ToastHelper.showSuccess('Due date updated successfully');
         await _loadScheduleData();
       } catch (e) {
-        print('❌ SchedulePage: Update due date failed: $e');
+        
         setState(() => _loading = false);
         String errorMessage = 'Failed to update due date';
         if (e.toString().contains('permission')) {
@@ -453,5 +448,4 @@ class _ScheduleApprovalPageState extends State<ScheduleApprovalPage> {
     );
   }
 }
-
 

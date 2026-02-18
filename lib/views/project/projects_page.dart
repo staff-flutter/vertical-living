@@ -82,8 +82,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
 
     return BlocProvider(
       create: (context) => ProjectStageBloc(),
-      child: WillPopScope(
-        onWillPop: () async => false,
+      child: SafeArea(
         child: Scaffold(
         backgroundColor: Colors.white,
         appBar: AppBar(
@@ -94,7 +93,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
             child: BackButtonWidget(
               color: const Color(0xFF1F2937),
               onPressed: () {
-                Navigator.pushReplacement(
+                Navigator.push(
                   context,
                   MaterialPageRoute(
                     builder: (context) => OrganizationDetailsPage(
@@ -200,7 +199,8 @@ class _ProjectsPageState extends State<ProjectsPage> {
         ),
         ),
       ),
-    ));
+      ),
+    );
   }
 
   Widget _buildEmptyState(ResponsiveHelper responsive) {
@@ -581,14 +581,10 @@ class _ProjectsPageState extends State<ProjectsPage> {
   }
   
   Widget _getNextIncompleteStage(dynamic stageState, Project project) {
-    print('Stage State Debug:');
-    print('Prerequisites: ${stageState.prerequisitesCompleted}');
-    print('Client Requirements: ${stageState.clientRequirementsCompleted}');
-    print('Site Measurement: ${stageState.siteMeasurementCompleted}');
-    
+
     // Stage 1: Prerequisites
     if (!stageState.prerequisitesCompleted) {
-      print('Navigating to Prerequisites (Stage 1)');
+      
       return ProjectPrerequisitesPage(
         project: project,
         organization: widget.organization,
@@ -598,7 +594,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
     
     // Stage 2: Client Requirements
     if (!stageState.clientRequirementsCompleted) {
-      print('Navigating to Client Requirements (Stage 2)');
+      
       return ClientRequirementPage(
         project: project,
         organization: widget.organization,
@@ -609,7 +605,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
     
     // Stage 3: Site Measurement
     if (!stageState.siteMeasurementCompleted) {
-      print('Navigating to Site Measurement (Stage 3)');
+      
       return SiteMeasurementPage(
         project: project,
         organization: widget.organization,
@@ -630,8 +626,8 @@ class _ProjectsPageState extends State<ProjectsPage> {
     
     // Stage 5: Work Schedule
     if (!stageState.workScheduleCompleted) {
-      // print('=== Navigating to WorkSchedule ===');
-      // print('Organization staff: ${widget.organization.staff}');
+      // 
+      // 
       // final projectWithStaff = Project(
       //   id: project.id,
       //   name: project.name,
@@ -650,8 +646,8 @@ class _ProjectsPageState extends State<ProjectsPage> {
       //   completionPercentage: project.completionPercentage,
       //
       // );
-      // print('Project with staff: ${projectWithStaff.staffList}');
-      // print('=================================');
+      // 
+      // 
       return WorkScheduleOverviewPage(
         project: project,
         organization: widget.organization,

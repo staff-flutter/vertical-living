@@ -1,7 +1,6 @@
 import 'package:dio/dio.dart';
 import '../core/api_service_auth.dart';
 
-
 class StageResetService {
   static Dio get _dio => ApiService.dio;
 
@@ -10,14 +9,12 @@ class StageResetService {
     required String projectId,
   }) async {
     try {
-      print('🔄 Resetting Requirement Form for project: $projectId');
+      
       final response = await _dio.put('/api/stage1/requirementform/$projectId');
-      print('✅ Reset Response: ${response.statusCode} - ${response.data}');
+      
       return ApiResponse.fromJson(response.data, response.statusCode!);
     } on DioException catch (e) {
-      print('❌ Reset Requirement Form Error: ${e.response?.statusCode}');
-      print('❌ Error Data: ${e.response?.data}');
-      print('❌ Error Message: ${e.message}');
+
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
@@ -31,14 +28,12 @@ class StageResetService {
     required String projectId,
   }) async {
     try {
-      print('🔄 Resetting Site Measurement for project: $projectId');
+      
       final response = await _dio.put('/api/stage2/sitemeasurement/$projectId');
-      print('✅ Reset Response: ${response.statusCode} - ${response.data}');
+      
       return ApiResponse.fromJson(response.data, response.statusCode!);
     } on DioException catch (e) {
-      print('❌ Reset Site Measurement Error: ${e.response?.statusCode}');
-      print('❌ Error Data: ${e.response?.data}');
-      print('❌ Error Message: ${e.message}');
+
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
@@ -52,14 +47,12 @@ class StageResetService {
     required String projectId,
   }) async {
     try {
-      print('🔄 Resetting Sample Design for project: $projectId');
+      
       final response = await _dio.put('/api/stage3/sampledesign/$projectId');
-      print('✅ Reset Response: ${response.statusCode} - ${response.data}');
+      
       return ApiResponse.fromJson(response.data, response.statusCode!);
     } on DioException catch (e) {
-      print('❌ Reset Sample Design Error: ${e.response?.statusCode}');
-      print('❌ Error Data: ${e.response?.data}');
-      print('❌ Error Message: ${e.message}');
+
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,

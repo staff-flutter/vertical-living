@@ -36,10 +36,6 @@ class SiteMeasurementsDisplay extends StatelessWidget {
     final responsive = ResponsiveHelper(context);
 
     // Debug: Log the received data structure
-    print('=== SiteMeasurementsDisplay Debug ===');
-    print('siteMeasurements type: ${siteMeasurements.runtimeType}');
-    print('siteMeasurements keys: ${siteMeasurements.keys}');
-    print('siteMeasurements: $siteMeasurements');
 
     // Extract siteDetails from the nested structure with safety checks
     Map<String, dynamic> siteDetails;
@@ -55,11 +51,6 @@ class SiteMeasurementsDisplay extends StatelessWidget {
       // Fallback for unexpected data types
       siteDetails = {};
     }
-
-    print('siteDetails type: ${siteDetails.runtimeType}');
-    print('siteDetails keys: ${siteDetails.keys}');
-    print('siteDetails: $siteDetails');
-    print('======================================');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

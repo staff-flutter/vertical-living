@@ -10,7 +10,6 @@ import 'package:vertical_living/utils/toast_helper.dart';
 
 import '../../services/procurement/procurement_apis.dart';
 
-
 class ProcurementListPage extends StatefulWidget {
   final Organization organization;
   final UserRole userRole;

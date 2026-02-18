@@ -76,11 +76,9 @@ class _ProjectDeliveryPageState extends State<ProjectDeliveryPage> {
       
       _cleaningDetails = results[0];
       _qualityCheckDetails = results[1];
-      
-      print('[ProjectDelivery] Cleaning status: ${_cleaningDetails?['status']}');
-      print('[ProjectDelivery] Quality check status: ${_qualityCheckDetails?['status']}');
+
     } catch (e) {
-      print('[ProjectDelivery] Failed to load statuses: $e');
+      
       _cleaningDetails = {};
       _qualityCheckDetails = {};
     }
@@ -171,14 +169,14 @@ class _ProjectDeliveryPageState extends State<ProjectDeliveryPage> {
             r,
             Icons.play_circle,
             'Started On',
-            startedAt != null ? fmt(startedAt) : 'Not Started',
+            startedAt != null ? fmt(startedAt) : 'In Progress',
             0xFF3B82F6,
           ),
           _stageRow(
             r,
             Icons.check_circle,
             'Completed On',
-            completedAt != null ? fmt(completedAt) : 'Not Available',
+            completedAt != null ? fmt(completedAt) : 'In Progress',
             0xFF10B981,
           ),
           _stageRow(
@@ -612,8 +610,6 @@ class _ProjectDeliveryPageState extends State<ProjectDeliveryPage> {
     );
   }
 
-
-
   Widget _filesCard(
       String title,
       List files,
@@ -779,7 +775,7 @@ class _ProjectDeliveryPageState extends State<ProjectDeliveryPage> {
             icon: Icon(Icons.arrow_back,
                 color: const Color(0xFF374151),
                 size: responsive.getIconSize(22)),
-            onPressed: () => Navigator.pushReplacement(
+            onPressed: () => Navigator.push(
               context,
               MaterialPageRoute(
                 builder: (_) => CleaningOverviewPage(
@@ -1082,7 +1078,7 @@ class _ProjectDeliveryPageState extends State<ProjectDeliveryPage> {
                     height: r.getButtonHeight(),
                     child: ElevatedButton.icon(
                       onPressed: () {
-                        Navigator.pushReplacement(
+                        Navigator.push(
                           context,
                           MaterialPageRoute(
                             builder: (context) => CleaningOverviewPage(

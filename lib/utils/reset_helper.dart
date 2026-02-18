@@ -53,7 +53,7 @@ class ResetHelper {
       );
       
       if (!deleteResult.success) {
-        print('⚠️ Delete site measurement data failed: ${deleteResult.message}');
+        
       }
       
       // Then call reset stage API

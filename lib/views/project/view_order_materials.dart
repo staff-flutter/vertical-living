@@ -51,7 +51,7 @@ class OrderMaterialsPage extends StatelessWidget {
                     padding: EdgeInsets.symmetric(horizontal: isWide ? 20 : 12),
                     child: ElevatedButton.icon(
                       icon: Icon(Icons.picture_as_pdf, size: isWide ? 20 : 16),
-                      label: Text('Generate PDF', style: TextStyle(fontSize: isWide ? 17 : 14)),
+                      label: Text('Generate PDF', style: TextStyle(fontSize: isWide ? 17 : 14,color:Colors.white)),
                       onPressed: () async {
                         try {
                           final result = await PublicOrderMaterialService(ApiService.dio).generatePdfLink(
@@ -136,7 +136,7 @@ class OrderMaterialsPage extends StatelessWidget {
                 ),
                 InkWell(
                   onTap: () {
-                    print('ProjectId from parent: $projectId');
+                    
                     _showShopEditDialog(
                       context: context,
                       projectId: projectId,
@@ -226,7 +226,7 @@ class _MaterialOrderTableWidgetState extends State<MaterialOrderTableWidget> {
       final result = await api.getPublicSubitems(widget.projectId);
       rows = result ?? [];
     } catch (e) {
-      print('Error fetching rows: $e');
+      
       rows = [];
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Failed to load materials: ${e.toString()}')),
@@ -245,7 +245,7 @@ class _MaterialOrderTableWidgetState extends State<MaterialOrderTableWidget> {
         quantity: int.tryParse(addQtyController.text) ?? 1,
         unit: addUnit!,
       );
-      print('Add result: $result');
+      
       addMaterial = null;
       addUnit = null;
       addQtyController.text = '1';
@@ -254,7 +254,7 @@ class _MaterialOrderTableWidgetState extends State<MaterialOrderTableWidget> {
         SnackBar(content: Text('Material added successfully')),
       );
     } catch (e) {
-      print('Error adding material: $e');
+      
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Failed to add material: ${e.toString()}')),
       );
@@ -424,7 +424,7 @@ class _MaterialOrderTableWidgetState extends State<MaterialOrderTableWidget> {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             padding: EdgeInsets.symmetric(horizontal: isWide ? 12 : 6, vertical: isWide ? 8 : 4),
           ),
-          child: Text('Add', style: TextStyle(fontWeight: FontWeight.bold, fontSize: isWide ? 14 : 12)),
+          child: Text('Add', style: TextStyle(fontWeight: FontWeight.bold, fontSize: isWide ? 14 : 12,color:Colors.white)),
         ),
       ),
     ],
@@ -469,10 +469,11 @@ class _MaterialOrderTableWidgetState extends State<MaterialOrderTableWidget> {
         child: DropdownButtonFormField<String>(
           value: editMaterial,
           isExpanded: true,
-          items: materialOptions.map((n) => DropdownMenuItem(value: n, child: Text(n))).toList(),
+          dropdownColor: Colors.white,
+          items: materialOptions.map((n) => DropdownMenuItem(value: n, child: Text(n,style:TextStyle(color:Colors.black)))).toList(),
           onChanged: (v) => setState(() => editMaterial = v),
           decoration: InputDecoration(border: OutlineInputBorder(), isDense: true, contentPadding: EdgeInsets.symmetric(vertical: 8, horizontal: 8)),
-          style: font(13),
+          style: TextStyle(color: Colors.black, fontSize: isWide ? 15 : 13),
         ),
       ),
       Expanded(
@@ -487,10 +488,11 @@ class _MaterialOrderTableWidgetState extends State<MaterialOrderTableWidget> {
         child: DropdownButtonFormField<String>(
           value: editUnit,
           isExpanded: true,
-          items: unitOptions.map((u) => DropdownMenuItem(value: u, child: Text(u))).toList(),
+          dropdownColor: Colors.white,
+          items: unitOptions.map((u) => DropdownMenuItem(value: u, child: Text(u,style:TextStyle(color:Colors.black)))).toList(),
           onChanged: (v) => setState(() => editUnit = v),
           decoration: InputDecoration(border: OutlineInputBorder(), isDense: true, contentPadding: EdgeInsets.symmetric(vertical: 8, horizontal: 8)),
-          style: font(13),
+          style: TextStyle(color: Colors.black, fontSize: isWide ? 15 : 13),
         ),
       ),
       Expanded(
@@ -566,33 +568,50 @@ class _MaterialOrderTableWidgetState extends State<MaterialOrderTableWidget> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Row(
-                    children: [
-                      const Icon(Icons.store, color: Color(0xFF2563EB)),
-                      const SizedBox(width: 8),
-                      Text('Shop Details', style: TextStyle(fontWeight: FontWeight.bold)),
-                      Spacer(),
-                      Text('Assignee:', style: TextStyle(fontSize: 14)),
+                    children: const [
+                      Icon(Icons.store, color: Color(0xFF2563EB)),
                       SizedBox(width: 8),
-                      DropdownButton<Map<String, dynamic>>(
-                        value: selectedShop,
-                        hint: Text('Select shop'),
-                        items: shopList.map<DropdownMenuItem<Map<String, dynamic>>>((s) {
-                          return DropdownMenuItem<Map<String, dynamic>>(
-                            value: s,
-                            child: Text(s['shopName'] ?? ''),
-                          );
-                        }).toList(),
-                        onChanged: (newShop) {
-                          setDialogState(() {
-                            selectedShop = newShop;
-                            if (selectedShop != null) setFields(selectedShop!);
-                          });
-                        },
+                      Text(
+                        'Shop Details',
+                        style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
-                  SizedBox(height: 12),
+
+                  const SizedBox(height: 12),
+
+                  const Text(
+                    'Assignee',
+                    style: TextStyle(fontSize: 14),
+                  ),
+
+                  const SizedBox(height: 8),
+
+                  DropdownButtonFormField<Map<String, dynamic>>(
+                    value: selectedShop,
+                    hint: const Text('Select shop'),
+                    items: shopList
+                        .map<DropdownMenuItem<Map<String, dynamic>>>((s) {
+                      return DropdownMenuItem<Map<String, dynamic>>(
+                        value: s,
+                        child: Text(s['shopName'] ?? ''),
+                      );
+                    }).toList(),
+                    onChanged: (newShop) {
+                      setDialogState(() {
+                        selectedShop = newShop;
+                        if (selectedShop != null) setFields(selectedShop!);
+                      });
+                    },
+                  ),
+                ],
+              ),
+
+                SizedBox(height: 12),
                   TextFormField(
                     controller: shopNameController,
                     decoration: InputDecoration(labelText: 'Shop Name *', prefixIcon: Icon(Icons.store)),
@@ -636,7 +655,7 @@ class _MaterialOrderTableWidgetState extends State<MaterialOrderTableWidget> {
                           label: Text('Save'),
                           onPressed: () async {
                             if (formKey.currentState!.validate() && selectedShop != null) {
-                              print('ProjectId being passed: $projectId');
+                              
                               final updateResponse = await PublicOrderMaterialService(ApiService.dio).updatePublicShop(
                                 projectId: projectId,
                                 shopName: shopNameController.text.trim(),

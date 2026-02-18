@@ -2,7 +2,6 @@ import 'package:dio/dio.dart';
 
 import '../core/api_service_auth.dart';
 
-
 class ExpenseService {
   static final Dio _dio = ApiService.dio;
 
@@ -64,7 +63,9 @@ class ExpenseService {
     String? vendorId,
     String? vendorName,
     String? invoiceNumber,
-    String? dateOfPayment,
+    String? dateOfPayment, // This usually maps to expenseDate or dueDate depending on backend
+    String? expenseDate,
+    String? dueDate,
     double? amount,
     String? paidThrough,
     String? notes,
@@ -75,6 +76,8 @@ class ExpenseService {
       if (vendorName != null) body['vendorName'] = vendorName;
       if (invoiceNumber != null) body['invoiceNumber'] = invoiceNumber;
       if (dateOfPayment != null) body['dateOfPayment'] = dateOfPayment;
+      if (expenseDate != null) body['expenseDate'] = expenseDate;
+      if (dueDate != null) body['dueDate'] = dueDate;
       if (amount != null) body['amount'] = amount;
       if (paidThrough != null) body['paidThrough'] = paidThrough;
       if (notes != null) body['notes'] = notes;
@@ -85,7 +88,7 @@ class ExpenseService {
         options: Options(validateStatus: (status) => status != null && status < 500),
       );
 
-      if (response.statusCode == 200 && response.data['success'] == true) {
+      if (response.statusCode == 200 && (response.data['success'] == true || response.data['ok'] == true)) {
         return ApiResponse<Map<String, dynamic>>(
           success: true,
           statusCode: 200,
@@ -145,8 +148,7 @@ class ExpenseService {
         '/api/department/accounting/expense/getsingle/$id',
         options: Options(validateStatus: (status) => status != null && status < 500),
       );
-
-      if (response.statusCode == 200 && response.data['success'] == true) {
+      if (response.statusCode == 200 && (response.data['ok'] == true || response.data['success'] == true)) {
         return ApiResponse<Map<String, dynamic>>(
           success: true,
           statusCode: 200,
@@ -274,4 +276,37 @@ class ExpenseService {
       );
     }
   }
+  /// POST: Sync expense to payments department
+  static Future<ApiResponse<Map<String, dynamic>>> syncToPayments({
+    required String expenseId,
+  }) async {
+    try {
+      final response = await _dio.post(
+        '/api/department/accounting/expense/synctopayments/$expenseId',
+        options: Options(validateStatus: (status) => status != null && status < 500),
+      );
+
+      if (response.statusCode == 200 && (response.data['ok'] == true || response.data['success'] == true)) {
+        return ApiResponse<Map<String, dynamic>>(
+          success: true,
+          statusCode: 200,
+          message: response.data['message'] ?? 'Expense sent to payment',
+          data: response.data['data'] ?? {},
+        );
+      }
+
+      return ApiResponse(
+        success: false,
+        statusCode: response.statusCode ?? 400,
+        message: response.data['message'] ?? 'Failed to sync expense',
+      );
+    } on DioException catch (e) {
+      return ApiResponse(
+        success: false,
+        statusCode: e.response?.statusCode ?? 0,
+        message: e.response?.data?['message'] ?? e.message ?? 'Failed to sync expense',
+      );
+    }
+  }
 }
+

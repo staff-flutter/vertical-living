@@ -29,20 +29,33 @@ class _OrganizationDetailsPageState extends State<OrganizationDetailsPage> {
   List<Map<String, dynamic>> _ctos = [];
   List<Map<String, dynamic>> _workers = [];
   List<Map<String, dynamic>> _clients = [];
+  
+  DateTime? _lastBackPressed;
+  
+  List<Map<String, dynamic>> _filteredStaffs = [];
+  List<Map<String, dynamic>> _filteredCtos = [];
+  List<Map<String, dynamic>> _filteredWorkers = [];
+  List<Map<String, dynamic>> _filteredClients = [];
+  
+  final TextEditingController _staffSearchController = TextEditingController();
+  final TextEditingController _ctoSearchController = TextEditingController();
+  final TextEditingController _workerSearchController = TextEditingController();
+  final TextEditingController _clientSearchController = TextEditingController();
 
   List<String> get _staffNames {
-    print('=== Getting Staff Names ===');
+    
     final names = _staffs.map((staff) => 
       staff['name'] ?? staff['staffName'] ?? 'Unknown'
     ).cast<String>().toList();
-    print('Staff names: $names');
-    print('==========================');
+
     return names;
   }
 
   @override
   void initState() {
     super.initState();
+    print('📝 OrganizationDetailsPage - initState called');
+    print('🏢 Organization: ${widget.organization.name} (${widget.organization.id})');
     _loadAllData();
   }
 
@@ -54,41 +67,37 @@ class _OrganizationDetailsPageState extends State<OrganizationDetailsPage> {
     bloc.add(RefreshClientsOfOrganization(widget.organization.id));
   }
 
-
+  @override
+  void dispose() {
+    print('🗑️ OrganizationDetailsPage - dispose called');
+    _staffSearchController.dispose();
+    _ctoSearchController.dispose();
+    _workerSearchController.dispose();
+    _clientSearchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final responsive = ResponsiveHelper(context);
 
-    return PopScope(
-      canPop: false,
-      onPopInvoked: (didPop) {
-        if (!didPop) {
-          Navigator.of(context).pushNamedAndRemoveUntil(
-            '/dashboard',
-            (route) => false,
-          );
-        }
-      },
-      child: Scaffold(
+    return SafeArea(child:Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
 
       // ===================== APP BAR =====================
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 1,
-        leading: Builder(
-          builder: (context) => Padding(
-            padding: EdgeInsets.only(left: responsive.getSpacing(12)),
-            child: IconButton(
-              icon: Icon(
-                Icons.menu,
-                color: const Color(0xFF374151),
-                size: responsive.getIconSize(24),
-              ),
-              onPressed: () => Scaffold.of(context).openDrawer(),
-            ),
+        leading: IconButton(
+          icon: Icon(
+            Icons.arrow_back,
+            color: const Color(0xFF374151),
+            size: responsive.getIconSize(24),
           ),
+          onPressed: () {
+            print('⬅️ OrganizationDetailsPage - Back button pressed');
+            Navigator.pop(context);
+          },
         ),
         title: Row(
           children: [
@@ -132,6 +141,16 @@ class _OrganizationDetailsPageState extends State<OrganizationDetailsPage> {
 
         // ✅ FIXED: Single Edit Button
         actions: [
+          Builder(
+            builder: (context) => IconButton(
+              icon: Icon(
+                Icons.menu,
+                color: const Color(0xFF374151),
+                size: responsive.getIconSize(24),
+              ),
+              onPressed: () => Scaffold.of(context).openDrawer(),
+            ),
+          ),
           Padding(
             padding: EdgeInsets.only(right: responsive.getSpacing(12)),
             child: GestureDetector(
@@ -150,13 +169,12 @@ class _OrganizationDetailsPageState extends State<OrganizationDetailsPage> {
             
             // No need to do anything, BlocBuilder will automatically rebuild
             } catch (e) {
-            print('Error opening edit dialog: $e');
+            
             ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('Error: $e')),
             );
             }
             },
-
 
               child: Container(
                 padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -197,40 +215,44 @@ class _OrganizationDetailsPageState extends State<OrganizationDetailsPage> {
       ),
 
       // ===================== BODY =====================
-      body: BlocListener<OrganizationBloc, OrganizationState>(
-        listener: (context, state) {
-          if (state is StaffLoaded) {
-            setState(() {
-              _staffs = state.staffs;
-            });
-          } else if (state is CTOLoaded) {
-            setState(() {
-              _ctos = state.ctos;
-            });
-          } else if (state is WorkersOfOrgLoaded) {
-            setState(() {
-              _workers = state.workers;
-            });
-          } else if (state is ClientsOfOrgLoaded) {
-            setState(() {
-              _clients = state.clients;
-            });
-          }
-        },
-        child: BlocBuilder<OrganizationBloc, OrganizationState>(
-          builder: (context, state) {
-            // Find current organization from state or use widget.organization as fallback
-            Organization currentOrg = widget.organization;
-            if (state is OrganizationLoaded) {
-              final updatedOrg = state.organizations.firstWhere(
-                (org) => org.id == widget.organization.id,
-                orElse: () => widget.organization,
-              );
-              currentOrg = updatedOrg;
+      body: SafeArea(
+        child: BlocListener<OrganizationBloc, OrganizationState>(
+          listener: (context, state) {
+            if (state is StaffLoaded) {
+              setState(() {
+                _staffs = state.staffs;
+                _filteredStaffs = state.staffs;
+              });
+            } else if (state is CTOLoaded) {
+              setState(() {
+                _ctos = state.ctos;
+                _filteredCtos = state.ctos;
+              });
+            } else if (state is WorkersOfOrgLoaded) {
+              setState(() {
+                _workers = state.workers;
+                _filteredWorkers = state.workers;
+              });
+            } else if (state is ClientsOfOrgLoaded) {
+              setState(() {
+                _clients = state.clients;
+                _filteredClients = state.clients;
+              });
             }
-          
-          return SafeArea(
-            child: LayoutBuilder(
+          },
+          child: BlocBuilder<OrganizationBloc, OrganizationState>(
+            builder: (context, state) {
+              // Find current organization from state or use widget.organization as fallback
+              Organization currentOrg = widget.organization;
+              if (state is OrganizationLoaded) {
+                final updatedOrg = state.organizations.firstWhere(
+                  (org) => org.id == widget.organization.id,
+                  orElse: () => widget.organization,
+                );
+                currentOrg = updatedOrg;
+              }
+            
+            return LayoutBuilder(
               builder: (context, constraints) => RefreshIndicator(
                 onRefresh: () async {
                   _loadAllData();
@@ -324,7 +346,9 @@ class _OrganizationDetailsPageState extends State<OrganizationDetailsPage> {
                       title: 'Staffs',
                       icon: Icons.people_alt_rounded,
                       count: _staffs.length,
-                      employees: _staffs,
+                      employees: _filteredStaffs,
+                      searchController: _staffSearchController,
+                      onSearch: _filterStaffs,
                     ),
                     SizedBox(height: responsive.getSpacing(24)),
 
@@ -334,7 +358,9 @@ class _OrganizationDetailsPageState extends State<OrganizationDetailsPage> {
                       title: 'CTOs',
                       icon: Icons.people_alt_rounded,
                       count: _ctos.length,
-                      employees: _ctos,
+                      employees: _filteredCtos,
+                      searchController: _ctoSearchController,
+                      onSearch: _filterCtos,
                     ),
                     SizedBox(height: responsive.getSpacing(24)),
 
@@ -344,7 +370,9 @@ class _OrganizationDetailsPageState extends State<OrganizationDetailsPage> {
                       title: 'Workers',
                       icon: Icons.people_alt_rounded,
                       count: _workers.length,
-                      employees: _workers,
+                      employees: _filteredWorkers,
+                      searchController: _workerSearchController,
+                      onSearch: _filterWorkers,
                     ),
                     SizedBox(height: responsive.getSpacing(24)),
 
@@ -354,7 +382,9 @@ class _OrganizationDetailsPageState extends State<OrganizationDetailsPage> {
                       title: 'Clients',
                       icon: Icons.people_alt_rounded,
                       count: _clients.length,
-                      employees: _clients,
+                      employees: _filteredClients,
+                      searchController: _clientSearchController,
+                      onSearch: _filterClients,
                     ),
                     const SizedBox(height: 40),
                   ],
@@ -363,13 +393,69 @@ class _OrganizationDetailsPageState extends State<OrganizationDetailsPage> {
                   ),
                 ),
               ),
-            ),
-          );
-          },
+            );
+            },
+          ),
         ),
       ),
       ),
     );
+  }
+
+  void _filterStaffs(String query) {
+    setState(() {
+      if (query.isEmpty) {
+        _filteredStaffs = _staffs;
+      } else {
+        _filteredStaffs = _staffs.where((staff) {
+          final name = (staff['name'] ?? staff['staffName'] ?? '').toLowerCase();
+          final email = (staff['email'] ?? '').toLowerCase();
+          return name.contains(query.toLowerCase()) || email.contains(query.toLowerCase());
+        }).toList();
+      }
+    });
+  }
+
+  void _filterCtos(String query) {
+    setState(() {
+      if (query.isEmpty) {
+        _filteredCtos = _ctos;
+      } else {
+        _filteredCtos = _ctos.where((cto) {
+          final name = (cto['name'] ?? cto['CTOName'] ?? '').toLowerCase();
+          final email = (cto['email'] ?? '').toLowerCase();
+          return name.contains(query.toLowerCase()) || email.contains(query.toLowerCase());
+        }).toList();
+      }
+    });
+  }
+
+  void _filterWorkers(String query) {
+    setState(() {
+      if (query.isEmpty) {
+        _filteredWorkers = _workers;
+      } else {
+        _filteredWorkers = _workers.where((worker) {
+          final name = (worker['name'] ?? worker['workerName'] ?? '').toLowerCase();
+          final email = (worker['email'] ?? '').toLowerCase();
+          return name.contains(query.toLowerCase()) || email.contains(query.toLowerCase());
+        }).toList();
+      }
+    });
+  }
+
+  void _filterClients(String query) {
+    setState(() {
+      if (query.isEmpty) {
+        _filteredClients = _clients;
+      } else {
+        _filteredClients = _clients.where((client) {
+          final name = (client['name'] ?? client['clientName'] ?? '').toLowerCase();
+          final email = (client['email'] ?? '').toLowerCase();
+          return name.contains(query.toLowerCase()) || email.contains(query.toLowerCase());
+        }).toList();
+      }
+    });
   }
 
   Widget _buildEmployeeSection(
@@ -378,6 +464,8 @@ class _OrganizationDetailsPageState extends State<OrganizationDetailsPage> {
         required IconData icon,
         required int count,
         required List<Map<String, dynamic>> employees,
+        required TextEditingController searchController,
+        required Function(String) onSearch,
       }) {
     return Container(
       decoration: BoxDecoration(
@@ -438,6 +526,8 @@ class _OrganizationDetailsPageState extends State<OrganizationDetailsPage> {
 
           // Search box
           TextField(
+            controller: searchController,
+            onChanged: onSearch,
             decoration: InputDecoration(
               hintText: 'Search name or email',
               hintStyle: TextStyle(
@@ -449,6 +539,15 @@ class _OrganizationDetailsPageState extends State<OrganizationDetailsPage> {
                 size: responsive.getIconSize(20),
                 color: const Color(0xFF9CA3AF),
               ),
+              suffixIcon: searchController.text.isNotEmpty
+                  ? IconButton(
+                      icon: Icon(Icons.clear, size: responsive.getIconSize(20)),
+                      onPressed: () {
+                        searchController.clear();
+                        onSearch('');
+                      },
+                    )
+                  : null,
               fillColor: const Color(0xFFF5F6F8),
               filled: true,
               contentPadding: EdgeInsets.symmetric(
@@ -509,7 +608,7 @@ class _OrganizationDetailsPageState extends State<OrganizationDetailsPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          employee['name'] ?? employee['staffName'] ?? employee['CTOName'] ?? 'Unknown',
+                          employee['name'] ?? employee['staffName'] ?? employee['CTOName'] ?? employee['workerName'] ?? employee['clientName'] ?? 'Unknown',
                           style: TextStyle(
                             fontSize: responsive.getFontSize(14),
                             fontWeight: FontWeight.w600,

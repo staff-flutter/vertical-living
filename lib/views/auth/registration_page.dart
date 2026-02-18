@@ -83,7 +83,7 @@
 //           if (state is RegistrationSuccess) {
 //             ToastHelper.showSuccess(state.message);
 //             // Navigate to login page
-//             Navigator.pushReplacement(
+//             Navigator.push(
 //               context,
 //               MaterialPageRoute(builder: (context) => const LoginPage()),
 //             );
@@ -550,7 +550,7 @@
 //         ),
 //         GestureDetector(
 //           onTap: () {
-//             Navigator.pushReplacement(
+//             Navigator.push(
 //               context,
 //               MaterialPageRoute(builder: (context) => const LoginPage()),
 //             );
@@ -568,7 +568,6 @@
 //     );
 //   }
 // }
-
 
 // with responsive working
 
@@ -656,7 +655,7 @@
 //           listener: (context, state) {
 //             if (state is RegistrationSuccess) {
 //               ToastHelper.showSuccess(state.message);
-//               Navigator.pushReplacement(
+//               Navigator.push(
 //                 context,
 //                 MaterialPageRoute(builder: (context) => const LoginPage()),
 //               );
@@ -1148,7 +1147,7 @@
 //         ),
 //         GestureDetector(
 //           onTap: () {
-//             Navigator.pushReplacement(
+//             Navigator.push(
 //               context,
 //               MaterialPageRoute(builder: (context) => const LoginPage()),
 //             );
@@ -1166,7 +1165,6 @@
 //     );
 //   }
 // }
-
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -1254,7 +1252,7 @@ class _RegistrationViewState extends State<RegistrationView>
             if (state is RegistrationSuccess) {
               ToastHelper.showSuccess(state.message);
               // UPDATED: Navigate to role selection page
-              Navigator.pushReplacement(
+              Navigator.push(
                 context,
                 MaterialPageRoute(builder: (context) => const RoleSelectionPage()),
               );
@@ -1746,7 +1744,7 @@ class _RegistrationViewState extends State<RegistrationView>
         ),
         GestureDetector(
           onTap: () {
-            Navigator.pushReplacement(
+            Navigator.push(
               context,
               MaterialPageRoute(builder: (context) => const RoleSelectionPage()),
             );

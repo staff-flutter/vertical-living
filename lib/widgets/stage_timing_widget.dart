@@ -57,7 +57,7 @@ class _StageTimingWidgetState extends State<StageTimingWidget> {
         }
       }
     } catch (e) {
-      print('Timer loading failed: $e');
+      
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -247,22 +247,28 @@ class _StageTimingWidgetState extends State<StageTimingWidget> {
                   ],
                 ),
                 SizedBox(height: responsive.getSpacing(8)),
-                ElevatedButton.icon(
-                  onPressed: _startTimer,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF3B82F6),
-                    minimumSize: Size(0, responsive.getSpacing(32)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                  ),
-                  icon: Icon(Icons.play_arrow, size: responsive.getIconSize(16)),
-                  label: Text(
-                    'Start Timer',
-                    style: TextStyle(
-                      fontSize: responsive.getFontSize(12),
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: _startTimer,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF3B82F6),
+                          minimumSize: Size(0, responsive.getSpacing(32)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                        ),
+                        icon: Icon(Icons.play_arrow, size: responsive.getIconSize(16)),
+                        label: Text(
+                          'Start Timer',
+                          style: TextStyle(
+                            fontSize: responsive.getFontSize(12),
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
 
               ],
@@ -333,7 +339,7 @@ class _StageTimingWidgetState extends State<StageTimingWidget> {
             ),
           ),
           Text(
-            ApiService.formatServerDateTime(dateTime),
+            ApiService.formatServerDateTime(dateTime!),
             style: TextStyle(
               fontSize: responsive.getFontSize(12),
               color: const Color(0xFF64748B),

@@ -25,6 +25,7 @@ import 'package:vertical_living/utils/responsive_helper.dart';
 import 'package:vertical_living/utils/toast_helper.dart';
 import 'package:vertical_living/widgets/project_detail_page_drawer.dart';
 import 'package:vertical_living/widgets/staff_assignment_widget.dart';
+import 'package:vertical_living/widgets/stage_guideline_widget.dart';
 import 'package:vertical_living/widgets/image_gallery_viewer.dart';
 import 'package:vertical_living/services/staff/staff assignment service.dart';
 
@@ -51,8 +52,10 @@ class _ProjectDeliveryPageState extends State<ProjectDeliveryPage> {
   bool _loading = true;
   bool _loadingStatuses = true;
   bool _updating = false;
+  bool _uploading = false;
   String? _assignedStaffId;
   String? _assignedStaffName;
+  ScaffoldMessengerState? _scaffoldMessenger;
 
   bool get _isOwner => widget.userRole == UserRole.owner;
   bool get _isCTO => widget.userRole == UserRole.cto;
@@ -70,6 +73,12 @@ class _ProjectDeliveryPageState extends State<ProjectDeliveryPage> {
     _loadAssignedStaff();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _scaffoldMessenger = ScaffoldMessenger.of(context);
+  }
+
   Future<void> _loadStatuses() async {
     setState(() => _loadingStatuses = true);
     try {
@@ -80,11 +89,9 @@ class _ProjectDeliveryPageState extends State<ProjectDeliveryPage> {
       
       _cleaningDetails = results[0];
       _qualityCheckDetails = results[1];
-      
-      print('[ProjectDelivery] Cleaning status: ${_cleaningDetails?['status']}');
-      print('[ProjectDelivery] Quality check status: ${_qualityCheckDetails?['status']}');
+
     } catch (e) {
-      print('[ProjectDelivery] Failed to load statuses: $e');
+      
       _cleaningDetails = {};
       _qualityCheckDetails = {};
     }
@@ -107,8 +114,7 @@ class _ProjectDeliveryPageState extends State<ProjectDeliveryPage> {
       if (mounted) setState(() => _details = data);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.toString())));
+        _scaffoldMessenger?.showSnackBar(SnackBar(content: Text(e.toString())));
       }
     }
     if (mounted) setState(() => _loading = false);
@@ -193,14 +199,14 @@ class _ProjectDeliveryPageState extends State<ProjectDeliveryPage> {
             r,
             Icons.play_circle,
             'Started On',
-            startedAt != null ? fmt(startedAt) : 'Not Started',
+            startedAt != null ? fmt(startedAt) : 'In Progress',
             0xFF3B82F6,
           ),
           _stageRow(
             r,
             Icons.check_circle,
             'Completed On',
-            completedAt != null ? fmt(completedAt) : 'Not Available',
+            completedAt != null ? fmt(completedAt) : 'In Progress',
             0xFF10B981,
           ),
           _stageRow(
@@ -339,14 +345,14 @@ class _ProjectDeliveryPageState extends State<ProjectDeliveryPage> {
                 );
                 await _loadDetails();
                 if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  _scaffoldMessenger?.showSnackBar(
                     const SnackBar(
                         content: Text('Deadline updated successfully')),
                   );
                 }
               } catch (e) {
                 if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  _scaffoldMessenger?.showSnackBar(
                     SnackBar(content: Text(e.toString())),
                   );
                 }
@@ -369,7 +375,7 @@ class _ProjectDeliveryPageState extends State<ProjectDeliveryPage> {
     if (result == null || result.files.isEmpty) return;
 
     try {
-      setState(() => _updating = true);
+      setState(() => _uploading = true);
       final files = <MultipartFile>[];
       for (final f in result.files) {
         if (f.path == null) continue;
@@ -386,17 +392,16 @@ class _ProjectDeliveryPageState extends State<ProjectDeliveryPage> {
       );
       await _loadDetails();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        _scaffoldMessenger?.showSnackBar(
           const SnackBar(content: Text('Files uploaded successfully')),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.toString())));
+        _scaffoldMessenger?.showSnackBar(SnackBar(content: Text(e.toString())));
       }
     }
-    if (mounted) setState(() => _updating = false);
+    if (mounted) setState(() => _uploading = false);
   }
 
   Future<void> _deleteFile(String fileId) async {
@@ -410,8 +415,7 @@ class _ProjectDeliveryPageState extends State<ProjectDeliveryPage> {
       await _loadDetails();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.toString())));
+        _scaffoldMessenger?.showSnackBar(SnackBar(content: Text(e.toString())));
       }
     }
     if (mounted) setState(() => _updating = false);
@@ -431,8 +435,7 @@ class _ProjectDeliveryPageState extends State<ProjectDeliveryPage> {
       await _loadDetails();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.toString())));
+        _scaffoldMessenger?.showSnackBar(SnackBar(content: Text(e.toString())));
       }
     }
     if (mounted) setState(() => _updating = false);
@@ -451,206 +454,183 @@ class _ProjectDeliveryPageState extends State<ProjectDeliveryPage> {
       setState(() => _details = updated);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.toString())));
+        _scaffoldMessenger?.showSnackBar(SnackBar(content: Text(e.toString())));
       }
     }
     if (mounted) setState(() => _updating = false);
   }
 
-  // ---------------- Stage Actions (Bloc) ----------------
-
-  Widget _buildActions(ResponsiveHelper responsive) {
-    final canAccess = _canManage;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        BlocBuilder<ProjectStageBloc, ProjectStageBlocState>(
-          builder: (context, stageState) {
-            bool isCompletedFlag = false;
-            if (stageState is ProjectStageLoaded) {
-              isCompletedFlag =
-                  stageState.stageState.productDeliveryCompleted;
-            }
-
-            if (_updating && _loading) {
-              return SizedBox(
-                width: double.infinity,
-                height: responsive.getButtonHeight(),
-                child: ElevatedButton.icon(
-                  onPressed: null,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFD1D5DB),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
-                    elevation: 0,
-                  ),
-                  icon: SizedBox(
-                    width: responsive.getIconSize(18),
-                    height: responsive.getIconSize(18),
-                    child: const CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  ),
-                  label: Text(
-                    'Loading...',
-                    style: TextStyle(
-                      fontSize: responsive.getFontSize(16),
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              );
-            }
-
-            final completedAt = _details?['timer']?['completedAt'];
-            final isStageCompleted = completedAt != null || isCompletedFlag;
-
-            return SizedBox(
-              width: double.infinity,
-              height: responsive.getButtonHeight(),
-              child: ElevatedButton.icon(
-                onPressed: _updating ? null : (!canAccess
-                    ? null
-                    : () async {
-                  if (isStageCompleted) {
-                    return;
-                  }
-                  setState(() => _updating = true);
-                  try {
-                    await ProjectDeliveryApiService.markCompleted(
-                      organizationId: widget.organizationId.id,
-                      projectId: widget.project.id,
-                    );
-                    context.read<ProjectStageBloc>().add(
-                        CompleteStage(widget.project.id, 12));
-                    await _loadDetails();
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                            content: Text(
-                                'Project Delivery marked as complete')),
-                      );
-                    }
-                  } catch (e) {
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(e.toString())),
-                      );
-                    }
-                  } finally {
-                    if (mounted) setState(() => _updating = false);
-                  }
-                }),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: isStageCompleted
-                      ? const Color(0xFF059669)
-                      : _updating
-                          ? const Color(0xFFD1D5DB)
-                          : !canAccess
-                              ? const Color(0xFFD1D5DB)
-                              : const Color(0xFF10B981),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                  elevation: 0,
-                ),
-                icon: _updating
-                    ? SizedBox(
-                        width: responsive.getIconSize(18),
-                        height: responsive.getIconSize(18),
-                        child: const CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : Icon(
-                        isStageCompleted
-                            ? Icons.check_circle
-                            : Icons.check_circle_outline,
-                        size: responsive.getIconSize(20),
-                      ),
-                label: Text(
-                  _updating
-                      ? 'Marking…'
-                      : isStageCompleted
-                          ? 'Completed ✓'
-                          : 'Mark Complete',
-                  style: TextStyle(
-                    fontSize: responsive.getFontSize(16),
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
-        SizedBox(height: responsive.getSpacing(12)),
-        SizedBox(
-          width: double.infinity,
-          height: responsive.getButtonHeight(),
-          child: ElevatedButton.icon(
-            onPressed: !_canManage
-                ? null
-                : () {
-              // TODO: reset stage API / dialog
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: !_canManage
-                  ? const Color(0xFFD1D5DB)
-                  : const Color(0xFFDC2626),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
-              elevation: 0,
-            ),
-            icon: Icon(Icons.restart_alt, size: responsive.getIconSize(20)),
-            label: Text(
-              'Reset Stage',
-              style: TextStyle(
-                fontSize: responsive.getFontSize(16),
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
-              ),
-            ),
+  void _showGuidelinesDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Stage Guidelines'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: StageGuidelineWidget(
+            organizationId: widget.organizationId.id,
+            stageName: 'projectdelivery',
+            onGuidelinesUpdated: () {},
           ),
         ),
-        SizedBox(height: responsive.getSpacing(12)),
-        SizedBox(
-          width: double.infinity,
-          height: responsive.getButtonHeight(),
-          child: ElevatedButton.icon(
-            onPressed: !_canManage
-                ? null
-                : () {
-              // TODO: share doc logic
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: !_canManage
-                  ? const Color(0xFFD1D5DB)
-                  : const Color(0xFF10B981),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
-              elevation: 0,
-            ),
-            icon: Icon(Icons.share, size: responsive.getIconSize(20)),
-            label: Text(
-              'Share Doc',
-              style: TextStyle(
-                fontSize: responsive.getFontSize(16),
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
-              ),
-            ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
+  // ---------------- Stage Actions (Bloc) ----------------
 
+  Widget _buildActions(ResponsiveHelper responsive) {
+    return BlocBuilder<ProjectStageBloc, ProjectStageBlocState>(
+      builder: (context, state) {
+        bool isCompleted = false;
+        if (state is ProjectStageLoaded) {
+          isCompleted = state.stageState.productDeliveryCompleted;
+        }
+
+        final completedAt = _details?['timer']?['completedAt'] != null
+            ? DateTime.parse(_details!['timer']['completedAt'])
+            : null;
+        final isStageCompleted = completedAt != null;
+
+        return Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: responsive.getButtonHeight(),
+                    child: ElevatedButton.icon(
+                      onPressed: !_canManage
+                          ? null
+                          : _updating || _loading
+                          ? null
+                          : () async {
+                        if (isStageCompleted) {
+                          return;
+                        }
+                        setState(() => _updating = true);
+                        try {
+                          await ProjectDeliveryApiService.markCompleted(
+                            organizationId: widget.organizationId.id,
+                            projectId: widget.project.id,
+                          );
+                          context.read<ProjectStageBloc>().add(CompleteStage(widget.project.id, 12));
+                          await _loadDetails();
+                          if (mounted) {
+                            _scaffoldMessenger?.showSnackBar(
+                              const SnackBar(content: Text('Project Delivery marked as complete')),
+                            );
+                          }
+                        } catch (e) {
+                          if (mounted) {
+                            _scaffoldMessenger?.showSnackBar(
+                              SnackBar(content: Text(e.toString())),
+                            );
+                          }
+                        } finally {
+                          if (mounted) setState(() => _updating = false);
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: isStageCompleted
+                            ? const Color(0xFF059669)
+                            : !_canManage
+                            ? const Color(0xFFD1D5DB)
+                            : const Color(0xFF10B981),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
+                      ),
+                      icon: _updating
+                          ? SizedBox(
+                        width: responsive.getIconSize(18),
+                        height: responsive.getIconSize(18),
+                        child: const CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                          : Icon(
+                        isStageCompleted ? Icons.check_circle : Icons.check_circle_outline,
+                        size: responsive.getIconSize(20),
+                      ),
+                      label: Text(
+                        _updating
+                            ? 'Processing...'
+                            : _loading
+                            ? 'Loading...'
+                            : isStageCompleted
+                            ? 'Completed'
+                            : 'Mark Complete',
+                        style: TextStyle(fontSize: responsive.getFontSize(14), fontWeight: FontWeight.w600, color: Colors.white),
+                      ),
+                    ),
+                  ),
+                ),
+                SizedBox(width: responsive.getSpacing(12)),
+                Expanded(
+                  child: SizedBox(
+                    height: responsive.getButtonHeight(),
+                    child: ElevatedButton.icon(
+                      onPressed: _canManage ? () {
+                        context.read<ProjectStageBloc>().add(ResetStage(widget.project.id, 12));
+                        ToastHelper.showSuccess('Project Delivery stage reset');
+                      } : null,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _canManage ? const Color(0xFFDC2626) : const Color(0xFFD1D5DB),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
+                      ),
+                      icon: Icon(Icons.restart_alt, size: responsive.getIconSize(20)),
+                      label: Text('Reset Stage', style: TextStyle(fontSize: responsive.getFontSize(14), fontWeight: FontWeight.w600, color: Colors.white)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: responsive.getSpacing(12)),
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: responsive.getButtonHeight(),
+                    child: ElevatedButton.icon(
+                      onPressed: _canManage ? () => ToastHelper.showSuccess('Will Update Soon...') : null,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _canManage ? const Color(0xFF10B981) : const Color(0xFFD1D5DB),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
+                      ),
+                      icon: Icon(Icons.share, size: responsive.getIconSize(20)),
+                      label: Text('Share Doc', style: TextStyle(fontSize: responsive.getFontSize(14), fontWeight: FontWeight.w600, color: Colors.white)),
+                    ),
+                  ),
+                ),
+                SizedBox(width: responsive.getSpacing(12)),
+                Expanded(
+                  child: SizedBox(
+                    height: responsive.getButtonHeight(),
+                    child: ElevatedButton.icon(
+                      onPressed: _canManage ? () => _showGuidelinesDialog() : null,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _canManage ? const Color(0xFF7C3AED) : const Color(0xFFD1D5DB),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
+                      ),
+                      icon: Icon(Icons.help_outline, size: responsive.getIconSize(20)),
+                      label: Text('Guidelines', style: TextStyle(fontSize: responsive.getFontSize(14), fontWeight: FontWeight.w600, color: Colors.white)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
 
   Widget _filesCard(
       String title,
@@ -937,7 +917,7 @@ class _ProjectDeliveryPageState extends State<ProjectDeliveryPage> {
             icon: Icon(Icons.arrow_back,
                 color: const Color(0xFF374151),
                 size: responsive.getIconSize(22)),
-            onPressed: () => Navigator.pushReplacement(
+            onPressed: () => Navigator.push(
               context,
               MaterialPageRoute(
                 builder: (_) => CleaningOverviewPage(
@@ -989,9 +969,12 @@ class _ProjectDeliveryPageState extends State<ProjectDeliveryPage> {
             : _loading
             ? const Center(child: CircularProgressIndicator())
             : SafeArea(
-                child: SingleChildScrollView(
-                  padding: responsive.getPagePadding(),
-                  child: Column(
+                child: RefreshIndicator(
+                  onRefresh: _loadDetails,
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: responsive.getPagePadding(),
+                    child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _buildActions(responsive),
@@ -1065,17 +1048,38 @@ class _ProjectDeliveryPageState extends State<ProjectDeliveryPage> {
                           SizedBox(
                               width: responsive.getSpacing(8)),
                           ElevatedButton(
-                            onPressed: _canManage
+                            onPressed: _canManage && !_uploading
                                 ? _pickAndUploadFiles
                                 : null,
                             style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.blue),
-                            child: Text(
-                              'Upload Files',
-                              style: TextStyle(
-                                  fontSize: responsive
-                                      .getFontSize(13)),
-                            ),
+                                backgroundColor: _uploading ? Colors.grey : Colors.blue),
+                            child: _uploading
+                                ? Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                      SizedBox(width: 8),
+                                      Text(
+                                        'Uploading...',
+                                        style: TextStyle(
+                                            fontSize: responsive
+                                                .getFontSize(13)),
+                                      ),
+                                    ],
+                                  )
+                                : Text(
+                                    'Upload Files',
+                                    style: TextStyle(
+                                        fontSize: responsive
+                                            .getFontSize(13)),
+                                  ),
                           ),
                         ],
                       ),
@@ -1189,6 +1193,7 @@ class _ProjectDeliveryPageState extends State<ProjectDeliveryPage> {
               ),
             ),
           ),
+          ),
       ),
     );
   }
@@ -1247,7 +1252,7 @@ class _ProjectDeliveryPageState extends State<ProjectDeliveryPage> {
                     height: r.getButtonHeight(),
                     child: ElevatedButton.icon(
                       onPressed: () {
-                        Navigator.pushReplacement(
+                        Navigator.push(
                           context,
                           MaterialPageRoute(
                             builder: (context) => CleaningOverviewPage(

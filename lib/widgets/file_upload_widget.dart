@@ -9,6 +9,7 @@ import 'package:vertical_living/services/site_measurement_service.dart';
 import 'package:vertical_living/utils/responsive_helper.dart';
 import 'package:vertical_living/utils/toast_helper.dart';
 import 'package:vertical_living/utils/error_helper.dart';
+import 'package:vertical_living/widgets/video_viewer_page.dart';
 
 class FileUploadWidget extends StatefulWidget {
   final String projectId;
@@ -18,6 +19,7 @@ class FileUploadWidget extends StatefulWidget {
   final Function(List<UploadedFile>) onFilesUpdated;
   final String title;
   final List<String> allowedExtensions;
+  final Function(String, String)? onPdfTap;
 
   const FileUploadWidget({
     Key? key,
@@ -28,6 +30,7 @@ class FileUploadWidget extends StatefulWidget {
     required this.onFilesUpdated,
     required this.title,
     this.allowedExtensions = const ['jpg', 'jpeg', 'png', 'pdf', 'mp4', 'mov'],
+    this.onPdfTap,
   }) : super(key: key);
 
   @override
@@ -97,9 +100,6 @@ class _FileUploadWidgetState extends State<FileUploadWidget> {
       for (final file in files) {
         if (!mounted) return;
 
-        print('Uploading file: ${file.path}');
-        print('Section: ${widget.sectionName}, FormId: ${widget.formId}, ProjectId: ${widget.projectId}');
-
         ApiResponse<Map<String, dynamic>> response;
 
         if (widget.sectionName == 'site_measurement') {
@@ -162,8 +162,7 @@ class _FileUploadWidgetState extends State<FileUploadWidget> {
         await _refreshFileList();
       }
     } catch (e, stackTrace) {
-      print('Upload error: $e');
-      print('Stack trace: $stackTrace');
+
       if (!mounted) return;
       final userFriendlyError = ErrorHelper.getSiteMeasurementError(e.toString(), null);
       ToastHelper.showError(userFriendlyError);
@@ -190,7 +189,7 @@ class _FileUploadWidgetState extends State<FileUploadWidget> {
                   try {
                     return UploadedFile.fromMap(Map<String, dynamic>.from(f as Map));
                   } catch (e) {
-                    print('Error parsing file: $e');
+                    
                     return null;
                   }
                 })
@@ -245,7 +244,7 @@ class _FileUploadWidgetState extends State<FileUploadWidget> {
         }
       }
     } catch (e) {
-      print('Error refreshing file list: $e');
+      
       if (!mounted) return;
       widget.onFilesUpdated(_files);
     }
@@ -466,14 +465,19 @@ class _FileUploadWidgetState extends State<FileUploadWidget> {
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(8),
-              child: Image.network(
-                file.fileUrl,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => Container(
-                  color: const Color(0xFFF3F4F6),
-                  child: Icon(_getFileIcon(file.fileType), color: _getFileColor(file.fileType), size: responsive.getIconSize(32)),
-                ),
-              ),
+              child: isVideo
+                  ? Container(
+                      color: const Color(0xFFF3F4F6),
+                      child: Icon(Icons.videocam, color: const Color(0xFF8B5CF6), size: responsive.getIconSize(32)),
+                    )
+                  : Image.network(
+                      file.fileUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) => Container(
+                        color: const Color(0xFFF3F4F6),
+                        child: Icon(_getFileIcon(file.fileType), color: _getFileColor(file.fileType), size: responsive.getIconSize(32)),
+                      ),
+                    ),
             ),
           ),
           if (isVideo)
@@ -508,55 +512,88 @@ class _FileUploadWidgetState extends State<FileUploadWidget> {
   }
 
   void _showFullImage(UploadedFile file) {
-    showDialog(
-      context: context,
-      builder: (context) => Dialog(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppBar(
-              title: Text(file.fileName, style: const TextStyle(fontSize: 14)),
-              leading: IconButton(
-                icon: const Icon(Icons.close),
-                onPressed: () => Navigator.pop(context),
-              ),
-            ),
-            Flexible(
-              child: InteractiveViewer(
-                child: Image.network(file.fileUrl, fit: BoxFit.contain),
-              ),
-            ),
-          ],
+    final isVideo = _isVideoFile(file.fileType);
+    
+    if (isVideo) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => VideoViewerPage(videoUrl: file.fileUrl, title: file.fileName),
         ),
-      ),
-    );
+      );
+    } else {
+      showDialog(
+        context: context,
+        builder: (context) => Dialog(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppBar(
+                title: Text(file.fileName, style: const TextStyle(fontSize: 14)),
+                leading: IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ),
+              Flexible(
+                child: InteractiveViewer(
+                  child: Image.network(file.fileUrl, fit: BoxFit.contain),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
   }
 
   Widget _buildFileItem(UploadedFile file, ResponsiveHelper responsive) {
     final size = file.fileSize is int ? file.fileSize as int : (file.fileSize is num ? (file.fileSize as num).toInt() : 0);
-    return Container(
-      margin: EdgeInsets.only(bottom: responsive.getSpacing(8)),
-      padding: EdgeInsets.all(responsive.getSpacing(8)),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6), border: Border.all(color: const Color(0xFFE5E7EB))),
-      child: Row(
-        children: [
-          Icon(_getFileIcon(file.fileType), color: _getFileColor(file.fileType), size: responsive.getIconSize(24)),
-          SizedBox(width: responsive.getSpacing(12)),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(file.fileName, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: responsive.getFontSize(14), fontWeight: FontWeight.w500, color: const Color(0xFF1F2937))),
-                SizedBox(height: responsive.getSpacing(2)),
-                Text(_formatFileSize(size), style: TextStyle(fontSize: responsive.getFontSize(12), color: const Color(0xFF6B7280))),
-              ],
+    final isPdf = _isPdfFile(file.fileType);
+    
+    return GestureDetector(
+      onTap: isPdf && widget.onPdfTap != null ? () => widget.onPdfTap!(file.fileUrl, file.fileName) : null,
+      child: Container(
+        margin: EdgeInsets.only(bottom: responsive.getSpacing(8)),
+        padding: EdgeInsets.all(responsive.getSpacing(8)),
+        decoration: BoxDecoration(
+          color: Colors.white, 
+          borderRadius: BorderRadius.circular(6), 
+          border: Border.all(color: const Color(0xFFE5E7EB)),
+          // Add visual feedback for clickable PDFs
+          boxShadow: isPdf && widget.onPdfTap != null ? [
+            BoxShadow(color: Colors.blue.withOpacity(0.1), blurRadius: 2, offset: const Offset(0, 1))
+          ] : null,
+        ),
+        child: Row(
+          children: [
+            Icon(_getFileIcon(file.fileType), color: _getFileColor(file.fileType), size: responsive.getIconSize(24)),
+            SizedBox(width: responsive.getSpacing(12)),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    file.fileName, 
+                    overflow: TextOverflow.ellipsis, 
+                    style: TextStyle(
+                      fontSize: responsive.getFontSize(14), 
+                      fontWeight: FontWeight.w500, 
+                      color: isPdf && widget.onPdfTap != null ? const Color(0xFF2563EB) : const Color(0xFF1F2937),
+                      decoration: isPdf && widget.onPdfTap != null ? TextDecoration.underline : null,
+                    ),
+                  ),
+                  SizedBox(height: responsive.getSpacing(2)),
+                  Text(_formatFileSize(size), style: TextStyle(fontSize: responsive.getFontSize(12), color: const Color(0xFF6B7280))),
+                ],
+              ),
             ),
-          ),
-          IconButton(
-            onPressed: () => _confirmDeleteFile(file),
-            icon: Icon(Icons.delete_outline, color: Colors.red, size: responsive.getIconSize(20)),
-          ),
-        ],
+            IconButton(
+              onPressed: () => _confirmDeleteFile(file),
+              icon: Icon(Icons.delete_outline, color: Colors.red, size: responsive.getIconSize(20)),
+            ),
+          ],
+        ),
       ),
     );
   }

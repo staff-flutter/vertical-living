@@ -3,35 +3,37 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:vertical_living/models/organization.dart';
 import 'package:vertical_living/models/project.dart';
 import 'package:vertical_living/models/user_role.dart';
-import 'package:vertical_living/views/project/payment_page.dart';
-import 'package:vertical_living/views/tickets/tickets_operation.dart';
-
 
 import 'package:vertical_living/bloc/project_stage/project_stage_bloc.dart';
 import 'package:vertical_living/bloc/project_stage/project_stage_event.dart';
 import 'package:vertical_living/bloc/project_stage/project_stage_state.dart';
 import 'package:vertical_living/services/core/api_service_auth.dart';
-import 'package:vertical_living/services/project/requirement_form_service.dart';
-import 'package:vertical_living/services/technical_consultation_apis.dart';
+
 import 'package:vertical_living/utils/responsive_helper.dart';
 import 'package:vertical_living/utils/toast_helper.dart';
 import 'package:vertical_living/utils/stage_completion_helper.dart';
 import 'package:vertical_living/utils/safe_area_wrapper.dart';
+import 'package:vertical_living/views/project/payment_page.dart';
+import 'package:vertical_living/views/schedule/work_schedule_overview_page.dart';
 import 'package:vertical_living/widgets/back_button_widget.dart';
+import 'package:vertical_living/widgets/image_gallery_viewer.dart';
 import 'package:vertical_living/widgets/project_detail_page_drawer.dart';
 import 'package:vertical_living/widgets/staff_assignment_widget.dart';
-import 'package:vertical_living/services/staff/staff assignment service.dart';
-import 'package:vertical_living/services/core/user_service.dart';
+import 'package:vertical_living/widgets/stage_guideline_widget.dart';
 
-import '../schedule/work_schedule_overview_page.dart';
+import '../../services/core/user_service.dart';
+import '../../services/staff/staff assignment service.dart';
+import '../../services/technical_consultation_apis.dart';
 
 enum ChatType { text, attachment }
 
@@ -39,10 +41,10 @@ class ChatItem {
   final String sender;
   final DateTime time;
   final ChatType type;
-  final String? message;           // for text
-  final String? filePath;          // for local file
-  final String? fileName;          // for display
-  final String? mime;              // image/jpeg, application/pdf, etc.
+  final String? message; // for text
+  final String? filePath; // for local file
+  final String? fileName; // for display
+  final String? mime; // image/jpeg, application/pdf, etc.
 
   ChatItem.text({
     required this.sender,
@@ -72,12 +74,11 @@ class TechnicalConsultationPage extends StatefulWidget {
   final Organization organization;
   final UserRole userRole;
 
-
   const TechnicalConsultationPage({
     Key? key,
-
-
-    required this.project, required this.userRole, required this.organization,
+    required this.project,
+    required this.userRole,
+    required this.organization,
   }) : super(key: key);
 
   @override
@@ -116,6 +117,7 @@ class _TechnicalConsultationPageState extends State<TechnicalConsultationPage> {
     _loadAssignedStaff();
     _fetchMessages();
   }
+
   Future<void> _loadStageInfo() async {
     setState(() => _loadingStageInfo = true);
     try {
@@ -136,26 +138,17 @@ class _TechnicalConsultationPageState extends State<TechnicalConsultationPage> {
   Future<void> _fetchMessages() async {
     setState(() => _loadingMessages = true);
 
-    print('💬 Fetching messages for project: ${widget.project.id}');
     final res = await TechnicalConsultationApi.getMessages(widget.project.id);
-    print('💬 API Response success: ${res.success}');
-    print('💬 API Response data: ${res.data}');
-    
+
     if (res.success && res.data != null) {
       final timerJson = res.data!['timer'] as Map<String, dynamic>?;
       final messagesJson = res.data!['messages'] as List<dynamic>? ?? [];
-      
-      print('💬 Timer data: $timerJson');
-      print('💬 Messages data: $messagesJson');
-      print('💬 Messages count: ${messagesJson.length}');
 
       setState(() {
         _timer = timerJson;
         _messages.value = messagesJson.cast<Map<String, dynamic>>();
       });
-      print('💬 Messages set to ValueNotifier: ${_messages.value.length}');
     } else {
-      print('💬 Error: ${res.message}');
       ToastHelper.showError(res.message);
     }
     setState(() => _loadingMessages = false);
@@ -164,12 +157,8 @@ class _TechnicalConsultationPageState extends State<TechnicalConsultationPage> {
   Future<void> _editMessage() async {
     if (_editingMessageId == null) return;
     final userId = await UserService.getCurrentUserId();
-    print('✏️ Editing message with userId: $userId');
-    print('✏️ Message ID: $_editingMessageId');
-    print('✏️ Sender role: ${widget.userRole.name}');
-    
+
     if (userId == null) {
-      print('❌ Edit: User ID is null - not authenticated');
       ToastHelper.showError('User not authenticated');
       return;
     }
@@ -180,10 +169,7 @@ class _TechnicalConsultationPageState extends State<TechnicalConsultationPage> {
       message: _editingMessageText ?? "",
       senderRole: widget.userRole.name,
     );
-    
-    print('✏️ Edit message response success: ${res.success}');
-    print('✏️ Edit message response: ${res.data}');
-    print('✏️ Edit message error: ${res.message}');
+
     if (res.success) {
       setState(() {
         _editingMessageId = null;
@@ -206,9 +192,6 @@ class _TechnicalConsultationPageState extends State<TechnicalConsultationPage> {
       ToastHelper.showError(res.message);
     }
   }
-
-
-
 
   Future<void> _loadAssignedStaff() async {
     try {
@@ -254,56 +237,52 @@ class _TechnicalConsultationPageState extends State<TechnicalConsultationPage> {
 
   Future<void> _loadTimer() async {
     try {
-      print('🔄 Loading timer for technical consultation...');
-      
-      final techConsultationResponse = await TechnicalConsultationApi.getMessages(widget.project.id);
-      print('🔄 Tech consultation response: ${techConsultationResponse.success}');
-      print('🔄 Tech consultation data: ${techConsultationResponse.data}');
+      final techConsultationResponse =
+      await TechnicalConsultationApi.getMessages(widget.project.id);
 
-      if (techConsultationResponse.success && techConsultationResponse.data != null) {
+      if (techConsultationResponse.success &&
+          techConsultationResponse.data != null) {
         final stageId = techConsultationResponse.data!['_id'] as String?;
-        final timerData = techConsultationResponse.data!['timer'] as Map<String, dynamic>?;
-
-        print('🔄 Found tech consultation stage ID: $stageId');
-        print('🔄 Timer data: $timerData');
+        final timerData =
+        techConsultationResponse.data!['timer'] as Map<String, dynamic>?;
 
         if (mounted && stageId != null) {
           setState(() {
-            _timer = timerData;
             _stageId = stageId;
+            _timer = timerData;
           });
-          print('🔄 Using technical consultation stage ID: $stageId');
         }
       } else {
-        print('🔄 No tech consultation data found, creating default timer');
         if (mounted) {
           setState(() {
             _stageId = 'temp-${widget.project.id}';
             _timer = {
               'startedAt': DateTime.now().toIso8601String(),
-              'deadLine': DateTime.now().add(const Duration(days: 15)).toIso8601String(),
+              'deadLine':
+              DateTime.now().add(const Duration(days: 15)).toIso8601String(),
             };
           });
         }
       }
     } catch (e) {
-      print('❌ Timer loading failed: $e');
       debugPrint('Timer loading failed: $e');
     }
   }
 
   Future<void> _editTechnicalConsultationDeadline() async {
     if (_stageId == null) {
-      ToastHelper.showError('Technical consultation stage ID not available. Please refresh the page.');
+      ToastHelper.showError(
+          'Technical consultation stage ID not available. Please refresh the page.');
       return;
     }
 
-    final currentDeadline = _timer != null && _timer!['deadLine'] != null 
-        ? DateTime.parse(_timer!['deadLine']) 
+    final currentDeadline = _timer != null && _timer!['deadLine'] != null
+        ? DateTime.parse(_timer!['deadLine'])
         : DateTime.now().add(const Duration(days: 30));
 
     final now = DateTime.now();
-    DateTime selectedDateTime = currentDeadline.isBefore(now) ? now : currentDeadline;
+    DateTime selectedDateTime =
+    currentDeadline.isBefore(now) ? now : currentDeadline;
 
     showDialog(
       context: context,
@@ -323,7 +302,9 @@ class _TechnicalConsultationPageState extends State<TechnicalConsultationPage> {
                     onPressed: () async {
                       final date = await showDatePicker(
                         context: context,
-                        initialDate: selectedDateTime.isBefore(now) ? now : selectedDateTime,
+                        initialDate: selectedDateTime.isBefore(now)
+                            ? now
+                            : selectedDateTime,
                         firstDate: now,
                         lastDate: now.add(const Duration(days: 365)),
                       );
@@ -361,17 +342,11 @@ class _TechnicalConsultationPageState extends State<TechnicalConsultationPage> {
             onPressed: () async {
               Navigator.pop(ctx);
               try {
-                print('📅 Updating deadline with stage ID: $_stageId');
-                print('📅 Selected datetime: $selectedDateTime');
-                
                 final response = await TechnicalConsultationApi.setDeadline(
                   projectId: widget.project.id,
                   formId: _stageId!,
                   deadline: selectedDateTime,
                 );
-
-                print('📅 Update response success: ${response.success}');
-                print('📅 Update response message: ${response.message}');
 
                 if (response.success) {
                   ToastHelper.showSuccess('Deadline updated successfully');
@@ -382,7 +357,6 @@ class _TechnicalConsultationPageState extends State<TechnicalConsultationPage> {
                   ToastHelper.showError(response.message);
                 }
               } catch (e) {
-                print('❌ Deadline update exception: $e');
                 ToastHelper.showError('Failed to update deadline');
               }
             },
@@ -417,14 +391,13 @@ class _TechnicalConsultationPageState extends State<TechnicalConsultationPage> {
               child: BackButtonWidget(
                 color: const Color(0xFF374151),
                 onPressed: () {
-                  Navigator.pushReplacement(
+                  Navigator.push(
                     context,
                     MaterialPageRoute(
                       builder: (context) => WorkScheduleOverviewPage(
                         project: widget.project,
                         organization: widget.organization,
                         userRole: widget.userRole,
-                        sampleDesignCompleted: true, // Technical consultation comes after sample design
                       ),
                     ),
                   );
@@ -434,7 +407,9 @@ class _TechnicalConsultationPageState extends State<TechnicalConsultationPage> {
             actions: [
               Builder(
                 builder: (context) => IconButton(
-                  icon: Icon(Icons.menu, color: const Color(0xFF374151), size: responsive.getIconSize(24)),
+                  icon: Icon(Icons.menu,
+                      color: const Color(0xFF374151),
+                      size: responsive.getIconSize(24)),
                   onPressed: () => Scaffold.of(context).openDrawer(),
                 ),
               ),
@@ -455,14 +430,26 @@ class _TechnicalConsultationPageState extends State<TechnicalConsultationPage> {
             userRole: widget.userRole,
           ),
           body: _buildMainContent(responsive, canAccess, isCompleted),
-
           resizeToAvoidBottomInset: true,
         );
       },
     );
   }
 
-
+  Widget _buildErrorContent(ResponsiveHelper responsive) {
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.all(responsive.getSpacing(16)),
+        child: Column(
+          children: [
+            _buildErrorBox(responsive),
+            SizedBox(height: responsive.getSpacing(24)),
+            _buildMainContentWithoutExpanded(responsive),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _buildMainContent(
       ResponsiveHelper responsive,
@@ -470,37 +457,40 @@ class _TechnicalConsultationPageState extends State<TechnicalConsultationPage> {
       bool isCompleted,
       ) {
     return SafeArea(
-      child: SingleChildScrollView(
-        child: Padding(
-          padding:
-          EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-          child: Column(
-            children: [
-              SizedBox(height: responsive.getSpacing(16)),
-              _buildActionButtons(responsive, canAccess, isCompleted),
-              SizedBox(height: responsive.getSpacing(16)),
-              _buildStageTimings(responsive),
-              SizedBox(height: responsive.getSpacing(16)),
-              Container(
-                margin: EdgeInsets.symmetric(horizontal: responsive.getSpacing(16)),
-                child: StaffAssignmentWidget(
-                  project: widget.project,
-                  organization: widget.organization,
-                  userRole: widget.userRole,
-                  stageName: 'TechnicalConsultationModel',
-                  assignedStaffId: _assignedStaffId,
-                  assignedStaffName: _assignedStaffName,
-                  onStaffAssigned: (staffId, staffName) {
-                    setState(() {
-                      _assignedStaffId = staffId;
-                      _assignedStaffName = staffName;
-                    });
-                  },
+      child: RefreshIndicator(
+        onRefresh: _fetchMessages,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+            child: Column(
+              children: [
+                SizedBox(height: responsive.getSpacing(16)),
+                _buildActionButtons(responsive, canAccess, isCompleted),
+                SizedBox(height: responsive.getSpacing(16)),
+                _buildStageTimings(responsive),
+                SizedBox(height: responsive.getSpacing(16)),
+                Container(
+                  margin: EdgeInsets.symmetric(horizontal: responsive.getSpacing(16)),
+                  child: StaffAssignmentWidget(
+                    project: widget.project,
+                    organization: widget.organization,
+                    userRole: widget.userRole,
+                    stageName: 'TechnicalConsultationModel',
+                    assignedStaffId: _assignedStaffId,
+                    assignedStaffName: _assignedStaffName,
+                    onStaffAssigned: (staffId, staffName) {
+                      setState(() {
+                        _assignedStaffId = staffId;
+                        _assignedStaffName = staffName;
+                      });
+                    },
+                  ),
                 ),
-              ),
-              SizedBox(height: responsive.getSpacing(16)),
-              _buildChatSection(responsive),
-            ],
+                SizedBox(height: responsive.getSpacing(16)),
+                _buildChatSection(responsive),
+              ],
+            ),
           ),
         ),
       ),
@@ -534,8 +524,6 @@ class _TechnicalConsultationPageState extends State<TechnicalConsultationPage> {
       ],
     );
   }
-
-
 
   // Chat UI
   Widget _buildChatSection(ResponsiveHelper responsive) {
@@ -582,126 +570,241 @@ class _TechnicalConsultationPageState extends State<TechnicalConsultationPage> {
               builder: (context, feed, _) => feed.isEmpty
                   ? _buildChatHeader(responsive)
                   : ListView.builder(
-                      padding: EdgeInsets.all(responsive.getSpacing(12)),
-                      itemCount: feed.length,
-                      itemBuilder: (ctx, i) {
-                        final msg = feed[i];
-                        final isEditing = _editingMessageId == msg['_id'];
-                        final senderObj = msg['sender'] as Map<String, dynamic>?;
-                        final sender = senderObj?['username'] ?? 'Unknown';
-                        final avatarText = sender.isNotEmpty ? sender.substring(0, 1).toUpperCase() : 'U';
-                        final editedRole = msg['isEdited'] == true ? msg['senderRole'] : null;
-                        final attachments = (msg['attachments'] as List<dynamic>?) ?? [];
+                padding: EdgeInsets.all(responsive.getSpacing(12)),
+                itemCount: feed.length,
+                itemBuilder: (ctx, i) {
+                  final msg = feed[i];
+                  final isEditing = _editingMessageId == msg['_id'];
 
-                        return Container(
-                          margin: EdgeInsets.only(bottom: responsive.getSpacing(12)),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF1F5F9),
-                            borderRadius: BorderRadius.circular(12),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.04),
-                                blurRadius: 4,
-                                offset: const Offset(0, 1),
-                              )
-                            ],
+                  String sender = 'Unknown';
+                  if (msg['sender'] is Map) {
+                    final senderMap = msg['sender'] as Map<String, dynamic>;
+                    sender = senderMap?['username'] ?? senderMap?['staffName'] ?? 'Unknown';
+                  } else if (msg['sender'] is String) {
+                    sender = msg['sender'];
+                  }
+
+                  final avatarText = sender.isNotEmpty
+                      ? sender.substring(0, 1).toUpperCase()
+                      : 'U';
+                  final editedRole =
+                  msg['isEdited'] == true ? msg['senderRole'] : null;
+                  final attachments =
+                      (msg['attachments'] as List<dynamic>?) ?? [];
+
+                  return Container(
+                    margin:
+                    EdgeInsets.only(bottom: responsive.getSpacing(12)),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(12),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.04),
+                          blurRadius: 4,
+                          offset: const Offset(0, 1),
+                        )
+                      ],
+                    ),
+                    child: ListTile(
+                      leading: CircleAvatar(child: Text(avatarText)),
+                      title: isEditing
+                          ? Row(
+                        children: [
+                          Expanded(
+                            child: TextFormField(
+                              initialValue: _editingMessageText ??
+                                  msg['message'],
+                              autofocus: true,
+                              onChanged: (val) =>
+                              _editingMessageText = val,
+                            ),
                           ),
-                          child: ListTile(
-                            leading: CircleAvatar(child: Text(avatarText)),
-                            title: isEditing
-                                ? Row(
-                                    children: [
-                                      Expanded(
-                                        child: TextFormField(
-                                          initialValue: _editingMessageText ?? msg['message'],
-                                          autofocus: true,
-                                          onChanged: (val) => _editingMessageText = val,
-                                        ),
-                                      ),
-                                      IconButton(icon: Icon(Icons.save), onPressed: _editMessage),
-                                      IconButton(
-                                        icon: Icon(Icons.cancel),
-                                        onPressed: () {
-                                          setState(() {
-                                            _editingMessageId = null;
-                                            _editingMessageText = null;
-                                          });
-                                        },
-                                      ),
-                                    ],
-                                  )
-                                : Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(msg['message'] ?? ''),
-                                      if (editedRole != null)
-                                        Text(
-                                          '(edited by $editedRole)',
-                                          style: TextStyle(
-                                            fontSize: 10,
-                                            color: Colors.blueGrey,
-                                            fontStyle: FontStyle.italic,
+                          IconButton(
+                              icon: Icon(Icons.save),
+                              onPressed: _editMessage),
+                          IconButton(
+                            icon: Icon(Icons.cancel),
+                            onPressed: () {
+                              setState(() {
+                                _editingMessageId = null;
+                                _editingMessageText = null;
+                              });
+                            },
+                          ),
+                        ],
+                      )
+                          : Column(
+                        crossAxisAlignment:
+                        CrossAxisAlignment.start,
+                        children: [
+                          Text(msg['message'] ?? ''),
+                          if (editedRole != null)
+                            Text(
+                              '(edited by $editedRole)',
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: Colors.blueGrey,
+                                fontStyle: FontStyle.italic,
+                              ),
+                            ),
+                          if (attachments.isNotEmpty)
+                            ...attachments.map((a) {
+                              final url = a['url'];
+                              final isImage =
+                                  a['type'] == 'image';
+                              final isPdf = a['originalName']
+                                  ?.toLowerCase()
+                                  .endsWith('.pdf') ??
+                                  false;
+
+                              if (isImage) {
+                                return GestureDetector(
+                                  onTap: () =>
+                                      _showFullScreenImage(
+                                          context, url),
+                                  child: Padding(
+                                    padding:
+                                    const EdgeInsets.only(
+                                        top: 5),
+                                    child: Image.network(
+                                      url,
+                                      height: 90,
+                                      width: 90,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __,
+                                          ___) =>
+                                          Icon(Icons
+                                              .broken_image),
+                                    ),
+                                  ),
+                                );
+                              } else if (isPdf) {
+                                return GestureDetector(
+                                  onTap: () async {
+                                    if (await canLaunchUrl(
+                                        Uri.parse(url))) {
+                                      await launchUrl(
+                                          Uri.parse(url));
+                                    } else {
+                                      ToastHelper.showError(
+                                          'Could not open PDF');
+                                    }
+                                  },
+                                  child: Padding(
+                                    padding:
+                                    const EdgeInsets.only(
+                                        top: 5),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                            Icons.picture_as_pdf,
+                                            color:
+                                            Colors.red),
+                                        SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            a['originalName'] ??
+                                                '',
+                                            overflow: TextOverflow
+                                                .ellipsis,
+                                            style: TextStyle(
+                                              decoration: TextDecoration
+                                                  .underline,
+                                              color: Colors
+                                                  .blue,
+                                            ),
                                           ),
                                         ),
-                                      if (attachments.isNotEmpty)
-                                        ...attachments.map((a) {
-                                          if (a['type'] == 'image')
-                                            return Padding(
-                                              padding: const EdgeInsets.only(top: 5),
-                                              child: Image.network(
-                                                a['url'],
-                                                height: 90,
-                                                width: 90,
-                                                fit: BoxFit.cover,
-                                                errorBuilder: (_, __, ___) => Icon(Icons.broken_image),
-                                              ),
-                                            );
-                                          return Padding(
-                                            padding: const EdgeInsets.only(top: 5),
-                                            child: Row(
-                                              children: [
-                                                Icon(Icons.attach_file),
-                                                SizedBox(width: 6),
-                                                Text(a['originalName'] ?? ''),
-                                              ],
-                                            ),
-                                          );
-                                        }),
-                                    ],
+                                      ],
+                                    ),
                                   ),
-                            subtitle: Text(
-                              '$sender • ${DateFormat('dd/MM/yy, HH:mm').format(DateTime.parse(msg['createdAt']))}',
-                            ),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (!isEditing) ...[
-                                  IconButton(
-                                    icon: Icon(Icons.edit, size: 16),
-                                    tooltip: 'Edit',
-                                    onPressed: () {
-                                      setState(() {
-                                        _editingMessageId = msg['_id'];
-                                        _editingMessageText = msg['message'];
-                                      });
-                                    },
+                                );
+                              } else {
+                                return GestureDetector(
+                                  onTap: () async {
+                                    if (await canLaunchUrl(
+                                        Uri.parse(url))) {
+                                      await launchUrl(
+                                          Uri.parse(url));
+                                    } else {
+                                      ToastHelper.showError(
+                                          'Could not open file');
+                                    }
+                                  },
+                                  child: Padding(
+                                    padding:
+                                    const EdgeInsets.only(
+                                        top: 5),
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons
+                                            .attach_file),
+                                        SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            a['originalName'] ??
+                                                '',
+                                            overflow: TextOverflow
+                                                .ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                  // IconButton(
-                                  //   icon: Icon(Icons.delete, size: 16, color: Colors.red),
-                                  //   tooltip: 'Delete',
-                                  //   onPressed: () => _deleteMessage(msg['_id']),
-                                  // ),
-                                ]
-                              ],
+                                );
+                              }
+                            }),
+                        ],
+                      ),
+                      subtitle: Text(
+                        '$sender • ${DateFormat('dd/MM/yy, HH:mm').format(DateTime.parse(msg['createdAt']))}',
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (!isEditing) ...[
+                            IconButton(
+                              icon: Icon(Icons.edit, size: 16),
+                              tooltip: 'Edit',
+                              onPressed: () {
+                                setState(() {
+                                  _editingMessageId = msg['_id'];
+                                  _editingMessageText = msg['message'];
+                                });
+                              },
                             ),
-                          ),
-                        );
-                      },
+                            // IconButton(
+                            //   icon: Icon(Icons.delete, size: 16, color: Colors.red),
+                            //   tooltip: 'Delete',
+                            //   onPressed: () => _deleteMessage(msg['_id']),
+                            // ),
+                          ]
+                        ],
+                      ),
                     ),
+                  );
+                },
+              ),
             ),
           ),
           _buildChatComposer(responsive),
         ],
+      ),
+    );
+  }
+
+  void _showFullScreenImage(BuildContext context, String url) {
+    final galleryData = {
+      'images': [url],
+      'initial_index': 0,
+    };
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (ctx) => Scaffold(
+            appBar: AppBar(),
+            body: ImageGalleryViewer(imageUrls: [url])
+        ),
       ),
     );
   }
@@ -1037,17 +1140,12 @@ class _TechnicalConsultationPageState extends State<TechnicalConsultationPage> {
       }
 
       final userId = await UserService.getCurrentUserId();
-      print('📤 Sending message with userId: $userId');
-      print('📤 Project ID: ${widget.project.id}');
-      print('📤 Message text: $text');
-      print('📤 Attachments count: ${attachments?.length ?? 0}');
-      
+
       if (userId == null) {
-        print('❌ User ID is null - not authenticated');
         ToastHelper.showError('User not authenticated');
         return;
       }
-      
+
       final response = await TechnicalConsultationApi.createMessage(
         projectId: widget.project.id,
         message: text,
@@ -1055,15 +1153,11 @@ class _TechnicalConsultationPageState extends State<TechnicalConsultationPage> {
         senderRole: widget.userRole.name,
         attachments: attachments,
       );
-      
-      print('📤 Create message response success: ${response.success}');
-      print('📤 Create message response: ${response.data}');
-      print('📤 Create message error: ${response.message}');
 
       if (response.success) {
         _messageController.clear();
         setState(() => _pendingFiles.clear());
-        
+
         if (hasText && hasFiles) {
           ToastHelper.showSuccess('Message and ${attachments?.length ?? 0} file(s) sent');
         } else if (hasText) {
@@ -1071,7 +1165,7 @@ class _TechnicalConsultationPageState extends State<TechnicalConsultationPage> {
         } else {
           ToastHelper.showSuccess('${attachments?.length ?? 0} file(s) sent');
         }
-        
+
         // Refresh messages to show the new message
         await _fetchMessages();
       } else {
@@ -1289,7 +1383,7 @@ class _TechnicalConsultationPageState extends State<TechnicalConsultationPage> {
         return;
       }
 
-      Navigator.pushReplacement(
+      Navigator.push(
         context,
         MaterialPageRoute(
           builder: (context) => PaymentPage(
@@ -1321,9 +1415,11 @@ class _TechnicalConsultationPageState extends State<TechnicalConsultationPage> {
       ResponsiveHelper responsive, bool canAccess, bool isCompleted) {
     return Column(
       children: [
-        _loadingStageInfo
-            ? SizedBox(
-                width: double.infinity,
+        Row(
+          children: [
+            Expanded(
+              child: _loadingStageInfo
+                  ? SizedBox(
                 height: responsive.getButtonHeight(),
                 child: ElevatedButton.icon(
                   onPressed: null,
@@ -1343,99 +1439,178 @@ class _TechnicalConsultationPageState extends State<TechnicalConsultationPage> {
                   ),
                 ),
               )
-            : () {
-
-                return SizedBox(
-                  width: double.infinity,
-                  height: responsive.getButtonHeight(),
-                  child: ElevatedButton.icon(
-                    onPressed: canAccess
-                        ? _onMarkComplete
-                        : null,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor:
-                          const Color(0xFF10B981) ,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      elevation: 0,
-                    ),
-                    icon: _submittingComplete
-                        ? SizedBox(
-                            width: responsive.getIconSize(18),
-                            height: responsive.getIconSize(18),
-                            child: const CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                          )
-                        : Icon(
-                            Icons.check_circle,
-                            size: responsive.getIconSize(20),
-                          ),
-                    label: Text(
-                      _submittingComplete
-                          ? 'Marking…'
-                          : isCompleted
-                          ? 'Completed ✓'
-                          : 'Mark as Complete',
-                      style: TextStyle(
-                        fontSize: responsive.getFontSize(16),
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
+                  : SizedBox(
+                height: responsive.getButtonHeight(),
+                child: ElevatedButton.icon(
+                  onPressed: canAccess ? _onMarkComplete : null,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF10B981),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    elevation: 0,
+                  ),
+                  icon: _submittingComplete
+                      ? SizedBox(
+                          width: responsive.getIconSize(18),
+                          height: responsive.getIconSize(18),
+                          child: const CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : Icon(Icons.check_circle, size: responsive.getIconSize(20)),
+                  label: Text(
+                    _submittingComplete
+                        ? 'Marking…'
+                        : isCompleted
+                        ? 'Completed ✓'
+                        : 'Mark as Complete',
+                    style: TextStyle(
+                      fontSize: responsive.getFontSize(16),
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
                     ),
                   ),
-                );
-              }(),
-        SizedBox(height: responsive.getSpacing(12)),
-        SizedBox(
-          width: double.infinity,
-          height: responsive.getButtonHeight(),
-          child: ElevatedButton.icon(
-            onPressed: canAccess ? _onResetStage : null,
-            style: ElevatedButton.styleFrom(
-              backgroundColor:
-              canAccess ? const Color(0xFFDC2626) : const Color(0xFFD1D5DB),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
-              elevation: 0,
-            ),
-            icon: Icon(Icons.restart_alt, size: responsive.getIconSize(20)),
-            label: Text(
-              'Reset Stage',
-              style: TextStyle(
-                fontSize: responsive.getFontSize(16),
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
+                ),
               ),
             ),
-          ),
+            SizedBox(width: responsive.getSpacing(12)),
+            Expanded(
+              child: SizedBox(
+                height: responsive.getButtonHeight(),
+                child: ElevatedButton.icon(
+                  onPressed: canAccess ? _onResetStage : null,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: canAccess ? const Color(0xFFDC2626) : const Color(0xFFD1D5DB),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    elevation: 0,
+                  ),
+                  icon: Icon(Icons.restart_alt, size: responsive.getIconSize(20)),
+                  label: Text(
+                    'Reset Stage',
+                    style: TextStyle(
+                      fontSize: responsive.getFontSize(16),
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
         SizedBox(height: responsive.getSpacing(12)),
-        SizedBox(
-          width: double.infinity,
-          height: responsive.getButtonHeight(),
-          child: ElevatedButton.icon(
-            onPressed: canAccess
-                ? () => ToastHelper.showSuccess('Document shared')
-                : null,
-            style: ElevatedButton.styleFrom(
-              backgroundColor:
-              canAccess ? const Color(0xFF10B981) : const Color(0xFFD1D5DB),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
-              elevation: 0,
-            ),
-            icon: Icon(Icons.share, size: responsive.getIconSize(20)),
-            label: Text(
-              'Share Doc',
-              style: TextStyle(
-                fontSize: responsive.getFontSize(16),
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
+        Row(
+          children: [
+            Expanded(
+              child: SizedBox(
+                height: responsive.getButtonHeight(),
+                child: ElevatedButton.icon(
+                  onPressed: canAccess
+                      ? () => ToastHelper.showSuccess('Will Update Soon...')
+                      : null,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor:
+                    canAccess ? const Color(0xFF10B981) : const Color(0xFFD1D5DB),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                    elevation: 0,
+                  ),
+                  icon: Icon(Icons.share, size: responsive.getIconSize(20)),
+                  label: Text(
+                    'Share Doc',
+                    style: TextStyle(
+                      fontSize: responsive.getFontSize(14),
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
+            SizedBox(width: responsive.getSpacing(12)),
+            Expanded(
+              child: SizedBox(
+                height: responsive.getButtonHeight(),
+                child: ElevatedButton.icon(
+                  onPressed: canAccess ? () => _showGuidelinesDialog() : null,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: canAccess ? const Color(0xFF7C3AED) : const Color(0xFFD1D5DB),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    elevation: 0,
+                  ),
+                  icon: Icon(Icons.help_outline, size: responsive.getIconSize(20)),
+                  label: Text(
+                    'Guidelines',
+                    style: TextStyle(
+                      fontSize: responsive.getFontSize(14),
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );
   }
 
+  void _showGuidelinesDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Stage Guidelines'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: StageGuidelineWidget(
+            organizationId: widget.organization.id,
+            stageName: 'technicalconsultantpaymentconfirmation',
+            onGuidelinesUpdated: () {
+              // No need to reload requirement form for guidelines
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
 
+  Widget _buildErrorBox(ResponsiveHelper responsive) {
+    return Container(
+      padding: EdgeInsets.all(responsive.getSpacing(16)),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFEE2E2),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFFFCA5A5)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.warning,
+              color: const Color(0xFFDC2626),
+              size: responsive.getIconSize(24)),
+          SizedBox(width: responsive.getSpacing(12)),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Previous Stage Required',
+                    style: TextStyle(
+                        fontSize: responsive.getFontSize(14),
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFFDC2626))),
+                SizedBox(height: responsive.getSpacing(4)),
+                Text('Please complete Work Schedule first',
+                    style: TextStyle(
+                        fontSize: responsive.getFontSize(12),
+                        color: const Color(0xFFA5161D))),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

@@ -42,10 +42,12 @@ class _CreateWorkReportPageState extends State<CreateWorkReportPage> {
   @override
   void initState() {
     super.initState();
-    print('📸 CreateReport initState - received task images: ${widget.taskImages}');
+
     if (widget.taskImages != null) {
       _taskImageUrls = List.from(widget.taskImages!);
-      print('📸 Task image URLs set: $_taskImageUrls');
+
+    } else {
+      _taskImageUrls=[];
     }
   }
 
@@ -123,7 +125,7 @@ class _CreateWorkReportPageState extends State<CreateWorkReportPage> {
         final downloadUrl = response.data?['url'];
         if (downloadUrl != null) {
           ToastHelper.showSuccess('Download started');
-          print('📥 Download URL: $downloadUrl');
+          
         } else {
           ToastHelper.showError('No download URL in response');
         }
@@ -137,12 +139,18 @@ class _CreateWorkReportPageState extends State<CreateWorkReportPage> {
 
   Future<void> _uploadImages() async {
     for (File image in _selectedImages) {
-      _uploadedImages.add({
-        'fileType': 'image',
-        'url': image.path,
-        'originalName': image.path.split('/').last,
-        'uploadedAt': DateTime.now().toIso8601String(),
-      });
+      final response = await WorkReportService.uploadImage(imageFile: image);
+      
+      if (response.success && response.data != null) {
+        _uploadedImages.add({
+          'fileType': 'image',
+          'url': response.data!['url'],
+          'originalName': image.path.split('/').last,
+          'uploadedAt': DateTime.now().toIso8601String(),
+        });
+      } else {
+        ToastHelper.showError('Failed to upload ${image.path.split('/').last}');
+      }
     }
   }
 
@@ -185,18 +193,16 @@ class _CreateWorkReportPageState extends State<CreateWorkReportPage> {
         placeOfStay: _placeOfStayCtrl.text,
         images: _uploadedImages,
       );
-      print('RAW API response: ${response.toString()}');
 
-      print('📸 CreateReport - API success: ${response.success}, message: ${response.message}, data: ${response.data}');
       if (response.statusCode==201) {
         ToastHelper.showSuccess('Work report saved successfully');
-        // print('🟡 Submitting work report with:');
-        // print('projectId: ${widget.projectId}');
-        // print('organizationId: ${widget.organizationId}');
-        // print('workerName: ${_workerNameCtrl.text}');
-        // print('date: ${_date.toIso8601String()}');
-        // print('placeOfWork: ${_placeOfWorkCtrl.text}');
-        // print('images: $_uploadedImages');
+        // 
+        // 
+        // 
+        // 
+        // 
+        // 
+        // 
 
         Navigator.of(context).pop();
         return;
@@ -209,7 +215,6 @@ class _CreateWorkReportPageState extends State<CreateWorkReportPage> {
       setState(() => _isLoading = false);
     }
   }
-
 
   @override
   Widget build(BuildContext context) {
@@ -529,11 +534,18 @@ class _CreateWorkReportPageState extends State<CreateWorkReportPage> {
                                 ..._taskImageUrls.asMap().entries.map((entry) {
                                   int index = entry.key;
                                   String imageUrl = entry.value;
-                                  print('📸 Displaying task image: $imageUrl');
+                                  
                                   return Stack(
                                     children: [
                                       InkWell(
-                                        onTap: () => ImageGalleryViewer(imageUrls: _taskImageUrls),
+                                        onTap: () => Navigator.of(context).push(
+                                          MaterialPageRoute(
+                                            builder: (context) => ImageGalleryViewer(
+                                              imageUrls: _taskImageUrls,
+                                              initialIndex: index,
+                                            ),
+                                          ),
+                                        ),
                                         child: Container(
                                           width: 80,
                                           height: 80,

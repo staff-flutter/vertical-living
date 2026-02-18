@@ -15,7 +15,6 @@ import 'package:vertical_living/models/user_role.dart';
 import 'package:vertical_living/utils/responsive_helper.dart';
 import 'package:vertical_living/utils/toast_helper.dart';
 
-
 class InviteWorkersPage extends StatefulWidget {
   final Project project;
   final Organization organization;

@@ -1,3 +1,599 @@
+// import 'package:flutter/material.dart';
+// import 'package:flutter_bloc/flutter_bloc.dart';
+// import 'package:form_field_validator/form_field_validator.dart';
+// import 'package:equatable/equatable.dart';
+// import 'dart:convert';
+// import 'dart:io';
+// import 'package:file_picker/file_picker.dart';
+// import '../../../services/accounting/accounts_service.dart';
+// import '../../../utiils/responsive_helper.dart';
+// import '../../../utiils/toast_helper.dart';
+//
+// // Events
+// abstract class VendorUpdateEvent extends Equatable {
+//   const VendorUpdateEvent();
+//   @override
+//   List<Object?> get props => [];
+// }
+//
+// class UpdateFormData extends VendorUpdateEvent {
+//   final Map<String, String> data;
+//   const UpdateFormData(this.data);
+//   @override
+//   List<Object?> get props => [data];
+// }
+//
+// class UpdateVendor extends VendorUpdateEvent {}
+//
+// // States
+// abstract class VendorUpdateState extends Equatable {
+//   const VendorUpdateState();
+//   @override
+//   List<Object?> get props => [];
+// }
+//
+// class UpdateInitial extends VendorUpdateState {}
+// class UpdateLoading extends VendorUpdateState {}
+// class VendorUpdated extends VendorUpdateState {}
+// class UpdateError extends VendorUpdateState {
+//   final String message;
+//   const UpdateError(this.message);
+//   @override
+//   List<Object?> get props => [message];
+// }
+//
+// // BLoC
+// class VendorUpdateBloc extends Bloc<VendorUpdateEvent, VendorUpdateState> {
+//   final Map<String, String> _formData = {};
+//   final String vendorId;
+//   final Map<String, dynamic> vendorData;
+//
+//   VendorUpdateBloc(this.vendorId, this.vendorData) : super(UpdateInitial()) {
+//     on<UpdateFormData>(_onUpdateFormData);
+//     on<UpdateVendor>(_onUpdateVendor);
+//   }
+//
+//   void _onUpdateFormData(UpdateFormData event, Emitter<VendorUpdateState> emit) {
+//     _formData.addAll(event.data);
+//   }
+//
+//   void _onUpdateVendor(UpdateVendor event, Emitter<VendorUpdateState> emit) async {
+//     emit(UpdateLoading());
+//
+//     try {
+//       final firstName = _formData['firstName']?.trim() ?? '';
+//       final lastName = _formData['lastName']?.trim() ?? '';
+//       final email = _formData['email']?.trim() ?? '';
+//       final phone = _formData['phone']?.trim() ?? '';
+//       final mobile = _formData['mobile']?.trim() ?? phone;
+//
+//       // Create the phone as JSON string (like in create vendor)
+//       final phoneJson = '{"work":"$phone","mobile":"$mobile"}';
+//
+//       final vendorName = '$firstName $lastName'.trim();
+//       final companyName = _formData['companyName']?.trim();
+//       final finalCompanyName = companyName?.isNotEmpty == true ? companyName! : vendorName;
+//
+//       // Clean currency value (remove description)
+//       final currencyValue = _formData['currency']?.trim() ?? 'INR';
+//       final cleanCurrency = currencyValue.split(' ').first; // Get just 'INR' from 'INR - Indian Rupee'
+//
+//       final response = await AccountsService.updateVendor(
+//         id: vendorId,
+//         name: vendorName,
+//         companyName: finalCompanyName,
+//         contactNo: phoneJson,
+//         email: email,
+//         additionalData: {
+//           'organizationId': vendorData['organizationId'] ?? '',
+//           'vendorLanguage': _formData['language']?.trim() ?? 'English',
+//           'currency': cleanCurrency,
+//         },
+//       );
+//
+//       if (response.success || response.statusCode == 201) {
+//
+//         emit(VendorUpdated());
+//       } else {
+//
+//         emit(UpdateError(response.message));
+//       }
+//     } catch (e) {
+//       emit(UpdateError(e.toString()));
+//     }
+//   }
+// }
+//
+// class UpdateVendorPage extends StatelessWidget {
+//   final String vendorId;
+//   final Map<String, dynamic> vendorData;
+//
+//   const UpdateVendorPage({
+//     Key? key,
+//     required this.vendorId,
+//     required this.vendorData,
+//   }) : super(key: key);
+//
+//   @override
+//   Widget build(BuildContext context) {
+//     return BlocProvider(
+//       create: (context) => VendorUpdateBloc(vendorId, vendorData),
+//       child: UpdateVendorView(vendorData: vendorData),
+//     );
+//   }
+// }
+//
+// class UpdateVendorView extends StatefulWidget {
+//   final Map<String, dynamic> vendorData;
+//
+//   const UpdateVendorView({Key? key, required this.vendorData}) : super(key: key);
+//
+//   @override
+//   State<UpdateVendorView> createState() => _UpdateVendorViewState();
+// }
+//
+// class _UpdateVendorViewState extends State<UpdateVendorView> {
+//   late Map<String, TextEditingController> _controllers;
+//   List<File> _selectedFiles = [];
+//
+//   int _currentStep = 0;
+//   final List<String> _steps = ['Main Information', 'Details', 'Documents'];
+//
+//   @override
+//   void initState() {
+//     super.initState();
+//     _initializeControllers();
+//   }
+//
+//   void _initializeControllers() {
+//     Map<String, String> phoneData = {'work': '', 'mobile': ''};
+//
+//     if (widget.vendorData['phone'] != null) {
+//       try {
+//         final phoneObj = widget.vendorData['phone'];
+//         if (phoneObj is Map) {
+//           phoneData['work'] = phoneObj['work']?.toString() ?? '';
+//           phoneData['mobile'] = phoneObj['mobile']?.toString() ?? '';
+//         }
+//       } catch (e) {
+//
+//       }
+//     }
+//
+//     if (phoneData['work']!.isEmpty && phoneData['mobile']!.isEmpty) {
+//       try {
+//         if (widget.vendorData['contactNo'] != null) {
+//           final contactData = widget.vendorData['contactNo'];
+//           if (contactData is String && contactData.startsWith('{')) {
+//             final phoneJson = jsonDecode(contactData);
+//             phoneData['work'] = phoneJson['work']?.toString() ?? '';
+//             phoneData['mobile'] = phoneJson['mobile']?.toString() ?? '';
+//           } else {
+//             phoneData['work'] = contactData.toString();
+//           }
+//         }
+//       } catch (e) {
+//         phoneData['work'] = widget.vendorData['contactNo']?.toString() ?? '';
+//       }
+//     }
+//
+//     _controllers = {
+//       'firstName': TextEditingController(text: _extractFirstName()),
+//       'lastName': TextEditingController(text: _extractLastName()),
+//       'companyName': TextEditingController(text: widget.vendorData['companyName'] ?? ''),
+//       'email': TextEditingController(text: widget.vendorData['email'] ?? ''),
+//       'phone': TextEditingController(text: phoneData['work'] ?? ''),
+//       'mobile': TextEditingController(text: phoneData['mobile'] ?? ''),
+//       'language': TextEditingController(text: widget.vendorData['vendorLanguage'] ?? 'English'),
+//       'panNumber': TextEditingController(text: widget.vendorData['panNumber'] ?? ''),
+//       'currency': TextEditingController(text: widget.vendorData['currency'] ?? 'INR'),
+//       'accountsPayable': TextEditingController(text: widget.vendorData['accountsPayable'] ?? ''),
+//       'openingBalance': TextEditingController(text: widget.vendorData['openingBalance']?.toString() ?? '0'),
+//       'paymentTerms': TextEditingController(text: widget.vendorData['paymentTerms'] ?? 'Due on Receipt'),
+//     };
+//   }
+//
+//   String _extractFirstName() {
+//     if (widget.vendorData['firstName'] != null && widget.vendorData['firstName'].toString().isNotEmpty) {
+//       return widget.vendorData['firstName'].toString();
+//     }
+//
+//     final name = widget.vendorData['name']?.toString() ?? '';
+//     if (name.isEmpty) return '';
+//
+//     final parts = name.split(' ');
+//     return parts.isNotEmpty ? parts.first : '';
+//   }
+//
+//   String _extractLastName() {
+//     if (widget.vendorData['lastName'] != null && widget.vendorData['lastName'].toString().isNotEmpty) {
+//       return widget.vendorData['lastName'].toString();
+//     }
+//
+//     final name = widget.vendorData['name']?.toString() ?? '';
+//     if (name.isEmpty) return '';
+//
+//     final parts = name.split(' ');
+//     return parts.length > 1 ? parts.sublist(1).join(' ') : '';
+//   }
+//
+//   @override
+//   void dispose() {
+//     _controllers.values.forEach((c) => c.dispose());
+//     super.dispose();
+//   }
+//
+//   void _nextStep() {
+//     if (_currentStep < _steps.length - 1) {
+//       setState(() => _currentStep++);
+//     }
+//   }
+//
+//   void _previousStep() {
+//     if (_currentStep > 0) {
+//       setState(() => _currentStep--);
+//     }
+//   }
+//
+//   void _updateVendor() {
+//     final formData = <String, String>{};
+//     _controllers.forEach((key, controller) {
+//       formData[key] = controller.text;
+//     });
+//
+//     context.read<VendorUpdateBloc>().add(UpdateFormData(formData));
+//     context.read<VendorUpdateBloc>().add(UpdateVendor());
+//   }
+//
+//   void _updateDocuments() async {
+//     if (_selectedFiles.isEmpty) {
+//       ToastHelper.showError('Please select documents to upload');
+//       return;
+//     }
+//
+//     try {
+//       final response = await AccountsService.updateVendorDocuments(
+//         id: widget.vendorData['_id'] ?? '',
+//         files: _selectedFiles,
+//         organizationId: widget.vendorData['organizationId'],
+//       );
+//
+//       if (response.success) {
+//         ToastHelper.showSuccess('Documents updated successfully');
+//         // Return updated vendor data to refresh the list
+//         Navigator.pop(context, response.data);
+//       } else {
+//         ToastHelper.showError(response.message);
+//       }
+//     } catch (e) {
+//       ToastHelper.showError(e.toString());
+//     }
+//   }
+//
+//   void _pickFiles() async {
+//     try {
+//       FilePickerResult? result = await FilePicker.platform.pickFiles(
+//         allowMultiple: true,
+//         type: FileType.custom,
+//         allowedExtensions: ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'],
+//       );
+//
+//       if (result != null) {
+//         setState(() {
+//           _selectedFiles = result.paths.map((path) => File(path!)).toList();
+//         });
+//       }
+//     } catch (e) {
+//       ToastHelper.showError('Error picking files: $e');
+//     }
+//   }
+//
+//   IconData _getDocumentIcon(String type) {
+//     switch (type.toLowerCase()) {
+//       case 'pdf':
+//         return Icons.picture_as_pdf;
+//       case 'doc':
+//       case 'docx':
+//         return Icons.description;
+//       case 'jpg':
+//       case 'jpeg':
+//       case 'png':
+//         return Icons.image;
+//       default:
+//         return Icons.insert_drive_file;
+//     }
+//   }
+//
+//   String _formatDate(String? dateStr) {
+//     if (dateStr == null) return 'Unknown';
+//     try {
+//       final date = DateTime.parse(dateStr);
+//       return '${date.day}/${date.month}/${date.year}';
+//     } catch (e) {
+//       return 'Unknown';
+//     }
+//   }
+//
+//   void _openDocument(String? url) {
+//     if (url == null || url.isEmpty) {
+//       ToastHelper.showError('Document URL not available');
+//       return;
+//     }
+//     // TODO: Implement document opening with url_launcher
+//     ToastHelper.showInfo('Opening: $url');
+//   }
+//
+//   @override
+//   Widget build(BuildContext context) {
+//     final responsive = ResponsiveHelper(context);
+//
+//     return BlocListener<VendorUpdateBloc, VendorUpdateState>(
+//       listener: (context, state) {
+//         if (state is VendorUpdated) {
+//           ToastHelper.showSuccess('Vendor updated successfully');
+//           Navigator.pop(context);
+//         } else if (state is UpdateError) {
+//           ToastHelper.showError(state.message);
+//         }
+//       },
+//       child: Scaffold(
+//         backgroundColor: const Color(0xFFF5F7FA),
+//         appBar: AppBar(
+//           backgroundColor: Colors.white,
+//           elevation: 1,
+//           title: const Text(
+//             'Update Vendor',
+//             style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF1F2937)),
+//           ),
+//           leading: IconButton(
+//             icon: const Icon(Icons.close, color: Color(0xFF2563EB)),
+//             onPressed: () => Navigator.pop(context),
+//           ),
+//         ),
+//         body: SafeArea(
+//           child: Column(
+//             children: [
+//               Container(
+//                 padding: EdgeInsets.all(responsive.getSpacing(16)),
+//                 child: Row(
+//                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+//                   children: List.generate(_steps.length, (index) => _buildStepIndicator(index, responsive)),
+//                 ),
+//               ),
+//               Expanded(
+//                 child: SingleChildScrollView(
+//                   padding: EdgeInsets.all(responsive.getSpacing(16)),
+//                   child: _buildStepContent(responsive),
+//                 ),
+//               ),
+//             ],
+//           ),
+//         ),
+//         bottomNavigationBar: BlocBuilder<VendorUpdateBloc, VendorUpdateState>(
+//           builder: (context, state) {
+//             final isLoading = state is UpdateLoading;
+//             return Container(
+//               padding: const EdgeInsets.all(16),
+//               decoration: const BoxDecoration(
+//                 color: Colors.white,
+//                 boxShadow: [BoxShadow(offset: Offset(0, -2), blurRadius: 4, color: Colors.black12)],
+//               ),
+//               child: Row(
+//                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
+//                 children: [
+//                   TextButton(
+//                     onPressed: _currentStep > 0 ? _previousStep : () => Navigator.pop(context),
+//                     child: Text(
+//                       _currentStep > 0 ? 'Previous' : 'Cancel',
+//                       style: const TextStyle(color: Color(0xFF2563EB)),
+//                     ),
+//                   ),
+//                   Row(
+//                     children: [
+//                       ElevatedButton(
+//                         onPressed: !isLoading ? (_currentStep == 2 ? _updateDocuments : _updateVendor) : null,
+//                         style: ElevatedButton.styleFrom(
+//                           backgroundColor: Colors.green,
+//                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+//                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+//                         ),
+//                         child: Text(
+//                           _currentStep == 2 ? 'Update Documents' : 'Update Vendor',
+//                           style: const TextStyle(color: Colors.white),
+//                         ),
+//                       ),
+//                       if (_currentStep < _steps.length - 1) ...[
+//                         const SizedBox(width: 8),
+//                         ElevatedButton(
+//                           onPressed: !isLoading ? _nextStep : null,
+//                           style: ElevatedButton.styleFrom(
+//                             backgroundColor: const Color(0xFF2563EB),
+//                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+//                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+//                           ),
+//                           child: const Text('Next', style: TextStyle(color: Colors.white)),
+//                         ),
+//                       ],
+//                     ],
+//                   ),
+//                 ],
+//               ),
+//             );
+//           },
+//         ),
+//       ),
+//     );
+//   }
+//
+//   Widget _buildStepContent(ResponsiveHelper responsive) {
+//     switch (_currentStep) {
+//       case 0:
+//         return Column(
+//           children: [
+//             _buildTextField('firstName', 'First Name', Icons.person, responsive),
+//             _buildTextField('lastName', 'Last Name', Icons.person_outline, responsive),
+//             _buildTextField('companyName', 'Company Name', Icons.business, responsive),
+//             _buildTextField('email', 'Email', Icons.email, responsive),
+//             _buildTextField('phone', 'Work Number', Icons.phone, responsive),
+//             _buildTextField('mobile', 'Mobile Number', Icons.phone_android, responsive),
+//             _buildDropdown('language', 'Language', ['English', 'Spanish', 'French'], responsive),
+//           ],
+//         );
+//       case 1:
+//         return Column(
+//           children: [
+//             _buildTextField('panNumber', 'PAN Number', Icons.credit_card, responsive,
+//                 textCapitalization: TextCapitalization.characters),
+//             _buildDropdown('currency', 'Currency', ['INR', 'USD', 'EUR'], responsive),
+//             _buildTextField('accountsPayable', 'Accounts Payable', Icons.account_balance_wallet, responsive),
+//             _buildTextField('openingBalance', 'Opening Balance', Icons.attach_money, responsive,
+//                 keyboardType: const TextInputType.numberWithOptions(decimal: true)),
+//             _buildDropdown('paymentTerms', 'Payment Terms', ['Due on Receipt', 'Net 30', 'Net 60', 'Net 90'], responsive),
+//           ],
+//         );
+//       case 2:
+//         return Column(
+//           children: [
+//             Text('Documents', style: TextStyle(fontSize: responsive.getFontSize(18), fontWeight: FontWeight.bold)),
+//             const SizedBox(height: 16),
+//
+//             // Existing Documents
+//             if (widget.vendorData['documents'] != null && (widget.vendorData['documents'] as List).isNotEmpty) ...[
+//               Text('Existing Documents:', style: TextStyle(fontSize: responsive.getFontSize(16), fontWeight: FontWeight.w600)),
+//               const SizedBox(height: 8),
+//               ...(widget.vendorData['documents'] as List).map((doc) => Card(
+//                 child: ListTile(
+//                   leading: Icon(_getDocumentIcon(doc['type'] ?? 'file')),
+//                   title: Text(doc['originalName'] ?? 'Document'),
+//                   subtitle: Text('Uploaded: ${_formatDate(doc['uploadedAt'])}'),
+//                   trailing: IconButton(
+//                     icon: const Icon(Icons.visibility, color: Color(0xFF2563EB)),
+//                     onPressed: () => _openDocument(doc['url']),
+//                   ),
+//                 ),
+//               )).toList(),
+//               const SizedBox(height: 16),
+//             ],
+//
+//             // Upload New Documents
+//             Text('Upload New Documents:', style: TextStyle(fontSize: responsive.getFontSize(16), fontWeight: FontWeight.w600)),
+//             const SizedBox(height: 8),
+//             ElevatedButton.icon(
+//               onPressed: _pickFiles,
+//               icon: const Icon(Icons.attach_file),
+//               label: const Text('Select Documents'),
+//               style: ElevatedButton.styleFrom(
+//                 backgroundColor: const Color(0xFF2563EB),
+//                 foregroundColor: Colors.white,
+//               ),
+//             ),
+//             const SizedBox(height: 16),
+//             if (_selectedFiles.isNotEmpty) ...[
+//               Text('Selected Files:', style: TextStyle(fontSize: responsive.getFontSize(14), fontWeight: FontWeight.w500)),
+//               const SizedBox(height: 8),
+//               ..._selectedFiles.map((file) => Card(
+//                 child: ListTile(
+//                   leading: const Icon(Icons.insert_drive_file),
+//                   title: Text(file.path.split('/').last),
+//                   trailing: IconButton(
+//                     icon: const Icon(Icons.remove_circle, color: Colors.red),
+//                     onPressed: () {
+//                       setState(() {
+//                         _selectedFiles.remove(file);
+//                       });
+//                     },
+//                   ),
+//                 ),
+//               )).toList(),
+//             ],
+//           ],
+//         );
+//       default:
+//         return const SizedBox.shrink();
+//     }
+//   }
+//
+//   Widget _buildTextField(String key, String label, IconData icon, ResponsiveHelper responsive,
+//       {TextInputType? keyboardType, TextCapitalization textCapitalization = TextCapitalization.none}) {
+//     final controller = _controllers[key];
+//     if (controller == null) return const SizedBox();
+//
+//     return Padding(
+//       padding: EdgeInsets.only(bottom: responsive.getSpacing(16)),
+//       child: TextFormField(
+//         controller: controller,
+//         decoration: InputDecoration(
+//           labelText: label,
+//           prefixIcon: Icon(icon, color: const Color(0xFF2563EB)),
+//           border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+//         ),
+//         keyboardType: keyboardType ?? TextInputType.text,
+//         textCapitalization: textCapitalization,
+//       ),
+//     );
+//   }
+//
+//   Widget _buildDropdown(String key, String label, List<String> options, ResponsiveHelper responsive) {
+//     final controller = _controllers[key];
+//     if (controller == null) return const SizedBox();
+//
+//     final currentValue = controller.text.isNotEmpty ? controller.text : options.first;
+//
+//     return Padding(
+//       padding: EdgeInsets.only(bottom: responsive.getSpacing(16)),
+//       child: DropdownButtonFormField<String>(
+//         value: options.contains(currentValue) ? currentValue : options.first,
+//         decoration: InputDecoration(
+//           labelText: label,
+//           prefixIcon: const Icon(Icons.arrow_drop_down, color: Color(0xFF2563EB)),
+//           border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+//         ),
+//         items: options.map((o) => DropdownMenuItem(value: o, child: Text(o))).toList(),
+//         onChanged: (value) {
+//           if (value != null) {
+//             controller.text = value;
+//           }
+//         },
+//       ),
+//     );
+//   }
+//
+//   Widget _buildStepIndicator(int index, ResponsiveHelper responsive) {
+//     final isActive = index == _currentStep;
+//     final isCompleted = index < _currentStep;
+//     return Column(
+//       children: [
+//         Container(
+//           width: 32,
+//           height: 32,
+//           decoration: BoxDecoration(
+//             color: isActive
+//                 ? const Color(0xFF2563EB)
+//                 : isCompleted
+//                 ? Colors.green
+//                 : Colors.grey,
+//             shape: BoxShape.circle,
+//           ),
+//           child: isActive
+//               ? const Icon(Icons.radio_button_unchecked, color: Colors.white, size: 20)
+//               : isCompleted
+//               ? const Icon(Icons.check, color: Colors.white, size: 20)
+//               : null,
+//         ),
+//         const SizedBox(height: 4),
+//         Text(
+//           _steps[index],
+//           style: TextStyle(
+//             fontSize: responsive.getFontSize(12),
+//             fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
+//             color: isActive ? const Color(0xFF2563EB) : const Color(0xFF9CA3AF),
+//           ),
+//         ),
+//       ],
+//     );
+//   }
+// }
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:form_field_validator/form_field_validator.dart';
@@ -5,10 +601,13 @@ import 'package:equatable/equatable.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
+import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../../../services/accounting/accounts_service.dart';
 import '../../../utiils/responsive_helper.dart';
 import '../../../utiils/toast_helper.dart';
-
+import '../../../widgets/image_gallery_viewer.dart';
 
 // Events
 abstract class VendorUpdateEvent extends Equatable {
@@ -60,84 +659,59 @@ class VendorUpdateBloc extends Bloc<VendorUpdateEvent, VendorUpdateState> {
 
   void _onUpdateVendor(UpdateVendor event, Emitter<VendorUpdateState> emit) async {
     emit(UpdateLoading());
-    
+
     try {
-      final firstName = _formData['firstName']?.trim() ?? '';
-      final lastName = _formData['lastName']?.trim() ?? '';
-      final email = _formData['email']?.trim() ?? '';
-      final phone = _formData['phone']?.trim() ?? '';
-      final mobile = _formData['mobile']?.trim() ?? phone;
-      
-      // Create the phone as JSON string (like in create vendor)
-      final phoneJson = '{"work":"$phone","mobile":"$mobile"}';
-      
-      final vendorName = '$firstName $lastName'.trim();
-      final companyName = _formData['companyName']?.trim();
-      final finalCompanyName = companyName?.isNotEmpty == true ? companyName! : vendorName;
-      
-      print('🔄 Calling updateVendor API with:');
-      print('  - ID: $vendorId');
-      print('  - Name: $vendorName');
-      print('  - Company: $finalCompanyName');
-      print('  - Email: $email');
-      print('  - ContactNo: $phone');
-      print('  - Phone JSON: $phoneJson');
-      
-      // Clean currency value (remove description)
-      final currencyValue = _formData['currency']?.trim() ?? 'INR';
-      final cleanCurrency = currencyValue.split(' ').first; // Get just 'INR' from 'INR - Indian Rupee'
-      
-      print('\n=== API COMPARISON DEBUG ===');
-      print('📋 WHAT CREATE VENDOR SENDS:');
-      print('  organizationId: "[ORG_ID]"');
-      print('  firstName: "$firstName"');
-      print('  lastName: "$lastName"');
-      print('  companyName: "$finalCompanyName"');
-      print('  email: "$email"');
-      print('  vendorLanguage: "English"');
-      print('  pan: ""');
-      print('  currency: "INR"');
-      print('  accountsPayable: ""');
-      print('  openingBalance: "0"');
-      print('  paymentTerms: "Due on Receipt"');
-      print('  phone: "$phoneJson"');
-      print('\n📤 WHAT UPDATE VENDOR IS SENDING:');
-      print('  name: "$vendorName"');
-      print('  companyName: "$finalCompanyName"');
-      print('  contactNo: "$phoneJson"');
-      print('  email: "$email"');
-      print('\n🔍 VALIDATION CHECKS:');
-      print('  - Vendor ID valid: ${vendorId.isNotEmpty}');
-      print('  - Name not empty: ${vendorName.isNotEmpty}');
-      print('  - Email not empty: ${email.isNotEmpty}');
-      print('  - Phone not empty: ${phone.isNotEmpty}');
-      print('  - Company not empty: ${finalCompanyName.isNotEmpty}');
-      print('============================\n');
-      
+      // 1. Prepare Phone JSON
+      final mobile = _formData['mobile']?.trim() ?? '';
+      final work = _formData['work']?.trim() ?? '';
+      final phoneJson = '{"work":"$work","mobile":"$mobile"}';
+
+      // 2. Prepare Payload
+      final additionalData = {
+        'organizationId': vendorData['organizationId'] ?? '',
+        'clientId': null,
+        'firstName': _formData['firstName']?.trim() ?? '',
+        'companyName': _formData['companyName']?.trim() ?? '',
+        'shopDisplayName': _formData['shopDisplayName']?.trim() ?? '',
+        'vendorCategory': _formData['vendorCategory']?.trim() ?? 'consumables',
+        'email': _formData['email']?.trim() ?? '',
+        'language': 'English',
+        'shopFullAddress': _formData['shopFullAddress']?.trim() ?? '',
+        'mapUrl': _formData['mapUrl']?.trim() ?? '',
+        'pan': _formData['pan']?.trim() ?? '',
+        'tan': _formData['tan']?.trim() ?? '',
+        'gstin': _formData['gstin']?.trim() ?? '',
+        'msmeNo': _formData['msmeNo']?.trim() ?? '',
+        'cin': _formData['cin']?.trim() ?? '',
+        'businessStructure': _formData['businessStructure']?.trim() ?? 'proprietorship',
+        'bankAccNo': _formData['bankAccNo']?.trim() ?? '',
+        'accHolderName': _formData['accHolderName']?.trim() ?? '',
+        'bankName': _formData['bankName']?.trim() ?? '',
+        'upiId': _formData['upiId']?.trim() ?? '',
+        'bankBranch': _formData['bankBranch']?.trim() ?? '',
+        'ifscCode': _formData['ifscCode']?.trim() ?? '',
+        'currency': 'INR - Indian Rupee',
+        'openingBalance': double.tryParse(_formData['openingBalance'] ?? '0') ?? 0,
+        'paymentTerms': _formData['paymentTerms']?.trim() ?? 'Net 7 days',
+        'phone': phoneJson,
+        'mobile': mobile,
+        'work': work,
+      };
+
+      // 3. Call Service
       final response = await AccountsService.updateVendor(
         id: vendorId,
-        name: vendorName,
-        companyName: finalCompanyName,
+        name: _formData['firstName']?.trim(),
+        companyName: _formData['companyName']?.trim(),
+        email: _formData['email']?.trim(),
         contactNo: phoneJson,
-        email: email,
-        additionalData: {
-          'organizationId': vendorData['organizationId'] ?? '',
-          'vendorLanguage': _formData['language']?.trim() ?? 'English',
-          'currency': cleanCurrency,
-        },
+        address: _formData['shopFullAddress']?.trim(),
+        additionalData: additionalData,
       );
-      
-      print('📡 Update API Response:');
-      print('  - Success: ${response.success}');
-      print('  - Status Code: ${response.statusCode}');
-      print('  - Message: ${response.message}');
-      print('  - Data: ${response.data}');
-      
-      if (response.success || response.statusCode == 201) {
-        print('✅ Vendor updated successfully');
+
+      if (response.success || response.statusCode == 200 || response.statusCode == 201) {
         emit(VendorUpdated());
       } else {
-        print('❌ Vendor update failed: ${response.message}');
         emit(UpdateError(response.message));
       }
     } catch (e) {
@@ -149,7 +723,7 @@ class VendorUpdateBloc extends Bloc<VendorUpdateEvent, VendorUpdateState> {
 class UpdateVendorPage extends StatelessWidget {
   final String vendorId;
   final Map<String, dynamic> vendorData;
-  
+
   const UpdateVendorPage({
     Key? key,
     required this.vendorId,
@@ -167,7 +741,7 @@ class UpdateVendorPage extends StatelessWidget {
 
 class UpdateVendorView extends StatefulWidget {
   final Map<String, dynamic> vendorData;
-  
+
   const UpdateVendorView({Key? key, required this.vendorData}) : super(key: key);
 
   @override
@@ -175,88 +749,82 @@ class UpdateVendorView extends StatefulWidget {
 }
 
 class _UpdateVendorViewState extends State<UpdateVendorView> {
+  final _formKey = GlobalKey<FormState>();
   late Map<String, TextEditingController> _controllers;
-  List<File> _selectedFiles = [];
-  
-  int _currentStep = 0;
-  final List<String> _steps = ['Main Information', 'Details', 'Documents'];
+
+  // Image Management
+  List<Map<String, dynamic>> _existingShopImages = [];
+  List<File> _newShopImages = [];
+  List<File> _newFiles = [];
+  // Dropdown values
+  String _vendorCategory = 'consumables';
+  String _businessStructure = 'proprietorship';
+  String _paymentTerms = 'Net 7 days';
 
   @override
   void initState() {
     super.initState();
-    _initializeControllers();
+    _initializeData();
   }
 
-  void _initializeControllers() {
-    Map<String, String> phoneData = {'work': '', 'mobile': ''};
-    
-    if (widget.vendorData['phone'] != null) {
+  void _initializeData() {
+    final v = widget.vendorData;
+
+    // 1. Phone extraction
+    String mobile = '';
+    String work = '';
+    if (v['phone'] != null && v['phone'] is Map) {
+      mobile = v['phone']['mobile']?.toString() ?? '';
+      work = v['phone']['work']?.toString() ?? '';
+    } else if (v['contactNo'] != null) {
       try {
-        final phoneObj = widget.vendorData['phone'];
-        if (phoneObj is Map) {
-          phoneData['work'] = phoneObj['work']?.toString() ?? '';
-          phoneData['mobile'] = phoneObj['mobile']?.toString() ?? '';
-        }
-      } catch (e) {
-        print('Error parsing phone object: $e');
+        final json = jsonDecode(v['contactNo']);
+        mobile = json['mobile'] ?? '';
+        work = json['work'] ?? '';
+      } catch(e) {
+        mobile = v['contactNo'].toString();
       }
     }
-    
-    if (phoneData['work']!.isEmpty && phoneData['mobile']!.isEmpty) {
-      try {
-        if (widget.vendorData['contactNo'] != null) {
-          final contactData = widget.vendorData['contactNo'];
-          if (contactData is String && contactData.startsWith('{')) {
-            final phoneJson = jsonDecode(contactData);
-            phoneData['work'] = phoneJson['work']?.toString() ?? '';
-            phoneData['mobile'] = phoneJson['mobile']?.toString() ?? '';
-          } else {
-            phoneData['work'] = contactData.toString();
-          }
-        }
-      } catch (e) {
-        phoneData['work'] = widget.vendorData['contactNo']?.toString() ?? '';
-      }
+
+    // 2. Images extraction
+    if (v['shopImages'] != null && v['shopImages'] is List) {
+      _existingShopImages = List<Map<String, dynamic>>.from(v['shopImages']);
     }
-    
+
+    // 3. Dropdown init
+    if (v['vendorCategory'] != null && v['vendorCategory'].toString().isNotEmpty) {
+      _vendorCategory = v['vendorCategory'];
+    }
+    if (v['businessStructure'] != null && v['businessStructure'].toString().isNotEmpty) {
+      _businessStructure = v['businessStructure'];
+    }
+    if (v['paymentTerms'] != null && v['paymentTerms'].toString().isNotEmpty) {
+      _paymentTerms = v['paymentTerms'];
+    }
+
+    // 4. Controllers init
     _controllers = {
-      'firstName': TextEditingController(text: _extractFirstName()),
-      'lastName': TextEditingController(text: _extractLastName()),
-      'companyName': TextEditingController(text: widget.vendorData['companyName'] ?? ''),
-      'email': TextEditingController(text: widget.vendorData['email'] ?? ''),
-      'phone': TextEditingController(text: phoneData['work'] ?? ''),
-      'mobile': TextEditingController(text: phoneData['mobile'] ?? ''),
-      'language': TextEditingController(text: widget.vendorData['vendorLanguage'] ?? 'English'),
-      'panNumber': TextEditingController(text: widget.vendorData['panNumber'] ?? ''),
-      'currency': TextEditingController(text: widget.vendorData['currency'] ?? 'INR'),
-      'accountsPayable': TextEditingController(text: widget.vendorData['accountsPayable'] ?? ''),
-      'openingBalance': TextEditingController(text: widget.vendorData['openingBalance']?.toString() ?? '0'),
-      'paymentTerms': TextEditingController(text: widget.vendorData['paymentTerms'] ?? 'Due on Receipt'),
+      'firstName': TextEditingController(text: v['firstName'] ?? v['name'] ?? ''),
+      'companyName': TextEditingController(text: v['companyName'] ?? ''),
+      'shopDisplayName': TextEditingController(text: v['shopDisplayName'] ?? ''),
+      'shopFullAddress': TextEditingController(text: v['shopFullAddress'] ?? v['address'] ?? ''),
+      'email': TextEditingController(text: v['email'] ?? ''),
+      'mapUrl': TextEditingController(text: v['mapUrl'] ?? ''),
+      'mobile': TextEditingController(text: mobile),
+      'work': TextEditingController(text: work),
+      'gstin': TextEditingController(text: v['gstin'] ?? ''),
+      'pan': TextEditingController(text: v['pan'] ?? ''),
+      'tan': TextEditingController(text: v['tan'] ?? ''),
+      'msmeNo': TextEditingController(text: v['msmeNo'] ?? ''),
+      'cin': TextEditingController(text: v['cin'] ?? ''),
+      'bankName': TextEditingController(text: v['bankName'] ?? ''),
+      'accHolderName': TextEditingController(text: v['accHolderName'] ?? ''),
+      'bankAccNo': TextEditingController(text: v['bankAccNo'] ?? ''),
+      'ifscCode': TextEditingController(text: v['ifscCode'] ?? ''),
+      'bankBranch': TextEditingController(text: v['bankBranch'] ?? ''),
+      'upiId': TextEditingController(text: v['upiId'] ?? ''),
+      'openingBalance': TextEditingController(text: v['openingBalance']?.toString() ?? '0'),
     };
-  }
-
-  String _extractFirstName() {
-    if (widget.vendorData['firstName'] != null && widget.vendorData['firstName'].toString().isNotEmpty) {
-      return widget.vendorData['firstName'].toString();
-    }
-    
-    final name = widget.vendorData['name']?.toString() ?? '';
-    if (name.isEmpty) return '';
-    
-    final parts = name.split(' ');
-    return parts.isNotEmpty ? parts.first : '';
-  }
-
-  String _extractLastName() {
-    if (widget.vendorData['lastName'] != null && widget.vendorData['lastName'].toString().isNotEmpty) {
-      return widget.vendorData['lastName'].toString();
-    }
-    
-    final name = widget.vendorData['name']?.toString() ?? '';
-    if (name.isEmpty) return '';
-    
-    final parts = name.split(' ');
-    return parts.length > 1 ? parts.sublist(1).join(' ') : '';
   }
 
   @override
@@ -265,115 +833,168 @@ class _UpdateVendorViewState extends State<UpdateVendorView> {
     super.dispose();
   }
 
-  void _nextStep() {
-    if (_currentStep < _steps.length - 1) {
-      setState(() => _currentStep++);
+  void _submit() {
+    if (_formKey.currentState?.validate() ?? false) {
+      final data = <String, String>{};
+      _controllers.forEach((key, ctrl) => data[key] = ctrl.text);
+
+      // Add Dropdown values
+      data['vendorCategory'] = _vendorCategory;
+      data['businessStructure'] = _businessStructure;
+      data['paymentTerms'] = _paymentTerms;
+
+      context.read<VendorUpdateBloc>().add(UpdateFormData(data));
+      context.read<VendorUpdateBloc>().add(UpdateVendor());
+
+      // Upload new images if any
+      if (_newShopImages.isNotEmpty) {
+        _uploadNewImages();
+      }
+    } else {
+      ToastHelper.showError("Please fill required fields");
     }
   }
 
-  void _previousStep() {
-    if (_currentStep > 0) {
-      setState(() => _currentStep--);
+  Future<void> _pickShopImages() async {
+    final result = await FilePicker.platform.pickFiles(
+      allowMultiple: true, 
+      type: FileType.custom,
+      allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf'],
+    );
+    if (result != null) {
+      setState(() {
+        _newShopImages.addAll(result.paths.map((path) => File(path!)));
+      });
     }
   }
 
-  void _updateVendor() {
-    final formData = <String, String>{};
-    _controllers.forEach((key, controller) {
-      formData[key] = controller.text;
-    });
-    
-    context.read<VendorUpdateBloc>().add(UpdateFormData(formData));
-    context.read<VendorUpdateBloc>().add(UpdateVendor());
-  }
-  
-  void _updateDocuments() async {
-    if (_selectedFiles.isEmpty) {
-      ToastHelper.showError('Please select documents to upload');
-      return;
-    }
-    
+  Future<void> _uploadNewImages() async {
+    // Note: This calls the separate document upload endpoint as per service structure
+    // If you need these to be "Shop Images", ensure the backend supports it or calls the right endpoint.
     try {
-      final response = await AccountsService.updateVendorDocuments(
+      await AccountsService.updateVendorDocuments(
         id: widget.vendorData['_id'] ?? '',
-        files: _selectedFiles,
+        files: _newShopImages,
         organizationId: widget.vendorData['organizationId'],
       );
-      
-      if (response.success) {
-        ToastHelper.showSuccess('Documents updated successfully');
-        // Return updated vendor data to refresh the list
-        Navigator.pop(context, response.data);
-      } else {
-        ToastHelper.showError(response.message);
+    } catch(e) {
+      // Handle silently or show toast, main update will proceed
+      }
+  }
+
+  Future<void> _pickFiles() async {
+    final result = await FilePicker.platform.pickFiles(
+      allowMultiple: true, 
+      type: FileType.custom,
+      allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf'],
+    );
+    if (result != null) {
+      setState(() {
+        _newFiles.addAll(result.paths.map((path) => File(path!)));
+      });
+    }
+  }
+  
+  void _downloadDocument(String? url) async {
+    if (url != null && url.isNotEmpty) {
+      ToastHelper.showInfo("Downloading document...");
+      // Implement actual download logic here
+    }
+  }
+  Widget _buildGoogleMap(String mapUrl) {
+    try {
+      // Extract coordinates from Google Maps URL
+      final coordinates = _extractCoordinatesFromUrl(mapUrl);
+      if (coordinates != null) {
+        return GoogleMap(
+          initialCameraPosition: CameraPosition(
+            target: coordinates,
+            zoom: 15.0,
+          ),
+          markers: {
+            Marker(
+              markerId: const MarkerId('vendor_location'),
+              position: coordinates,
+              infoWindow: const InfoWindow(title: 'Vendor Location'),
+            ),
+          },
+          mapType: MapType.normal,
+          myLocationButtonEnabled: false,
+          zoomControlsEnabled: true,
+        );
       }
     } catch (e) {
-      ToastHelper.showError(e.toString());
+      // Fallback to placeholder
     }
+    
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.grey.shade100,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.map_outlined, size: 40, color: Colors.grey),
+          const SizedBox(height: 8),
+          const Text("Invalid Map URL", style: TextStyle(color: Colors.grey)),
+          const SizedBox(height: 8),
+          TextButton.icon(
+            onPressed: () => _launchMap(mapUrl),
+            icon: const Icon(Icons.open_in_new, size: 16),
+            label: const Text("Open in Browser"),
+          ),
+        ],
+      ),
+    );
   }
   
-  void _pickFiles() async {
+  LatLng? _extractCoordinatesFromUrl(String url) {
     try {
-      FilePickerResult? result = await FilePicker.platform.pickFiles(
-        allowMultiple: true,
-        type: FileType.custom,
-        allowedExtensions: ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'],
-      );
-      
-      if (result != null) {
-        setState(() {
-          _selectedFiles = result.paths.map((path) => File(path!)).toList();
-        });
+      // Handle different Google Maps URL formats
+      if (url.contains('@')) {
+        final parts = url.split('@')[1].split(',');
+        if (parts.length >= 2) {
+          final lat = double.parse(parts[0]);
+          final lng = double.parse(parts[1]);
+          return LatLng(lat, lng);
+        }
+      } else if (url.contains('q=')) {
+        final query = Uri.parse(url).queryParameters['q'];
+        if (query != null && query.contains(',')) {
+          final coords = query.split(',');
+          if (coords.length >= 2) {
+            final lat = double.tryParse(coords[0]);
+            final lng = double.tryParse(coords[1]);
+            if (lat != null && lng != null) {
+              return LatLng(lat, lng);
+            }
+          }
+        }
       }
     } catch (e) {
-      ToastHelper.showError('Error picking files: $e');
+      // Return null if parsing fails
     }
+    return null;
   }
   
-  IconData _getDocumentIcon(String type) {
-    switch (type.toLowerCase()) {
-      case 'pdf':
-        return Icons.picture_as_pdf;
-      case 'doc':
-      case 'docx':
-        return Icons.description;
-      case 'jpg':
-      case 'jpeg':
-      case 'png':
-        return Icons.image;
-      default:
-        return Icons.insert_drive_file;
+  void _launchMap(String url) async {
+    if (url.isEmpty) return;
+    final uri = Uri.parse(url);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } else {
+      ToastHelper.showError("Could not launch map URL");
     }
-  }
-  
-  String _formatDate(String? dateStr) {
-    if (dateStr == null) return 'Unknown';
-    try {
-      final date = DateTime.parse(dateStr);
-      return '${date.day}/${date.month}/${date.year}';
-    } catch (e) {
-      return 'Unknown';
-    }
-  }
-  
-  void _openDocument(String? url) {
-    if (url == null || url.isEmpty) {
-      ToastHelper.showError('Document URL not available');
-      return;
-    }
-    // TODO: Implement document opening with url_launcher
-    ToastHelper.showInfo('Opening: $url');
   }
 
   @override
   Widget build(BuildContext context) {
-    final responsive = ResponsiveHelper(context);
-    
     return BlocListener<VendorUpdateBloc, VendorUpdateState>(
       listener: (context, state) {
         if (state is VendorUpdated) {
           ToastHelper.showSuccess('Vendor updated successfully');
-          Navigator.pop(context);
+          Navigator.pop(context, true); // Return true to refresh
         } else if (state is UpdateError) {
           ToastHelper.showError(state.message);
         }
@@ -381,254 +1002,708 @@ class _UpdateVendorViewState extends State<UpdateVendorView> {
       child: Scaffold(
         backgroundColor: const Color(0xFFF5F7FA),
         appBar: AppBar(
+          title: const Text("Edit Vendor Details", style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
           backgroundColor: Colors.white,
           elevation: 1,
-          title: const Text(
-            'Update Vendor',
-            style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF1F2937)),
-          ),
           leading: IconButton(
-            icon: const Icon(Icons.close, color: Color(0xFF2563EB)),
+            icon: const Icon(Icons.arrow_back, color: Color(0xFF2563EB)),
             onPressed: () => Navigator.pop(context),
           ),
-        ),
-        body: SafeArea(
-          child: Column(
-            children: [
-              Container(
-                padding: EdgeInsets.all(responsive.getSpacing(16)),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: List.generate(_steps.length, (index) => _buildStepIndicator(index, responsive)),
-                ),
+          actions: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: OutlinedButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text("Cancel"),
               ),
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: EdgeInsets.all(responsive.getSpacing(16)),
-                  child: _buildStepContent(responsive),
-                ),
-              ),
-            ],
-          ),
-        ),
-        bottomNavigationBar: BlocBuilder<VendorUpdateBloc, VendorUpdateState>(
-          builder: (context, state) {
-            final isLoading = state is UpdateLoading;
-            return Container(
-              padding: const EdgeInsets.all(16),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                boxShadow: [BoxShadow(offset: Offset(0, -2), blurRadius: 4, color: Colors.black12)],
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  TextButton(
-                    onPressed: _currentStep > 0 ? _previousStep : () => Navigator.pop(context),
-                    child: Text(
-                      _currentStep > 0 ? 'Previous' : 'Cancel',
-                      style: const TextStyle(color: Color(0xFF2563EB)),
-                    ),
+            ),
+            BlocBuilder<VendorUpdateBloc, VendorUpdateState>(
+              builder: (context, state) {
+                final isLoading = state is UpdateLoading;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 16),
+                  child: ElevatedButton(
+                    onPressed: isLoading ? null : _submit,
+                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF10B981)), // Green
+                    child: isLoading
+                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                        : const Text("Save Changes"),
                   ),
-                  Row(
-                    children: [
-                      ElevatedButton(
-                        onPressed: !isLoading ? (_currentStep == 2 ? _updateDocuments : _updateVendor) : null,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.green,
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        ),
-                        child: Text(
-                          _currentStep == 2 ? 'Update Documents' : 'Update Vendor',
-                          style: const TextStyle(color: Colors.white),
-                        ),
-                      ),
-                      if (_currentStep < _steps.length - 1) ...[
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                          onPressed: !isLoading ? _nextStep : null,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF2563EB),
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                );
+              },
+            ),
+          ],
+        ),
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Form(
+            key: _formKey,
+            child: LayoutBuilder(
+                builder: (context, constraints) {
+                  bool isDesktop = constraints.maxWidth > 1000;
+                  if (isDesktop) {
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // LEFT COLUMN (Forms)
+                        Expanded(
+                          flex: 3,
+                          child: Column(
+                            children: [
+                              _buildBasicInfo(),
+                              const SizedBox(height: 16),
+                              _buildContactLocation(),
+                              const SizedBox(height: 16),
+                              _buildTaxStatutory(isDesktop),
+                              const SizedBox(height: 16),
+                              _buildBanking(isDesktop),
+                              const SizedBox(height: 16),
+                              _buildDocuments(),
+                            ],
                           ),
-                          child: const Text('Next', style: TextStyle(color: Colors.white)),
+                        ),
+                        const SizedBox(width: 20),
+                        // RIGHT COLUMN (Images & Map)
+                        Expanded(
+                          flex: 2,
+                          child: Column(
+                            children: [
+                              _buildShopImagesSection(),
+                              const SizedBox(height: 16),
+                              _buildMapPreview(),
+                            ],
+                          ),
                         ),
                       ],
-                    ],
-                  ),
-                ],
-              ),
-            );
-          },
+                    );
+                  } else {
+                    return Column(
+                      children: [
+                        _buildBasicInfo(),
+                        const SizedBox(height: 16),
+                        _buildContactLocation(),
+                        const SizedBox(height: 16),
+                        _buildTaxStatutory(isDesktop),
+                        const SizedBox(height: 16),
+                        _buildBanking(isDesktop),
+                        const SizedBox(height: 16),
+                        _buildShopImagesSection(),
+                        const SizedBox(height: 16),
+                        _buildMapPreview(),
+                        const SizedBox(height: 16),
+                        _buildDocuments(),
+                      ],
+                    );
+                  }
+                }
+            ),
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildStepContent(ResponsiveHelper responsive) {
-    switch (_currentStep) {
-      case 0:
-        return Column(
-          children: [
-            _buildTextField('firstName', 'First Name', Icons.person, responsive),
-            _buildTextField('lastName', 'Last Name', Icons.person_outline, responsive),
-            _buildTextField('companyName', 'Company Name', Icons.business, responsive),
-            _buildTextField('email', 'Email', Icons.email, responsive),
-            _buildTextField('phone', 'Work Number', Icons.phone, responsive),
-            _buildTextField('mobile', 'Mobile Number', Icons.phone_android, responsive),
-            _buildDropdown('language', 'Language', ['English', 'Spanish', 'French'], responsive),
-          ],
-        );
-      case 1:
-        return Column(
-          children: [
-            _buildTextField('panNumber', 'PAN Number', Icons.credit_card, responsive,
-                textCapitalization: TextCapitalization.characters),
-            _buildDropdown('currency', 'Currency', ['INR', 'USD', 'EUR'], responsive),
-            _buildTextField('accountsPayable', 'Accounts Payable', Icons.account_balance_wallet, responsive),
-            _buildTextField('openingBalance', 'Opening Balance', Icons.attach_money, responsive,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true)),
-            _buildDropdown('paymentTerms', 'Payment Terms', ['Due on Receipt', 'Net 30', 'Net 60', 'Net 90'], responsive),
-          ],
-        );
-      case 2:
-        return Column(
-          children: [
-            Text('Documents', style: TextStyle(fontSize: responsive.getFontSize(18), fontWeight: FontWeight.bold)),
-            const SizedBox(height: 16),
-            
-            // Existing Documents
-            if (widget.vendorData['documents'] != null && (widget.vendorData['documents'] as List).isNotEmpty) ...[
-              Text('Existing Documents:', style: TextStyle(fontSize: responsive.getFontSize(16), fontWeight: FontWeight.w600)),
+  // --- Widgets ---
+
+  Widget _buildSectionHeader(String title, IconData icon) {
+    return Row(
+      children: [
+        Icon(icon, size: 16, color: const Color(0xFF2563EB)),
+        const SizedBox(width: 8),
+        Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF374151))),
+      ],
+    );
+  }
+
+  Widget _buildCard(Widget content) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 5, offset: const Offset(0, 2))],
+      ),
+      child: content,
+    );
+  }
+
+  Widget _buildBasicInfo() {
+    return _buildCard(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSectionHeader("BASIC INFORMATION", Icons.info),
+          const SizedBox(height: 20),
+          _buildTextField("VENDOR NAME *", _controllers['firstName']!, validator: RequiredValidator(errorText: "Required")),
+          const SizedBox(height: 16),
+          _buildTextField("COMPANY NAME", _controllers['companyName']!),
+          const SizedBox(height: 16),
+          _buildTextField("SHOP / DISPLAY NAME", _controllers['shopDisplayName']!),
+          const SizedBox(height: 16),
+          _buildDropdown("VENDOR CATEGORY", _vendorCategory, ["consumables", "services", "hardware"], (v) => setState(() => _vendorCategory = v!)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildContactLocation() {
+    return _buildCard(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSectionHeader("CONTACT & LOCATION", Icons.location_on),
+          const SizedBox(height: 20),
+          _buildTextField("SHOP FULL ADDRESS", _controllers['shopFullAddress']!, maxLines: 2),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(child: _buildTextField("EMAIL ADDRESS", _controllers['email']!)),
+              const SizedBox(width: 16),
+              Expanded(child: _buildTextField("GOOGLE MAP LINK", _controllers['mapUrl']!)),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(child: _buildTextField("MOBILE NUMBER", _controllers['mobile']!)),
+              const SizedBox(width: 16),
+              Expanded(child: _buildTextField("WORK / LANDLINE", _controllers['work']!)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTaxStatutory(bool isDesktop) {
+    return _buildCard(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSectionHeader("TAX & STATUTORY DETAILS", Icons.description),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Expanded(child: _buildTextField("GSTIN", _controllers['gstin']!)),
+              const SizedBox(width: 16),
+              Expanded(child: _buildTextField("PAN NUMBER", _controllers['pan']!)),
+              const SizedBox(width: 16),
+              Expanded(child: _buildTextField("TAN NUMBER", _controllers['tan']!)),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(child: _buildTextField("MSME NO", _controllers['msmeNo']!)),
+              const SizedBox(width: 16),
+              Expanded(child: _buildTextField("CIN (PVT LTD)", _controllers['cin']!)),
+              const SizedBox(width: 16),
+              Expanded(child: _buildDropdown("BUSINESS STRUCTURE", _businessStructure, ["proprietorship", "partnership", "llp", "private_ltd"], (v) => setState(() => _businessStructure = v!))),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBanking(bool isDesktop) {
+    return _buildCard(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSectionHeader("BANKING & FINANCIALS", Icons.account_balance),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Expanded(child: _buildTextField("BANK NAME", _controllers['bankName']!)),
+              const SizedBox(width: 16),
+              Expanded(child: _buildTextField("ACCOUNT HOLDER", _controllers['accHolderName']!)),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(child: _buildTextField("ACCOUNT NUMBER", _controllers['bankAccNo']!)),
+              const SizedBox(width: 16),
+              Expanded(child: _buildTextField("IFSC CODE", _controllers['ifscCode']!)),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(child: _buildTextField("BRANCH", _controllers['bankBranch']!)),
+              const SizedBox(width: 16),
+              Expanded(child: _buildTextField("UPI ID", _controllers['upiId']!)),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(child: _buildDropdown("PAYMENT TERMS", _paymentTerms, ["Net 7 days", "Net 15 days", "Immediate"], (v) => setState(() => _paymentTerms = v!))),
+              const SizedBox(width: 16),
+              Expanded(child: _buildTextField("OPENING BALANCE", _controllers['openingBalance']!, isNumber: true)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildShopImagesSection() {
+    final allImages = <String>[];
+    final allPdfs = <Map<String, dynamic>>[];
+    
+    // Separate images and PDFs from existing documents
+    for (var doc in _existingShopImages) {
+      final url = doc['url'] ?? '';
+      if (url.toLowerCase().contains('.pdf')) {
+        allPdfs.add(doc);
+      } else {
+        allImages.add(url);
+      }
+    }
+    
+    // Add new images
+    for (var file in _newShopImages) {
+      if (file.path.toLowerCase().endsWith('.pdf')) {
+        allPdfs.add({'url': file.path, 'name': file.path.split('/').last, 'isNew': true});
+      } else {
+        allImages.add(file.path);
+      }
+    }
+
+    return _buildCard(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              _buildSectionHeader("DOCUMENTS", Icons.folder),
+              TextButton.icon(
+                onPressed: _pickShopImages,
+                icon: const Icon(Icons.add, size: 16),
+                label: const Text("Add Files"),
+              )
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          if (allImages.isEmpty && allPdfs.isEmpty)
+            Container(
+              height: 100,
+              constraints: const BoxConstraints(maxWidth: double.infinity),
+              color: Colors.grey.shade50,
+              child: const Center(child: Text("No documents available", style: TextStyle(color: Colors.grey, fontSize: 12))),
+            )
+          else ...[
+            // Images Gallery
+            if (allImages.isNotEmpty) ...[
+              const Text("Images", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
               const SizedBox(height: 8),
-              ...(widget.vendorData['documents'] as List).map((doc) => Card(
-                child: ListTile(
-                  leading: Icon(_getDocumentIcon(doc['type'] ?? 'file')),
-                  title: Text(doc['originalName'] ?? 'Document'),
-                  subtitle: Text('Uploaded: ${_formatDate(doc['uploadedAt'])}'),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.visibility, color: Color(0xFF2563EB)),
-                    onPressed: () => _openDocument(doc['url']),
-                  ),
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 4,
+                  crossAxisSpacing: 8,
+                  mainAxisSpacing: 8,
+                  childAspectRatio: 1.0
                 ),
-              )).toList(),
+                itemCount: allImages.length,
+                itemBuilder: (context, index) {
+                  final imagePath = allImages[index];
+                  final isNewImage = _newShopImages.any((f) => f.path == imagePath);
+                  
+                  return GestureDetector(
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => ImageGalleryViewer(
+                          imageUrls: allImages,
+                          initialIndex: index,
+                        ),
+                      ),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          imagePath.startsWith('http')
+                            ? Image.network(imagePath, fit: BoxFit.cover)
+                            : Image.file(File(imagePath), fit: BoxFit.cover),
+                          if (isNewImage)
+                            Positioned(
+                              top: 2, right: 2,
+                              child: GestureDetector(
+                                onTap: () => setState(() => _newShopImages.removeWhere((f) => f.path == imagePath)),
+                                child: const CircleAvatar(radius: 8, backgroundColor: Colors.red, child: Icon(Icons.close, size: 12, color: Colors.white)),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
               const SizedBox(height: 16),
             ],
             
-            // Upload New Documents
-            Text('Upload New Documents:', style: TextStyle(fontSize: responsive.getFontSize(16), fontWeight: FontWeight.w600)),
-            const SizedBox(height: 8),
-            ElevatedButton.icon(
-              onPressed: _pickFiles,
-              icon: const Icon(Icons.attach_file),
-              label: const Text('Select Documents'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
-                foregroundColor: Colors.white,
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (_selectedFiles.isNotEmpty) ...[
-              Text('Selected Files:', style: TextStyle(fontSize: responsive.getFontSize(14), fontWeight: FontWeight.w500)),
+            // PDFs List
+            if (allPdfs.isNotEmpty) ...[
+              const Text("PDFs", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
               const SizedBox(height: 8),
-              ..._selectedFiles.map((file) => Card(
+              ...allPdfs.map((pdf) => Card(
                 child: ListTile(
-                  leading: const Icon(Icons.insert_drive_file),
-                  title: Text(file.path.split('/').last),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.remove_circle, color: Colors.red),
-                    onPressed: () {
-                      setState(() {
-                        _selectedFiles.remove(file);
-                      });
-                    },
+                  leading: const Icon(Icons.picture_as_pdf, color: Colors.red),
+                  title: Text(pdf['name'] ?? pdf['url']?.split('/').last ?? 'PDF Document'),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.open_in_new, size: 16),
+                        onPressed: () => _openPdf(pdf['url']),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.download, size: 16),
+                        onPressed: () => _downloadPdf(pdf['url']),
+                      ),
+                      if (pdf['isNew'] == true)
+                        IconButton(
+                          icon: const Icon(Icons.close, size: 16, color: Colors.red),
+                          onPressed: () => setState(() => _newShopImages.removeWhere((f) => f.path == pdf['url'])),
+                        ),
+                    ],
                   ),
                 ),
               )).toList(),
             ],
           ],
-        );
-      default:
-        return const SizedBox.shrink();
+        ],
+      ),
+    );
+  }
+  
+  void _openPdf(String url) async {
+    final uri = Uri.parse(url);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } else {
+      ToastHelper.showError("Could not open PDF");
+    }
+  }
+  
+  void _downloadPdf(String url) async {
+    // Implement PDF download logic here
+    ToastHelper.showInfo("Downloading PDF...");
+  }
+
+  Widget _buildMapPreview() {
+    return _buildCard(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSectionHeader("MAP PREVIEW", Icons.map),
+          const SizedBox(height: 12),
+          Container(
+            height: 200,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.grey.shade300),
+            ),
+            child: _controllers['mapUrl']!.text.isNotEmpty
+                ? _buildGoogleMap(_controllers['mapUrl']!.text)
+                : Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.location_on_outlined, size: 40, color: Colors.grey),
+                      const SizedBox(height: 8),
+                      const Text("No Map URL Provided", style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
+                    ],
+                  ),
+          )
+        ],
+      ),
+    );
+  }
+
+  // --- Small Components ---
+
+  Widget _buildTextField(String label, TextEditingController ctrl, {String? Function(String?)? validator, int maxLines = 1, bool isNumber = false}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        RichText(
+          text: TextSpan(
+              text: label,
+              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF6B7280)),
+              children: [if(validator != null) const TextSpan(text: " *", style: TextStyle(color: Colors.red))]
+          ),
+        ),
+        const SizedBox(height: 6),
+        TextFormField(
+          controller: ctrl,
+          maxLines: maxLines,
+          keyboardType: isNumber ? TextInputType.number : TextInputType.text,
+          validator: validator,
+          style: const TextStyle(fontSize: 13),
+          decoration: InputDecoration(
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(4), borderSide: BorderSide(color: Colors.grey.shade300)),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(4), borderSide: BorderSide(color: Colors.grey.shade300)),
+            filled: true,
+            fillColor: Colors.white,
+          ),
+        ),
+      ],
+    );
+  }
+  // ... inside _UpdateVendorViewState class ...
+
+  Widget _buildDocuments() {
+    final responsive = ResponsiveHelper(context);
+    final existingDocs = (widget.vendorData['documents'] as List?) ?? [];
+    
+    // Separate existing documents into images and PDFs
+    final existingImages = <String>[];
+    final existingPdfs = <Map<String, dynamic>>[];
+    
+    for (var doc in existingDocs) {
+      final url = doc['url'] ?? '';
+      final type = doc['type'] ?? '';
+      if (type.contains('image') || url.toLowerCase().contains('.jpg') || url.toLowerCase().contains('.png') || url.toLowerCase().contains('.jpeg')) {
+        existingImages.add(url);
+      } else if (type.contains('pdf') || url.toLowerCase().contains('.pdf')) {
+        existingPdfs.add(doc);
+      }
+    }
+    
+    // Separate new files into images and PDFs
+    final newImages = <File>[];
+    final newPdfs = <File>[];
+    
+    for (var file in _newFiles) {
+      final extension = file.path.toLowerCase();
+      if (extension.endsWith('.jpg') || extension.endsWith('.png') || extension.endsWith('.jpeg')) {
+        newImages.add(file);
+      } else if (extension.endsWith('.pdf')) {
+        newPdfs.add(file);
+      }
+    }
+
+    return _buildCard(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSectionHeader("DOCUMENTS", Icons.folder),
+          const SizedBox(height: 20),
+
+          // 1. Existing Images Gallery
+          if (existingImages.isNotEmpty) ...[
+            Text('Existing Images:', style: TextStyle(fontSize: responsive.getFontSize(14), fontWeight: FontWeight.bold, color: Colors.grey[700])),
+            const SizedBox(height: 8),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 4,
+                crossAxisSpacing: 8,
+                mainAxisSpacing: 8,
+                childAspectRatio: 1.0
+              ),
+              itemCount: existingImages.length,
+              itemBuilder: (context, index) {
+                return GestureDetector(
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => ImageGalleryViewer(
+                        imageUrls: existingImages,
+                        initialIndex: index,
+                      ),
+                    ),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: Image.network(existingImages[index], fit: BoxFit.cover),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 16),
+          ],
+
+          // 2. Existing PDFs
+          if (existingPdfs.isNotEmpty) ...[
+            Text('Existing PDFs:', style: TextStyle(fontSize: responsive.getFontSize(14), fontWeight: FontWeight.bold, color: Colors.grey[700])),
+            const SizedBox(height: 8),
+            ...existingPdfs.map((pdf) => Card(
+              elevation: 0,
+              color: Colors.grey.shade50,
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                leading: const Icon(Icons.picture_as_pdf, color: Colors.red),
+                title: Text(pdf['originalName'] ?? 'PDF Document', style: const TextStyle(fontSize: 13)),
+                subtitle: Text('Uploaded: ${_formatDate(pdf['uploadedAt'])}', style: TextStyle(fontSize: 11, color: Colors.grey[600])),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.open_in_new, size: 16),
+                      onPressed: () => _openDocument(pdf['url']),
+                      tooltip: "Open PDF",
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.download, size: 16),
+                      onPressed: () => _downloadDocument(pdf['url']),
+                      tooltip: "Download PDF",
+                    ),
+                  ],
+                ),
+              ),
+            )).toList(),
+            const SizedBox(height: 16),
+          ],
+
+          // 3. Upload New Documents Section
+          Text('Upload New Documents:', style: TextStyle(fontSize: responsive.getFontSize(14), fontWeight: FontWeight.bold, color: Colors.grey[700])),
+          const SizedBox(height: 8),
+          ElevatedButton.icon(
+            onPressed: _pickFiles,
+            icon: const Icon(Icons.attach_file, size: 18),
+            label: const Text('Select Documents'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF2563EB),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // 4. Selected New Images Gallery
+          if (newImages.isNotEmpty) ...[
+            Text('Selected Images:', style: TextStyle(fontSize: responsive.getFontSize(13), fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 4,
+                crossAxisSpacing: 8,
+                mainAxisSpacing: 8,
+                childAspectRatio: 1.0
+              ),
+              itemCount: newImages.length,
+              itemBuilder: (context, index) {
+                final file = newImages[index];
+                return Stack(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: Image.file(file, fit: BoxFit.cover, width: double.infinity, height: double.infinity),
+                    ),
+                    Positioned(
+                      top: 2, right: 2,
+                      child: GestureDetector(
+                        onTap: () => setState(() => _newFiles.remove(file)),
+                        child: const CircleAvatar(radius: 8, backgroundColor: Colors.red, child: Icon(Icons.close, size: 12, color: Colors.white)),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: 16),
+          ],
+
+          // 5. Selected New PDFs
+          if (newPdfs.isNotEmpty) ...[
+            Text('Selected PDFs:', style: TextStyle(fontSize: responsive.getFontSize(13), fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            ...newPdfs.map((file) => Card(
+              elevation: 0,
+              color: Colors.blue.shade50,
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                dense: true,
+                leading: const Icon(Icons.picture_as_pdf, color: Colors.red),
+                title: Text(file.path.split('/').last, style: const TextStyle(fontSize: 13)),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.open_in_new, size: 16),
+                      onPressed: () => _openDocument(file.path),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.remove_circle, color: Colors.red, size: 16),
+                      onPressed: () => setState(() => _newFiles.remove(file)),
+                    ),
+                  ],
+                ),
+              ),
+            )).toList(),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // --- Helper Methods required for the above widget ---
+
+  IconData _getDocumentIcon(String type) {
+    if (type.contains('pdf')) return Icons.picture_as_pdf;
+    if (type.contains('image') || type.contains('jpg') || type.contains('png')) return Icons.image;
+    if (type.contains('word') || type.contains('doc')) return Icons.description;
+    return Icons.insert_drive_file;
+  }
+
+  String _formatDate(String? dateStr) {
+    if (dateStr == null) return 'N/A';
+    try {
+      final date = DateTime.parse(dateStr);
+      return DateFormat('dd MMM yyyy, hh:mm a').format(date);
+    } catch (e) {
+      return dateStr;
     }
   }
 
-  Widget _buildTextField(String key, String label, IconData icon, ResponsiveHelper responsive,
-      {TextInputType? keyboardType, TextCapitalization textCapitalization = TextCapitalization.none}) {
-    final controller = _controllers[key];
-    if (controller == null) return const SizedBox();
-    
-    return Padding(
-      padding: EdgeInsets.only(bottom: responsive.getSpacing(16)),
-      child: TextFormField(
-        controller: controller,
-        decoration: InputDecoration(
-          labelText: label,
-          prefixIcon: Icon(icon, color: const Color(0xFF2563EB)),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-        ),
-        keyboardType: keyboardType ?? TextInputType.text,
-        textCapitalization: textCapitalization,
-      ),
-    );
+  Future<void> _openDocument(String? url) async {
+    if (url != null && url.isNotEmpty) {
+      final uri = Uri.parse(url);
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } else {
+        ToastHelper.showError("Could not open document");
+      }
+    }
   }
-
-  Widget _buildDropdown(String key, String label, List<String> options, ResponsiveHelper responsive) {
-    final controller = _controllers[key];
-    if (controller == null) return const SizedBox();
-    
-    final currentValue = controller.text.isNotEmpty ? controller.text : options.first;
-    
-    return Padding(
-      padding: EdgeInsets.only(bottom: responsive.getSpacing(16)),
-      child: DropdownButtonFormField<String>(
-        value: options.contains(currentValue) ? currentValue : options.first,
-        decoration: InputDecoration(
-          labelText: label,
-          prefixIcon: const Icon(Icons.arrow_drop_down, color: Color(0xFF2563EB)),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-        ),
-        items: options.map((o) => DropdownMenuItem(value: o, child: Text(o))).toList(),
-        onChanged: (value) {
-          if (value != null) {
-            controller.text = value;
-          }
-        },
-      ),
-    );
-  }
-
-  Widget _buildStepIndicator(int index, ResponsiveHelper responsive) {
-    final isActive = index == _currentStep;
-    final isCompleted = index < _currentStep;
+  Widget _buildDropdown(String label, String value, List<String> items, Function(String?) onChanged) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF6B7280))),
+        const SizedBox(height: 6),
         Container(
-          width: 32,
-          height: 32,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
-            color: isActive
-                ? const Color(0xFF2563EB)
-                : isCompleted
-                ? Colors.green
-                : Colors.grey,
-            shape: BoxShape.circle,
+            border: Border.all(color: Colors.grey.shade300),
+            borderRadius: BorderRadius.circular(4),
+            color: Colors.white,
           ),
-          child: isActive
-              ? const Icon(Icons.radio_button_unchecked, color: Colors.white, size: 20)
-              : isCompleted
-              ? const Icon(Icons.check, color: Colors.white, size: 20)
-              : null,
-        ),
-        const SizedBox(height: 4),
-        Text(
-          _steps[index],
-          style: TextStyle(
-            fontSize: responsive.getFontSize(12),
-            fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
-            color: isActive ? const Color(0xFF2563EB) : const Color(0xFF9CA3AF),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: items.contains(value) ? value : null,
+              isExpanded: true,
+              hint: const Text("Select..."),
+              style: const TextStyle(fontSize: 13),
+              items: items.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+              onChanged: onChanged,
+            ),
           ),
         ),
       ],

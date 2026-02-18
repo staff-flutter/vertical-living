@@ -3,7 +3,6 @@ import 'package:dio/dio.dart';
 
 import '../core/api_service_auth.dart';
 
-
 class SampleDesignService {
   static Future<ApiResponse<List<dynamic>>> createRoom({
     required String projectId,
@@ -17,10 +16,7 @@ class SampleDesignService {
           validateStatus: (status) => status != null && status < 500,
         ),
       );
-      
-      print('Create Room Response: ${response.statusCode}');
-      print('Response Data: ${response.data}');
-      
+
       // Return the data array directly
       if (response.data['ok'] == true && response.data['data'] is List) {
         return ApiResponse<List<dynamic>>(
@@ -33,10 +29,10 @@ class SampleDesignService {
       
       return ApiResponse<List<dynamic>>(success: false, statusCode: response.statusCode!, message: response.data['message'] ?? 'Failed to create room');
     } on DioException catch (e) {
-      print('DioException: ${e.response?.statusCode} - ${e.response?.data}');
+      
       return ApiResponse<List<dynamic>>(success: false, statusCode: e.response?.statusCode ?? 0, message: e.response?.data?['message'] ?? 'Failed to create room');
     } catch (e) {
-      print('Error: $e');
+      
       return ApiResponse<List<dynamic>>(success: false, statusCode: 0, message: 'Failed to create room: ${e.toString()}');
     }
   }
@@ -218,10 +214,7 @@ class SampleDesignService {
           validateStatus: (status) => status != null && status < 500,
         ),
       );
-      
-      print('Mark Completed Response: ${response.statusCode}');
-      print('Response Data: ${response.data}');
-      
+
       // Handle "Already completed" as success
       if (response.statusCode == 400 && response.data['message']?.toString().toLowerCase().contains('already completed') == true) {
         return ApiResponse(
@@ -234,8 +227,7 @@ class SampleDesignService {
       
       return ApiResponse.fromJson(response.data, response.statusCode!);
     } on DioException catch (e) {
-      print('DioException in markCompleted: ${e.response?.statusCode} - ${e.response?.data}');
-      
+
       // Handle "Already completed" as success even in exceptions
       if (e.response?.statusCode == 400 && e.response?.data?['message']?.toString().toLowerCase().contains('already completed') == true) {
         return ApiResponse(
@@ -253,7 +245,7 @@ class SampleDesignService {
         message: errorMessage,
       );
     } catch (e) {
-      print('General error in markCompleted: $e');
+      
       return ApiResponse(success: false, statusCode: 0, message: 'Network Error: ${e.toString()}');
     }
   }

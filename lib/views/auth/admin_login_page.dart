@@ -1,7 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:vertical_living/views/auth/registration_page.dart';
 import 'package:vertical_living/views/auth/forgot_password_page.dart';
 
 import 'package:vertical_living/bloc/login_bloc.dart';
@@ -10,8 +9,6 @@ import 'package:vertical_living/utils/responsive_helper.dart';
 import 'package:vertical_living/utils/toast_helper.dart';
 import 'package:vertical_living/utils/validators.dart';
 import 'package:vertical_living/views/dashboard/organization_dashboard.dart';
-
-
 
 class AdminLoginPage extends StatelessWidget {
   final UserRole userRole;
@@ -499,42 +496,6 @@ class _AdminLoginViewState extends State<AdminLoginView>
   }
 
   Widget _buildSignUpLink(ResponsiveHelper responsive) {
-    if (widget.userRole == UserRole.owner) {
-      return Center(
-        child: RichText(
-          textAlign: TextAlign.center,
-          text: TextSpan(
-            text: "Don't have an account? ",
-            style: TextStyle(
-              fontSize: responsive.getFontSize(13),
-              color: const Color(0xFF6B7280),
-              height: 1.5,
-            ),
-            children: [
-              TextSpan(
-                text: 'Register Here',
-                style: TextStyle(
-                  fontSize: responsive.getFontSize(13),
-                  fontWeight: FontWeight.w600,
-                  color: _getRoleColor(widget.userRole),
-                  height: 1.5,
-                ),
-                recognizer: TapGestureRecognizer()
-                  ..onTap = () {
-                    Navigator.pushAndRemoveUntil(context,
-                        MaterialPageRoute(builder: (context)=>
-                            RegistrationPage()
-                        ),
-                        (route)=>false
-                    );
-                  },
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
     return Container(
       padding: EdgeInsets.all(responsive.getSpacing(16)),
       decoration: BoxDecoration(
@@ -554,7 +515,9 @@ class _AdminLoginViewState extends State<AdminLoginView>
             ),
             children: [
               TextSpan(
-                text: 'Contact your organization\nadmin for an invitation',
+                text: widget.userRole == UserRole.owner 
+                    ? 'Contact system administrator\nfor account setup'
+                    : 'Contact your organization\nadmin for an invitation',
                 style: TextStyle(
                   fontSize: responsive.getFontSize(13),
                   fontWeight: FontWeight.w600,

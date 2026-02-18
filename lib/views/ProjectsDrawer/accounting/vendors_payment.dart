@@ -28,10 +28,7 @@ class _VendorsPaymentState extends State<VendorsPayment> {
   DateTime? _toPaymentDate;
   DateTime? _fromPaymentDate;
 
-
-
-
-  final List<String> _sortByOptions = ['Created Date', 'Purchase Date', 'Vendor', 'Amount'];
+  final List<String> _sortByOptions = ['Created Date', 'Purchase Date', 'Vendor Name', 'Total Amount'];
   String _selectedSortBy = 'Created Date';
 
   final List<String> _sortOrderOptions = ['Descending', 'Ascending'];

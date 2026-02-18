@@ -2,7 +2,6 @@ import 'package:dio/dio.dart';
 
 import '../core/api_service_auth.dart';
 
-
 class PaymentConfirmationService {
   static final Dio _dio = ApiService.dio;
 
@@ -20,13 +19,13 @@ class PaymentConfirmationService {
 
   // GET: Payment Confirmation Overview
   static Future<Map<String, dynamic>> getPaymentConfirmation(String projectId) async {
-    print('📡 PaymentAPI: getPaymentConfirmation called for project: $projectId');
+    
     try {
       final res = await _dio.get('/api/paymentconfirmation/getpaymentconfirmation/$projectId');
-      print('✅ PaymentAPI: getPaymentConfirmation response: ${res.data.toString()}');
+      
       return _process<Map<String, dynamic>>(res, transform: (data) => data['data']);
     } catch (e) {
-      print('❌ PaymentAPI: getPaymentConfirmation error: $e');
+      
       return _handleError(e);
     }
   }
@@ -44,7 +43,7 @@ class PaymentConfirmationService {
   // POST: Generate Consent Link
   static Future<String> generatePaymentConsentLink(String projectId) async {
     try {
-      final res = await _dio.post('/api/paymentconfirmation/generatepayementconsentlink/$projectId');
+      final res = await _dio.post('/api/paymentconfirmation/generatepaymentconsentlink/$projectId');
       return _process<String>(res, transform: (data) => data['data']['link'] as String);
     } catch (e) {
       return _handleError(e);
@@ -83,28 +82,17 @@ class PaymentConfirmationService {
 
   // PUT: Update Due Date
   static Future<Map<String, dynamic>> updateDueDate(String projectId, String dueDate) async {
-    print('📡 PaymentAPI: updateDueDate called');
-    print('📅 PaymentAPI: Project ID: $projectId');
-    print('📅 PaymentAPI: Due Date: $dueDate');
-    print('🔗 PaymentAPI: URL: /api/paymentconfirmation/dueDate/$projectId');
-    
+
     try {
       final requestData = {"dueDate": dueDate};
-      print('📤 PaymentAPI: Request data: ${requestData.toString()}');
-      
+
       final res = await _dio.put('/api/paymentconfirmation/dueDate/$projectId', data: requestData);
-      
-      print('✅ PaymentAPI: Response status: ${res.statusCode}');
-      print('📥 PaymentAPI: Response data: ${res.data.toString()}');
-      
+
       return _process<Map<String, dynamic>>(res, transform: (data) => data['data']);
     } catch (e) {
-      print('❌ PaymentAPI: updateDueDate error: $e');
+      
       if (e is DioException) {
-        print('❌ PaymentAPI: DioException details:');
-        print('  - Status code: ${e.response?.statusCode}');
-        print('  - Response data: ${e.response?.data}');
-        print('  - Message: ${e.message}');
+
       }
       return _handleError(e);
     }
@@ -192,29 +180,17 @@ class PaymentConfirmationService {
 
   // PUT: Update Stage Deadline
   static Future<Map<String, dynamic>> updateDeadline(String projectId, String formId, String deadLine) async {
-    print('📡 PaymentAPI: updateDeadline called');
-    print('📅 PaymentAPI: Project ID: $projectId');
-    print('🆔 PaymentAPI: Form/Stage ID: $formId');
-    print('⏰ PaymentAPI: Deadline: $deadLine');
-    print('🔗 PaymentAPI: URL: /api/paymentconfirmation/deadline/$projectId/$formId');
-    
+
     try {
       final requestData = { "deadLine": deadLine };
-      print('📤 PaymentAPI: Request data: ${requestData.toString()}');
-      
+
       final res = await _dio.put('/api/paymentconfirmation/deadline/$projectId/$formId', data: requestData);
-      
-      print('✅ PaymentAPI: Response status: ${res.statusCode}');
-      print('📥 PaymentAPI: Response data: ${res.data.toString()}');
-      
+
       return _process<Map<String, dynamic>>(res, transform: (data) => data['data']);
     } catch (e) {
-      print('❌ PaymentAPI: updateDeadline error: $e');
+      
       if (e is DioException) {
-        print('❌ PaymentAPI: DioException details:');
-        print('  - Status code: ${e.response?.statusCode}');
-        print('  - Response data: ${e.response?.data}');
-        print('  - Message: ${e.message}');
+
       }
       return _handleError(e);
     }
@@ -241,9 +217,6 @@ class PaymentConfirmationService {
         ),
       );
 
-      print('Mark Completed Response: ${response.statusCode}');
-      print('Response Data: ${response.data}');
-
       // Handle "Already completed" as success
       if (response.statusCode == 400 && response.data['message']?.toString().toLowerCase().contains('already completed') == true) {
         return ApiResponse(
@@ -256,7 +229,6 @@ class PaymentConfirmationService {
 
       return ApiResponse.fromJson(response.data, response.statusCode!);
     } on DioException catch (e) {
-      print('DioException in markCompleted: ${e.response?.statusCode} - ${e.response?.data}');
 
       // Handle "Already completed" as success even in exceptions
       if (e.response?.statusCode == 400 && e.response?.data?['message']?.toString().toLowerCase().contains('already completed') == true) {
@@ -274,9 +246,8 @@ class PaymentConfirmationService {
           message: 'API Error: ${e.response?.data?['message'] ?? e.message} (Status: ${e.response?.statusCode})'
       );
     } catch (e) {
-      print('General error in markCompleted: $e');
+      
       return ApiResponse(success: false, statusCode: 0, message: 'Network Error: ${e.toString()}');
     }
   }
 }
-

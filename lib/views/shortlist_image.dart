@@ -66,7 +66,7 @@ class _ShortlistingPageState extends State<ShortlistingPage> {
         setState(() => _generatedPdfs = List<Map<String, dynamic>>.from(response.data['data'] ?? []));
       }
     } catch (e) {
-      print('Failed to load PDFs: $e');
+      
     }
   }
 
@@ -152,7 +152,7 @@ class _ShortlistingPageState extends State<ShortlistingPage> {
         projectId: widget.projectId,
         selections: selections,
       );
-      print('PDF Response: ${response.data}');
+      
       if (response.data['ok'] == true) {
         ToastHelper.showSuccess('PDF generated successfully');
         await _loadGeneratedPdfs();
@@ -161,7 +161,7 @@ class _ShortlistingPageState extends State<ShortlistingPage> {
         ToastHelper.showError(response.data['message'] ?? 'Failed to generate PDF');
       }
     } catch (e) {
-      print('PDF Error: $e');
+      
       ToastHelper.showError('Error generating PDF');
     } finally {
       setState(() => _submitting = false);
@@ -182,7 +182,7 @@ class _ShortlistingPageState extends State<ShortlistingPage> {
 
   Future<void> _openPdf(String url) async {
     try {
-      print('Attempting to open PDF: $url');
+      
       final uri = Uri.parse(url);
       
       final launched = await launchUrl(uri, mode: LaunchMode.platformDefault);
@@ -192,14 +192,14 @@ class _ShortlistingPageState extends State<ShortlistingPage> {
         ToastHelper.showError('Failed to open PDF');
       }
     } catch (e) {
-      print('Open PDF Error: $e');
+      
       ToastHelper.showError('Failed to open PDF: ${e.toString()}');
     }
   }
 
   Future<void> _downloadPdf(String url) async {
     try {
-      print('Attempting to download PDF: $url');
+      
       ToastHelper.showSuccess('Starting download...');
       
       final dio = Dio();
@@ -216,8 +216,7 @@ class _ShortlistingPageState extends State<ShortlistingPage> {
       }
       
       final filePath = '${dir!.path}/$fileName';
-      print('Downloading to: $filePath');
-      
+
       await dio.download(url, filePath);
       ToastHelper.showSuccess('PDF downloaded successfully');
       
@@ -225,14 +224,13 @@ class _ShortlistingPageState extends State<ShortlistingPage> {
       try {
         await OpenFilex.open(filePath);
       } catch (e) {
-        print('Could not auto-open downloaded file: $e');
+        
       }
     } catch (e) {
-      print('Download PDF Error: $e');
+      
       ToastHelper.showError('Failed to download PDF: ${e.toString()}');
     }
   }
-
 
   List<Map<String, dynamic>> _buildSelections() {
     final List<Map<String, dynamic>> result = [];
@@ -504,8 +502,7 @@ class _ShortlistingPageState extends State<ShortlistingPage> {
                 itemCount: _generatedPdfs.length,
                 itemBuilder: (_, i) {
                   final pdf = _generatedPdfs[i];
-                  print('PDF data: $pdf');
-                  
+
                   // Handle nested data structure from API response
                   final pdfData = pdf['pdfLink'];
                   final name = pdfData['originalName']?.toString() ?? 'Shortlisted PDF ${i + 1}';

@@ -5,13 +5,11 @@ import 'api_service_auth.dart';
 class UserService {
   static Future<String?> getCurrentUserId() async {
     final role = await ApiService.getCurrentUserRole();
-    print('🔍 Current user role: $role');
+    
     if (role == null) return null;
     
     final authResponse = await _getAuthResponse(role);
-    print('🔍 Auth response success: ${authResponse.success}');
-    print('🔍 Auth response data: ${authResponse.data}');
-    
+
     if (authResponse.success && authResponse.data != null) {
       String? userId;
       switch (role) {
@@ -31,7 +29,7 @@ class UserService {
           userId = authResponse.data!['clientId'] ?? authResponse.data!['userId'];
           break;
       }
-      print('🔍 Extracted user ID: $userId');
+      
       return userId;
     }
     return null;

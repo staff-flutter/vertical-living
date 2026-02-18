@@ -106,7 +106,6 @@ class _ReportsListPageState extends State<ReportsListPage> {
                                       icon: Icon(Icons.delete))
                                 ],
 
-
                               ],
                             ),
                             const SizedBox(height: 8),
@@ -247,25 +246,21 @@ class _ReportsListPageState extends State<ReportsListPage> {
 
   Future<void> _downloadImage(String imageUrl) async {
     try {
-      print('🔽 Download image URL: $imageUrl');
+      
       final uri = Uri.parse(imageUrl);
       final key = uri.path.startsWith('/') ? uri.path.substring(1) : uri.path;
-      print('🔑 Extracted key: $key');
-      
+
       final response = await WorkScheduleService.getDownloadUrl(key);
-      print('📥 Download API response: success=${response.success}');
-      print('📥 Response data type: ${response.data.runtimeType}');
-      print('📥 Response data: ${response.data}');
-      
+
       if (response.success && response.data != null) {
         String? downloadUrl;
         
         if (response.data is Map<String, dynamic>) {
           downloadUrl = response.data?['url'] as String?;
-          print('📥 URL from map: $downloadUrl');
+          
         } else if (response.data is String) {
           downloadUrl = response.data as String;
-          print('📥 URL as string: $downloadUrl');
+          
         }
         
         if (downloadUrl != null && downloadUrl.isNotEmpty) {
@@ -277,7 +272,7 @@ class _ReportsListPageState extends State<ReportsListPage> {
         ToastHelper.showError('Failed to get download URL: ${response.message}');
       }
     } catch (e) {
-      print('❌ Download error: $e');
+      
       ToastHelper.showError('Download failed: $e');
     }
   }
@@ -295,12 +290,12 @@ class _ReportsListPageState extends State<ReportsListPage> {
         await file.writeAsBytes(response.bodyBytes);
         
         ToastHelper.showSuccess('Downloaded: $fileName');
-        print('📁 File saved to: $filePath');
+        
       } else {
         ToastHelper.showError('Download failed: ${response.statusCode}');
       }
     } catch (e) {
-      print('❌ Download error: $e');
+      
       ToastHelper.showError('Download failed: $e');
     }
   }

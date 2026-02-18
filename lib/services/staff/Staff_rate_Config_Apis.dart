@@ -8,21 +8,21 @@ class LabourRateConfigService {
   static final Dio _dio = ApiService.dio; // Use your global Dio instance
 
   static T _processResponse<T>(Response response, {T Function(dynamic)? transform}) {
-    print('[LabourRateConfigService] SUCCESS: ${response.requestOptions.method} ${response.requestOptions.path}');
+    
     if (transform != null) return transform(response.data);
     return response.data;
   }
 
   static T _handleError<T>(Object error, [StackTrace? stack]) {
     if (error is DioException) {
-      print('[LabourRateConfigService] ERROR: ${error.requestOptions.method} ${error.requestOptions.path} - ${error.message}');
+      
       if (error.response != null) {
-        print('Response: ${error.response?.data}');
+        
         throw error.response?.data ?? error.message;
       }
       throw error.message.toString();
     }
-    print('[LabourRateConfigService] UNKNOWN: $error');
+    
     throw error.toString();
   }
 

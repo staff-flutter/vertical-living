@@ -53,10 +53,7 @@ class _WorkScheduleCalendarPageState extends State<WorkScheduleCalendarPage> {
   @override
   void initState() {
     super.initState();
-    print('=== WorkScheduleCalendarPage initState ===');
-    print('Project staffList: ${widget.project?.staffList}');
-    print('Selected staff: ${widget.selectedStaff}');
-    print('==========================================');
+
     _selectedDay = DateTime.utc(2025, 11, 10);
     _selectedEvents = ValueNotifier(_getEventsForDay(_selectedDay!));
     _taskImagesNotifier = ValueNotifier(_taskImages);
@@ -74,103 +71,92 @@ class _WorkScheduleCalendarPageState extends State<WorkScheduleCalendarPage> {
       final response = await WorkScheduleService.getWorkTaskMain(
           widget.project!.id);
       if (response.success && response.data != null) {
-        print('Work task main data loaded: ${response.data}');
+        
         // Process the stage information as needed
       }
     } catch (e) {
-      print('Error loading work task main: $e');
+      
     }
   }
 
   Future<void> _loadDailySchedule() async {
-    print('\n📅 === LOAD DAILY SCHEDULE DEBUG ===');
-    print('Project ID: ${widget.project?.id}');
 
     if (widget.project?.id == null) {
-      print('❌ No project ID, returning');
+      
       return;
     }
 
-    setState(() => _isLoadingSchedule = true);
+    if (mounted) setState(() => _isLoadingSchedule = true);
     try {
-      print('Calling getDailySchedule API...');
+      
       final response = await WorkScheduleService.getDailySchedule(
           widget.project!.id);
 
-      print('API Response:');
-      print('  Success: ${response.success}');
-      print('  Status Code: ${response.statusCode}');
-      print('  Message: ${response.message}');
-      print('  Data: ${response.data}');
-
       if (response.success && response.data != null) {
         final responseData = response.data! as Map<String, dynamic>;
-        print('Raw response data: $responseData');
 
-        setState(() {
-          // Handle the API response structure properly
-          if (responseData.containsKey('data') &&
-              responseData['data'] is List) {
-            _dailyScheduleData = responseData;
-            print(
-                'Set _dailyScheduleData with data array: $_dailyScheduleData');
-            _processScheduleData();
-          } else
-          if (responseData.containsKey('ok') && responseData['ok'] == true) {
-            // API returned success but no data
-            print('API returned success but no data, trying fallback...');
-            _loadWorkScheduleAsFallback();
-          } else {
-            // Unexpected structure, set as is and try to process
-            _dailyScheduleData = responseData;
-            print(
-                'Set _dailyScheduleData (unexpected structure): $_dailyScheduleData');
-            _processScheduleData();
-          }
-        });
+        if (mounted) {
+          setState(() {
+            // Handle the API response structure properly
+            if (responseData.containsKey('data') &&
+                responseData['data'] is List) {
+              _dailyScheduleData = responseData;
+              
+              _processScheduleData();
+            } else
+            if (responseData.containsKey('ok') && responseData['ok'] == true) {
+              // API returned success but no data
+              
+              _loadWorkScheduleAsFallback();
+            } else {
+              // Unexpected structure, set as is and try to process
+              _dailyScheduleData = responseData;
+              
+              _processScheduleData();
+            }
+          });
+        }
       } else {
-        print('❌ API call failed or no data');
-        print('Response success: ${response.success}');
-        print('Response data: ${response.data}');
+
         // Try fallback API
         _loadWorkScheduleAsFallback();
       }
     } catch (e) {
-      print('❌ Error loading daily schedule: $e');
+      
     } finally {
-      setState(() => _isLoadingSchedule = false);
+      if (mounted) setState(() => _isLoadingSchedule = false);
     }
-    print('=== END LOAD DAILY SCHEDULE DEBUG ===\n');
+    
   }
 
   Future<void> _loadWorkScheduleAsFallback() async {
     try {
-      print('📞 Calling getWorkSchedule as fallback...');
+      
       final response = await WorkScheduleService.getWorkSchedule(
           widget.project!.id);
 
-      print('Fallback API Response:');
-      print('  Success: ${response.success}');
-      print('  Status Code: ${response.statusCode}');
-      print('  Message: ${response.message}');
-      print('  Data: ${response.data}');
-
       if (response.success && response.data != null) {
-        setState(() {
-          _dailyScheduleData = response.data! as Map<String, dynamic>;
-          _processScheduleData();
-        });
+        if (mounted) {
+          setState(() {
+            _dailyScheduleData = response.data! as Map<String, dynamic>;
+            _processScheduleData();
+          });
+        }
       } else {
-        print('Fallback API also failed - no schedule data available');
+        
+        if (mounted) {
+          setState(() {
+            _dailyScheduleData = {};
+          });
+        }
+      }
+    } catch (e) {
+      
+      if (mounted) {
         setState(() {
           _dailyScheduleData = {};
         });
       }
-    } catch (e) {
-      print('❌ Error in fallback API: $e');
-      setState(() {
-        _dailyScheduleData = {};
-      });
     }
   }
 
@@ -188,7 +174,7 @@ class _WorkScheduleCalendarPageState extends State<WorkScheduleCalendarPage> {
         _processWorkScheduleByDate(response.data!);
       }
     } catch (e) {
-      print('Error loading work schedule by date: $e');
+      
     }
   }
 
@@ -221,24 +207,21 @@ class _WorkScheduleCalendarPageState extends State<WorkScheduleCalendarPage> {
           }
           _events[normalizedDate]!.add(event);
         } catch (e) {
-          print('Error parsing date: $dateStr - $e');
+          
         }
       }
     }
-    setState(() {});
+    if (mounted) setState(() {});
   }
 
   void _processScheduleData() {
-    print('\n📋 === PROCESS SCHEDULE DATA DEBUG ===');
-    print('Daily Schedule Data: $_dailyScheduleData');
-    print('Daily Schedule Data type: ${_dailyScheduleData.runtimeType}');
 
     // Clear existing events
     _events.clear();
 
     // Check if _dailyScheduleData is empty
     if (_dailyScheduleData.isEmpty) {
-      print('❌ _dailyScheduleData is completely empty, returning');
+      
       return;
     }
 
@@ -251,41 +234,32 @@ class _WorkScheduleCalendarPageState extends State<WorkScheduleCalendarPage> {
     if (_dailyScheduleData.containsKey('data') &&
         _dailyScheduleData['data'] is List) {
       scheduleList = _dailyScheduleData['data'] as List;
-      print('📄 Found data array with ${scheduleList.length} items');
+      
     } else if (_dailyScheduleData.containsKey('ok') &&
         _dailyScheduleData['ok'] == true) {
-      print(
-          'ℹ️ API returned ok:true but no data array - might be empty result');
+      
       return;
     } else {
-      print('❌ Unexpected data structure: $_dailyScheduleData');
+      
       return;
     }
 
     if (scheduleList.isEmpty) {
-      print('ℹ️ Schedule list is empty - no events to process');
+      
       return;
     }
 
-    print('Processing ${scheduleList.length} schedule items...');
-
     for (int i = 0; i < scheduleList.length; i++) {
       final schedule = scheduleList[i];
-      print('\nProcessing Schedule $i: $schedule');
 
       final dailyTasks = schedule['dailyTasks'] as List? ?? [];
       final createdAt = schedule['createdAt'];
 
-      print('Daily Tasks Count: ${dailyTasks.length}');
-      print('CreatedAt: $createdAt');
-
       for (int j = 0; j < dailyTasks.length; j++) {
         final task = dailyTasks[j];
-        print('\n  Processing Task $j: $task');
 
         // Use datePlanned if available, otherwise use createdAt as fallback
         final datePlanned = task['datePlanned'] ?? createdAt;
-        print('  DatePlanned: $datePlanned');
 
         if (datePlanned != null) {
           try {
@@ -294,9 +268,17 @@ class _WorkScheduleCalendarPageState extends State<WorkScheduleCalendarPage> {
             final workDescription = task['workDescription'] ??
                 'Work description not Provided';
 
-            print('  Parsed Date: $date');
-            print('  Normalized Date: $normalizedDate');
-            print('  Work Description: $workDescription');
+            // Extract uploaded images
+            final uploadedImages = task['uploadedImages'] as List? ?? [];
+            List<String> allImageUrls = [];
+            for (var dateGroup in uploadedImages) {
+              final uploads = dateGroup['uploads'] as List? ?? [];
+              for (var upload in uploads) {
+                if (upload['url'] != null) {
+                  allImageUrls.add(upload['url'].toString());
+                }
+              }
+            }
 
             final event = WorkEvent(
               id: task['_id'] ?? DateTime
@@ -319,35 +301,29 @@ class _WorkScheduleCalendarPageState extends State<WorkScheduleCalendarPage> {
               status: task['status'] ?? 'planned',
               date: datePlanned,
               scheduleId: schedule['_id'], // Store the main schedule ID
+              uploadedImages: allImageUrls,
             );
-
-            print('  Created Event: ${event.description} on ${event.date}');
 
             if (_events[normalizedDate] == null) {
               _events[normalizedDate] = [];
             }
             _events[normalizedDate]!.add(event);
 
-            print(
-                '  Added to events. Total events for $normalizedDate: ${_events[normalizedDate]!
-                    .length}');
           } catch (e) {
-            print('  ❌ Error parsing date: $datePlanned - $e');
+            
           }
         } else {
-          print('  ⚠️ No datePlanned or createdAt for task');
+          
         }
       }
     }
 
-    print('\nTotal events in calendar: ${_events.length}');
     _events.forEach((date, events) {
-      print('  $date: ${events.length} events');
+      
     });
 
     _selectedEvents.value = _getEventsForDay(_selectedDay!);
-    print('Selected events for $_selectedDay: ${_selectedEvents.value.length}');
-    print('=== END PROCESS SCHEDULE DATA DEBUG ===\n');
+
   }
 
   @override
@@ -368,10 +344,12 @@ class _WorkScheduleCalendarPageState extends State<WorkScheduleCalendarPage> {
   void _onDaySelected(DateTime selectedDay, DateTime focusedDay) {
     final normalized = _normalizeDate(selectedDay);
     if (!isSameDay(_selectedDay, normalized)) {
-      setState(() {
-        _selectedDay = normalized;
-        _focusedDay = focusedDay;
-      });
+      if (mounted) {
+        setState(() {
+          _selectedDay = normalized;
+          _focusedDay = focusedDay;
+        });
+      }
       _selectedEvents.value = _getEventsForDay(_selectedDay!);
       final events = _selectedEvents.value;
       if (events.length == 1) {
@@ -413,7 +391,6 @@ class _WorkScheduleCalendarPageState extends State<WorkScheduleCalendarPage> {
   }
 
   void _showTaskDetails(WorkEvent event) async {
-    print('🔍 Loading existing images for task: ${event.id}');
 
     // Load existing images for this task
     try {
@@ -439,7 +416,6 @@ class _WorkScheduleCalendarPageState extends State<WorkScheduleCalendarPage> {
                   }
                 }
 
-                print('🖼️ Found existing images for task: $allImageUrls');
                 _taskImagesNotifier.value =
                     allImageUrls.map((url) => {'url': url}).toList();
                 break;
@@ -449,7 +425,7 @@ class _WorkScheduleCalendarPageState extends State<WorkScheduleCalendarPage> {
         }
       }
     } catch (e) {
-      print('❌ Error loading existing images: $e');
+      
     }
 
     showDialog(
@@ -473,11 +449,13 @@ class _WorkScheduleCalendarPageState extends State<WorkScheduleCalendarPage> {
         final response = await WorkScheduleService.deleteDailyTask(
             event.scheduleId!, event.id);
         if (response.success) {
-          setState(() {
-            final key = _normalizeDate(event.parsedDate);
-            _events[key]?.removeWhere((e) => e.id == event.id);
-            if (_events[key]?.isEmpty == true) _events.remove(key);
-          });
+          if (mounted) {
+            setState(() {
+              final key = _normalizeDate(event.parsedDate);
+              _events[key]?.removeWhere((e) => e.id == event.id);
+              if (_events[key]?.isEmpty == true) _events.remove(key);
+            });
+          }
           _selectedEvents.value = _getEventsForDay(_selectedDay!);
           ToastHelper.showSuccess('Task deleted successfully');
         } else {
@@ -487,11 +465,13 @@ class _WorkScheduleCalendarPageState extends State<WorkScheduleCalendarPage> {
         ToastHelper.showError('Error deleting task');
       }
     } else {
-      setState(() {
-        final key = _normalizeDate(event.parsedDate);
-        _events[key]?.removeWhere((e) => e.id == event.id);
-        if (_events[key]?.isEmpty == true) _events.remove(key);
-      });
+      if (mounted) {
+        setState(() {
+          final key = _normalizeDate(event.parsedDate);
+          _events[key]?.removeWhere((e) => e.id == event.id);
+          if (_events[key]?.isEmpty == true) _events.remove(key);
+        });
+      }
       _selectedEvents.value = _getEventsForDay(_selectedDay!);
     }
     Navigator.pop(context);
@@ -507,18 +487,10 @@ class _WorkScheduleCalendarPageState extends State<WorkScheduleCalendarPage> {
 
     String updateId = event.scheduleId ?? event.id;
 
-
     try {
-      print('\n📊 === EDIT TASK - CALLING getProjectWork API ===');
-      print('Project ID: ${widget.project!.id}');
 
       final response = await WorkScheduleService.getProjectWork(
           widget.project!.id);
-
-      print('API Response:');
-      print('  Success: ${response.success}');
-      print('  Data: ${response.data}');
-      print('=== END getProjectWork API CALL ===\n');
 
       if (response.success) {
         _showAddEventDialog(editingEvent: event);
@@ -526,29 +498,28 @@ class _WorkScheduleCalendarPageState extends State<WorkScheduleCalendarPage> {
         ToastHelper.showError('Failed to load project work data');
       }
     } catch (e) {
-      print('Error calling getProjectWork API: $e');
+      
       ToastHelper.showError('Error loading project data: $e');
     }
   }
 
   void _createReport(WorkEvent event) {
-    final taskImages = _taskImagesNotifier.value.map((
-        img) => img['url'] as String).toList();
-    print('📸 CreateReport - Task Images Debug:');
-    print('📸 _taskImagesNotifier.value: ${_taskImagesNotifier.value}');
-    print('📸 Extracted task images: $taskImages');
-    print('📸 Task images count: ${taskImages.length}');
-
+    // Use images from event if available, otherwise from notifier
+    final taskImages = event.uploadedImages ?? 
+        _taskImagesNotifier.value
+            .map((img) => img['url'] as String)
+            .where((url) => url.isNotEmpty)
+            .toList();
+    
     Navigator.pop(context);
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (ctx) =>
-            CreateWorkReportPage(
-              projectId: widget.project?.id,
-              organizationId: widget.organization.id,
-              taskImages: taskImages,
-            ),
+        builder: (ctx) => CreateWorkReportPage(
+          projectId: widget.project?.id,
+          organizationId: widget.organization.id,
+          taskImages: taskImages,
+        ),
       ),
     );
   }
@@ -569,13 +540,6 @@ class _WorkScheduleCalendarPageState extends State<WorkScheduleCalendarPage> {
   }
 
   void _showAddEventDialog({WorkEvent? editingEvent}) async {
-    print('=== Navigating to AddEventsPage ===');
-    print('Editing Event: $editingEvent');
-    print('Editing Event ID: ${editingEvent?.id}');
-    print('Editing Event ScheduleID: ${editingEvent?.scheduleId}');
-    print('Passing project staffList: ${widget.project?.staffList}');
-    print('Passing selected staff: ${widget.selectedStaff}');
-    print('===================================');
 
     final result = await Navigator.push<dynamic>(
       context,
@@ -590,21 +554,17 @@ class _WorkScheduleCalendarPageState extends State<WorkScheduleCalendarPage> {
       ),
     );
 
-    print('\n🔄 === ADD EVENT DIALOG RESULT DEBUG ===');
-    print('Result: $result');
-    print('Result type: ${result.runtimeType}');
-
     // Check if result is true (success) or a WorkEvent
     if (result == true || result is WorkEvent) {
-      print('Event added, reloading data from API...');
+      
       // Reload data from API to get the latest events
       await _loadDailySchedule();
-      setState(() {});
-      print('Data reloaded and UI updated');
+      if (mounted) setState(() {});
+      
     } else {
-      print('No result returned from AddEventsPage or operation cancelled');
+      
     }
-    print('=== END ADD EVENT DIALOG RESULT DEBUG ===\n');
+    
   }
 
   @override
@@ -631,8 +591,7 @@ class _WorkScheduleCalendarPageState extends State<WorkScheduleCalendarPage> {
           TextButton(
             onPressed: () {
               final projectId = widget.project;
-              print('=== Navigating to Reports List ===');
-              print('Project ID: $projectId');
+
               Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -714,8 +673,9 @@ class _WorkScheduleCalendarPageState extends State<WorkScheduleCalendarPage> {
                         day, [], false, responsive, false, isOutside: true),
               ),
               onDaySelected: _onDaySelected,
-              onFormatChanged: (format) =>
-                  setState(() => _calendarFormat = format),
+              onFormatChanged: (format) => {
+                if (mounted) setState(() => _calendarFormat = format)
+              },
               onPageChanged: (focused) => _focusedDay = focused,
               selectedDayPredicate: (day) =>
                   isSameDay(_selectedDay, _normalizeDate(day)),
@@ -778,12 +738,6 @@ class _WorkScheduleCalendarPageState extends State<WorkScheduleCalendarPage> {
                                 tooltip: 'Generate PDF',
                                 onPressed: () async {
                                   try {
-                                    print(
-                                        '\n📄 === GENERATE PDF FROM CALENDAR ===');
-                                    print('Project ID: ${widget.project?.id}');
-                                    print('Schedule ID: ${value[index]
-                                        .scheduleId}');
-                                    print('Event ID: ${value[index].id}');
 
                                     if (widget.project?.id == null) {
                                       ToastHelper.showError(
@@ -798,9 +752,6 @@ class _WorkScheduleCalendarPageState extends State<WorkScheduleCalendarPage> {
                                       data: {},
                                     );
 
-                                    print('PDF API Response: success=${result
-                                        .success}, message=${result.message}');
-
                                     if (result.success) {
                                       ToastHelper.showSuccess(
                                           'PDF generated successfully!');
@@ -810,7 +761,7 @@ class _WorkScheduleCalendarPageState extends State<WorkScheduleCalendarPage> {
                                               .message}');
                                     }
                                   } catch (e) {
-                                    print('PDF generation error: $e');
+                                    
                                     ToastHelper.showError(
                                         'PDF generation failed: $e');
                                   }
@@ -874,7 +825,6 @@ class _WorkScheduleCalendarPageState extends State<WorkScheduleCalendarPage> {
       ),
     );
   }
-
 
 }
 
@@ -963,9 +913,6 @@ class TaskDetailsDialogWithNotifiers extends StatelessWidget {
     final images = await picker.pickMultiImage();
     if (images.isEmpty) return;
 
-    print('📤 Uploading images for scheduleId=${event.scheduleId}, taskId=${event.id}, date=${event.parsedDate.toIso8601String()}');
-    print('Picked image paths: ${images.map((x) => x.path).toList()}');
-
     isUploadingNotifier.value = true;
 
     final res = await WorkScheduleService.uploadDailyImage(
@@ -977,25 +924,20 @@ class TaskDetailsDialogWithNotifiers extends StatelessWidget {
 
     isUploadingNotifier.value = false;
 
-    print('📥 uploadDailyImage response: success=${res.success}, message=${res.message}');
-
     if (res.success) {
       final refresh = await WorkScheduleService.getDailySchedule(event.scheduleId!);
-      print('🔄 getDailySchedule response: success=${refresh.success}, data=${refresh.data}');
 
       if (refresh.success && refresh.data != null) {
         final allTasks = refresh.data?['tasks'] as List? ?? [];
-        print('🔍 Total tasks from getDailySchedule: ${allTasks.length}');
 
         final updatedTask = allTasks.cast<Map>().firstWhere(
               (e) => e['taskId']?.toString() == event.id,
           orElse: () => <String, dynamic>{},
         );
-        print('🔍 Filtering for taskId=${event.id} found: $updatedTask');
 
         final images = List<Map<String, dynamic>>.from(updatedTask['images'] ?? []);
         taskImagesNotifier.value = images;
-        print('🖼️ Updated images for task: $images');
+        
       }
       ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Images uploaded!'))
@@ -1006,7 +948,6 @@ class TaskDetailsDialogWithNotifiers extends StatelessWidget {
       );
     }
   }
-
 
   Widget _buildDetailRow(String label, dynamic value, ResponsiveHelper responsive) {
     return Padding(
@@ -1060,13 +1001,9 @@ class TaskDetailsDialogWithNotifiers extends StatelessWidget {
                     date: event.parsedDate.toIso8601String(),
                     initialImages: taskImagesNotifier.value.map((img) => img['url'] as String).toList(),
                     onImagesUpdated: (images) {
-                      print('📸 TaskDetailsDialog - onImagesUpdated called:');
-                      print('📸 Received images: $images');
                       final imageData = images.map((url) => {'url': url}).toList();
-                      print('📸 Converted to imageData: $imageData');
                       taskImagesNotifier.value = imageData;
-                      print('📸 Updated taskImagesNotifier.value: ${taskImagesNotifier.value}');
-                    },
+                      },
                   ),
                   SizedBox(height: responsive.getSpacing(20)),
                   Row(

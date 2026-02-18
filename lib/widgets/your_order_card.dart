@@ -319,7 +319,7 @@ class _SubItemsDialogState extends State<_SubItemsDialog> {
         });
       }
     } catch (e) {
-      print('Failed to refresh sub items: $e');
+      
     }
   }
 
@@ -518,7 +518,7 @@ class _SubItemsDialogState extends State<_SubItemsDialog> {
       return;
     }
 
-    setState(() => _isLoading = true);
+    if (mounted) setState(() => _isLoading = true);
     try {
       final result = await _orderService.addSubItem(
         projectId: widget.projectId,
@@ -529,26 +529,28 @@ class _SubItemsDialogState extends State<_SubItemsDialog> {
       );
       
       // Add to local list immediately
-      setState(() {
-        _currentSubItems.add({
-          '_id': DateTime.now().millisecondsSinceEpoch.toString(), // Temporary ID
-          'subItemName': _nameController.text,
-          'quantity': int.tryParse(_qtyController.text) ?? 1,
-          'unit': _selectedUnit,
-          'refId': 'NEW-${_currentSubItems.length + 1}',
+      if (mounted) {
+        setState(() {
+          _currentSubItems.add({
+            '_id': DateTime.now().millisecondsSinceEpoch.toString(), // Temporary ID
+            'subItemName': _nameController.text,
+            'quantity': int.tryParse(_qtyController.text) ?? 1,
+            'unit': _selectedUnit,
+            'refId': 'NEW-${_currentSubItems.length + 1}',
+          });
         });
-      });
+      }
       
       _nameController.clear();
       _qtyController.text = '1';
-      Navigator.pop(context);
+      if (mounted) Navigator.pop(context);
       ToastHelper.showSuccess('Sub item added successfully');
       widget.onRefresh?.call();
       await _refreshSubItems();
     } catch (e) {
       ToastHelper.showError('Failed to add sub item ${e.toString()}');
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -565,7 +567,7 @@ class _SubItemsDialogState extends State<_SubItemsDialog> {
       
       // Update local list immediately
       final index = _currentSubItems.indexWhere((item) => item['_id'] == itemId);
-      if (index != -1) {
+      if (index != -1 && mounted) {
         setState(() {
           _currentSubItems[index] = {
             ..._currentSubItems[index],

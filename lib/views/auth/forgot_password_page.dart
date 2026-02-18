@@ -5,7 +5,6 @@ import 'package:vertical_living/utiils/error_helper.dart';
 import 'package:vertical_living/utiils/responsive_helper.dart';
 import 'package:vertical_living/utiils/toast_helper.dart';
 
-
 class ForgotPasswordPage extends StatefulWidget {
   final String role;
   

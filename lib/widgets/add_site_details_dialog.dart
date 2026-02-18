@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:vertical_living/utils/responsive_helper.dart';
-import 'package:vertical_living/services/core/api_service_auth.dart';
+
 import 'package:vertical_living/utils/toast_helper.dart';
+
+import '../services/core/api_service_auth.dart';
 
 class AddSiteDetailsDialog extends StatefulWidget {
   final String projectId;
   final Function(Map<String, dynamic>) onSaved;
   final Map<String, dynamic>? initialData;
-
 
   const AddSiteDetailsDialog({
     Key? key,
@@ -86,35 +87,23 @@ class _AddSiteDetailsDialogState extends State<AddSiteDetailsDialog> {
       'additionalNotes': _notesController.text.trim(),
     };
 
-    print('🚀 [AddSiteDetails] Starting API call');
-    print('🚀 [AddSiteDetails] Project ID: ${widget.projectId}');
-    print('🚀 [AddSiteDetails] Site Details: $siteDetails');
-
     try {
       final response = await ApiService.createSiteMeasurement(
         projectId: widget.projectId,
         siteDetails: siteDetails,
       );
 
-      print('📥 [AddSiteDetails] API Response:');
-      print('📥 [AddSiteDetails] Success: ${response.success}');
-      print('📥 [AddSiteDetails] Message: ${response.message}');
-      print('📥 [AddSiteDetails] Data: ${response.data}');
-      print('📥 [AddSiteDetails] Data Type: ${response.data.runtimeType}');
-
       if (response.success) {
         final dataToSave = response.data ?? siteDetails;
-        print('✅ [AddSiteDetails] Calling onSaved with: $dataToSave');
+        
         widget.onSaved(dataToSave);
         if (mounted) Navigator.pop(context);
       } else {
-        print('❌ [AddSiteDetails] API call failed: ${response.message}');
+        
         ToastHelper.showError(response.message.isNotEmpty ? response.message : 'Failed to save site details');
       }
     } catch (e, stackTrace) {
-      print('💥 [AddSiteDetails] Exception occurred:');
-      print('💥 [AddSiteDetails] Error: $e');
-      print('💥 [AddSiteDetails] Stack trace: $stackTrace');
+
       ToastHelper.showError('Error: ${e.toString()}');
     } finally {
       if (mounted) setState(() => _isLoading = false);

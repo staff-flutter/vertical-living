@@ -40,11 +40,12 @@ class OrganizationError extends OrganizationState {
 
 class StaffLoaded extends OrganizationState {
   final List<Map<String, dynamic>> staffs;
+  final List<Organization> organizations;
 
-   StaffLoaded(this.staffs);
+   StaffLoaded(this.staffs, {this.organizations = const []});
 
   @override
-  List<Object?> get props => [staffs];
+  List<Object?> get props => [staffs, organizations];
 }
 
 class StaffInviteLinkGenerated extends OrganizationState {
@@ -67,11 +68,12 @@ class StaffRemoved extends OrganizationState {
 
 class CTOLoaded extends OrganizationState {
   final List<Map<String, dynamic>> ctos;
+  final List<Organization> organizations;
 
-  CTOLoaded(this.ctos);
+  CTOLoaded(this.ctos, {this.organizations = const []});
 
   @override
-  List<Object?> get props => [ctos];
+  List<Object?> get props => [ctos, organizations];
 }
 
 class CTOInviteLinkGenerated extends OrganizationState {
@@ -94,21 +96,23 @@ class CTORemoved extends OrganizationState {
 
 class WorkersOfOrgLoaded extends OrganizationState {
   final List<Map<String, dynamic>> workers;
+  final List<Organization> organizations;
 
-  WorkersOfOrgLoaded(this.workers);
+  WorkersOfOrgLoaded(this.workers, {this.organizations = const []});
 
   @override
-  List<Object?> get props => [workers];
+  List<Object?> get props => [workers, organizations];
 }
 
 // ===================== CLIENT STATES =====================
 
 class ClientsOfOrgLoaded extends OrganizationState {
   final List<Map<String, dynamic>> clients;
+  final List<Organization> organizations;
 
-  ClientsOfOrgLoaded(this.clients);
+  ClientsOfOrgLoaded(this.clients, {this.organizations = const []});
 
   @override
-  List<Object?> get props => [clients];
+  List<Object?> get props => [clients, organizations];
 }
 

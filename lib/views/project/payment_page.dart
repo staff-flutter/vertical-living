@@ -25,6 +25,7 @@ import 'package:vertical_living/utils/toast_helper.dart';
 import 'package:vertical_living/utils/stage_completion_helper.dart';
 import 'package:vertical_living/services/staff/staff assignment service.dart';
 import 'package:vertical_living/widgets/stage_completion_status.dart';
+import 'package:vertical_living/widgets/stage_guideline_widget.dart';
 
 import '../client/client_quotes_page.dart';
 import '../client/consent_form.dart';
@@ -126,7 +127,7 @@ class _PaymentPageState extends State<PaymentPage> {
         loading = false;
       });
     } catch (e) {
-      print('❌ PaymentPage: getPaymentConfirmation failed: $e');
+      
       String errorMessage = 'Failed to load payment data';
       
       if (e.toString().contains('previous stage is not completed')) {
@@ -204,19 +205,15 @@ class _PaymentPageState extends State<PaymentPage> {
   }
 
   Future<void> _editDeadline() async {
-    print('🔧 PaymentPage: _editDeadline called');
-    print('🆔 PaymentPage: Current stage ID: $_stageId');
-    
+
     if (_stageId == null) {
-      print('❌ PaymentPage: Stage ID is null, showing error');
+      
       ToastHelper.showError('Payment stage ID not available. Please refresh the page.');
       return;
     }
 
     final now = DateTime.now();
     DateTime selectedDateTime = _deadline.isBefore(now) ? now : _deadline;
-    print('⏰ PaymentPage: Current deadline: $_deadline');
-    print('⏰ PaymentPage: Initial selected datetime: $selectedDateTime');
 
     showDialog(
       context: context,
@@ -255,7 +252,7 @@ class _PaymentPageState extends State<PaymentPage> {
                               time.minute,
                             );
                           });
-                          print('⏰ PaymentPage: New selected datetime: $selectedDateTime');
+                          
                         }
                       }
                     },
@@ -274,22 +271,18 @@ class _PaymentPageState extends State<PaymentPage> {
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(ctx);
-              print('📡 PaymentPage: Updating deadline...');
-              print('🆔 PaymentPage: Using stage ID: $_stageId');
-              print('📅 PaymentPage: Project ID: ${widget.project.id}');
-              print('⏰ PaymentPage: New deadline: ${selectedDateTime.toIso8601String()}');
-              
+
               try {
                 final response = await PaymentConfirmationService.updateDeadline(
                   widget.project.id,
                   _stageId!,
                   selectedDateTime.toIso8601String(),
                 );
-                print('✅ PaymentPage: Update deadline response: ${response.toString()}');
+                
                 ToastHelper.showSuccess('Deadline updated successfully');
                 await _fetchPaymentDetails();
               } catch (e) {
-                print('❌ PaymentPage: Update deadline failed: $e');
+                
                 String errorMessage = 'Failed to update deadline';
                 
                 if (e.toString().contains('already completed')) {
@@ -310,7 +303,6 @@ class _PaymentPageState extends State<PaymentPage> {
     );
   }
 
-
   Future<void> _markComplete() async {
     if (_submittingComplete) return;
 
@@ -324,7 +316,7 @@ class _PaymentPageState extends State<PaymentPage> {
         await _loadStageInfo();
         await _fetchPaymentDetails();
 
-        Navigator.pushReplacement(
+        Navigator.push(
           context,
           MaterialPageRoute(
             builder: (context) => OrderMaterialPage(
@@ -499,7 +491,7 @@ class _PaymentPageState extends State<PaymentPage> {
                 child: BackButtonWidget(
                   color: const Color(0xFF374151),
                   onPressed: () {
-                    Navigator.pushReplacement(
+                    Navigator.push(
                       context,
                       MaterialPageRoute(
                         builder: (context) =>
@@ -545,155 +537,200 @@ class _PaymentPageState extends State<PaymentPage> {
               child: loading
                   ? const Center(child: CircularProgressIndicator())
                   : error != null
-                  ? _buildErrorBox(responsive)
-                  : SingleChildScrollView(
-                padding: EdgeInsets.all(responsive.getSpacing(12)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Mark Complete or Completed Status
-                    _loadingStageInfo
-                        ? SizedBox(
-                      width: double.infinity,
-                      height: responsive.getButtonHeight(),
-                      child: ElevatedButton.icon(
-                        onPressed: null,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFD1D5DB),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12)),
-                          elevation: 0,
-                        ),
-                        icon: SizedBox(
-                          width: responsive.getIconSize(18),
-                          height: responsive.getIconSize(18),
-                          child: const CircularProgressIndicator(
-                              strokeWidth: 2, color: Colors.white),
-                        ),
-                        label: Text(
-                          'Loading...',
-                          style: TextStyle(fontSize: responsive.getFontSize(16),
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white),
+                  ? RefreshIndicator(
+                      onRefresh: _fetchPaymentDetails,
+                      child: SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        child: Container(
+                          height: MediaQuery.of(context).size.height - 200,
+                          child: _buildErrorBox(responsive),
                         ),
                       ),
                     )
-                        : () {
-                      final completedAt = _stageInfo?['completedAt'];
-                      final isStageCompleted = completedAt != null;
+                  : RefreshIndicator(
+                      onRefresh: _fetchPaymentDetails,
+                      child: SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: EdgeInsets.all(responsive.getSpacing(12)),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                    // Complete and Reset buttons side by side
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _loadingStageInfo
+                              ? SizedBox(
+                            height: responsive.getButtonHeight(),
+                            child: ElevatedButton.icon(
+                              onPressed: null,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFFD1D5DB),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12)),
+                                elevation: 0,
+                              ),
+                              icon: SizedBox(
+                                width: responsive.getIconSize(18),
+                                height: responsive.getIconSize(18),
+                                child: const CircularProgressIndicator(
+                                    strokeWidth: 2, color: Colors.white),
+                              ),
+                              label: Text(
+                                'Loading...',
+                                style: TextStyle(fontSize: responsive.getFontSize(16),
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white),
+                              ),
+                            ),
+                          )
+                              : () {
+                            final completedAt = _stageInfo?['completedAt'];
+                            final isStageCompleted = completedAt != null;
 
-                      return SizedBox(
-                        width: double.infinity,
-                        height: responsive.getButtonHeight(),
-                        child: ElevatedButton.icon(
-                          onPressed: _submittingComplete ? null : (isStageCompleted
-                              ? () {
-                            Navigator.pushReplacement(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) =>
-                                    ModularUnitsPage(
-                                      project: widget.project,
-                                      organization: widget.organization,
-                                      userRole: widget.userRole,
+                            return SizedBox(
+                              height: responsive.getButtonHeight(),
+                              child: ElevatedButton.icon(
+                                onPressed: _submittingComplete ? null : (isStageCompleted
+                                    ? () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) =>
+                                          ModularUnitsPage(
+                                            project: widget.project,
+                                            organization: widget.organization,
+                                            userRole: widget.userRole,
+                                          ),
                                     ),
+                                  );
+                                }
+                                    : _markComplete),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: isStageCompleted
+                                      ? const Color(0xFF059669)
+                                      : _submittingComplete
+                                          ? const Color(0xFFD1D5DB)
+                                          : const Color(0xFF10B981),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12)),
+                                  elevation: 0,
+                                ),
+                                icon: _submittingComplete
+                                    ? SizedBox(
+                                        width: responsive.getIconSize(18),
+                                        height: responsive.getIconSize(18),
+                                        child: const CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    : Icon(
+                                        isStageCompleted ? Icons.check_circle : Icons.check_circle_outline,
+                                        size: responsive.getIconSize(20),
+                                      ),
+                                label: Text(
+                                  _submittingComplete
+                                      ? 'Marking…'
+                                      : isStageCompleted
+                                          ? 'Completed ✓'
+                                          : 'Mark Complete',
+                                  style: TextStyle(
+                                      fontSize: responsive.getFontSize(16),
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.white),
+                                ),
                               ),
                             );
-                          }
-                              : _markComplete),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: isStageCompleted
-                                ? const Color(0xFF059669)
-                                : _submittingComplete
-                                    ? const Color(0xFFD1D5DB)
-                                    : const Color(0xFF10B981),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12)),
-                            elevation: 0,
-                          ),
-                          icon: _submittingComplete
-                              ? SizedBox(
-                                  width: responsive.getIconSize(18),
-                                  height: responsive.getIconSize(18),
-                                  child: const CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : Icon(
-                                  isStageCompleted ? Icons.check_circle : Icons.check_circle_outline,
-                                  size: responsive.getIconSize(20),
+                          }(),
+                        ),
+                        SizedBox(width: responsive.getSpacing(12)),
+                        Expanded(
+                          child: SizedBox(
+                            height: responsive.getButtonHeight(),
+                            child: ElevatedButton.icon(
+                              onPressed: () {
+                                context.read<ProjectStageBloc>().add(
+                                    ResetStage(widget.project.id, 6));
+                                ToastHelper.showSuccess('Payment stage reset');
+                              },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFFDC2626),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12)),
+                                elevation: 0,
+                              ),
+                              icon: Icon(Icons.restart_alt, size: responsive
+                                  .getIconSize(18), color: Colors.white),
+                              label: Text(
+                                'Reset Stage',
+                                style: TextStyle(
+                                  fontSize: responsive.getFontSize(16),
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white,
                                 ),
-                          label: Text(
-                            _submittingComplete
-                                ? 'Marking…'
-                                : isStageCompleted
-                                    ? 'Completed ✓'
-                                    : 'Mark Complete',
-                            style: TextStyle(
-                                fontSize: responsive.getFontSize(16),
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white),
+                              ),
+                            ),
                           ),
                         ),
-                      );
-                    }(),
-                    SizedBox(height: responsive.getSpacing(10)),
-
-                    // Reset Stage
-                    SizedBox(
-                      width: double.infinity,
-                      height: responsive.getButtonHeight(),
-                      child: ElevatedButton.icon(
-                        onPressed: () {
-                          context.read<ProjectStageBloc>().add(
-                              ResetStage(widget.project.id, 6));
-                          ToastHelper.showSuccess('Payment stage reset');
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFDC2626),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10)),
-                          elevation: 0,
-                        ),
-                        icon: Icon(Icons.restart_alt, size: responsive
-                            .getIconSize(18), color: Colors.white),
-                        label: Text(
-                          'Reset Stage',
-                          style: TextStyle(
-                            fontSize: responsive.getFontSize(14),
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
+                      ],
                     ),
                     SizedBox(height: responsive.getSpacing(10)),
 
-                    // Share Doc
-                    SizedBox(
-                      width: double.infinity,
-                      height: responsive.getButtonHeight(),
-                      child: ElevatedButton.icon(
-                        onPressed: () =>
-                            ToastHelper.showSuccess('Document shared'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF10B981),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10)),
-                          elevation: 0,
-                        ),
-                        icon: Icon(Icons.share, size: responsive.getIconSize(
-                            18), color: Colors.white),
-                        label: Text(
-                          'Share Doc',
-                          style: TextStyle(
-                            fontSize: responsive.getFontSize(14),
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
+                    // Share Doc and Guidelines
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SizedBox(
+                            height: responsive.getButtonHeight(),
+                            child: ElevatedButton.icon(
+                              onPressed: () =>
+                                  ToastHelper.showSuccess('Will Update Soon...'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF10B981),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10)),
+                                elevation: 0,
+                              ),
+                              icon: Icon(Icons.share, size: responsive.getIconSize(
+                                  18), color: Colors.white),
+                              label: Text(
+                                'Share Doc',
+                                style: TextStyle(
+                                  fontSize: responsive.getFontSize(14),
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                      ),
+                        SizedBox(width: responsive.getSpacing(12)),
+                        Expanded(
+                          child: SizedBox(
+                            height: responsive.getButtonHeight(),
+                            child: ElevatedButton.icon(
+                              onPressed: () => _showGuidelinesDialog(),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF7C3AED),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10)),
+                                elevation: 0,
+                              ),
+                              icon: Icon(Icons.help_outline, size: responsive.getIconSize(
+                                  18), color: Colors.white),
+                              label: Text(
+                                'Guidelines',
+                                style: TextStyle(
+                                  fontSize: responsive.getFontSize(14),
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     SizedBox(height: responsive.getSpacing(12)),
 
@@ -713,7 +750,6 @@ class _PaymentPageState extends State<PaymentPage> {
                       },
                     ),
                     SizedBox(height: responsive.getSpacing(12)),
-
 
                     // Total Payment Amount
                     _AmountCard(paymentData: paymentData),
@@ -736,13 +772,39 @@ class _PaymentPageState extends State<PaymentPage> {
                     // Schedule Approval header section (empty body, as per screenshot)
                     // _SectionHeader(title: 'Schedule Approval'),
                     SizedBox(height: responsive.getSpacing(28)),
-                  ],
-                ),
-              ),
+                        ],
+                      ),
+                    ),
+                  ),
             ),
           );
         } );
   }
+  void _showGuidelinesDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Stage Guidelines'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: StageGuidelineWidget(
+            organizationId: widget.organization.id,
+            stageName: 'technicalconsultantpaymentconfirmation',
+            onGuidelinesUpdated: () {
+              // No need to reload requirement form for guidelines
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildErrorBox(ResponsiveHelper r) {
     return Center(
       child: Container(
@@ -846,7 +908,6 @@ class _AmountCard extends StatelessWidget {
   }
 
 }
-
 
 class _PaymentFeatureCards extends StatelessWidget {
   final VoidCallback onConsent;

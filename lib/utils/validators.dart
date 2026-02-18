@@ -62,15 +62,12 @@ class Validators {
     return null;
   }
 
-
   static String? validateRequired(String? value, String fieldName) {
     if (value == null || value.trim().isEmpty) {
       return '$fieldName is required';
     }
     return null;
   }
-
-
 
   static String? validateUrl(String? value) {
     if (value == null || value.trim().isEmpty) {
@@ -85,5 +82,4 @@ class Validators {
     return null;
   }
 }
-
 

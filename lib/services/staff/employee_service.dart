@@ -1,7 +1,8 @@
+import 'dart:convert';
+import 'dart:io';
 import 'package:dio/dio.dart';
 
 import '../core/api_service_auth.dart';
-
 
 class EmployeeService {
   /// Creates a new employee
@@ -22,108 +23,127 @@ class EmployeeService {
     required String workLocation,
     DateTime? dateOfBirth,
     DateTime? joinDate,
+    File? resumeFile,
+    File? aadharFile,
+    File? panFile,
+    File? passportFile,
+    List<File>? educationFiles,
+    List<File>? experienceFiles,
   }) async {
-    print('🚀 EmployeeService.createEmployee called');
-    print('📋 Input Parameters:');
-    print('  - organizationId: "$organizationId"');
-    print('  - empName: "$empName"');
-    print('  - email: "$email"');
-    print('  - phoneNo: "$phoneNo"');
-    print('  - gender: "$gender"');
-    print('  - maritalStatus: "$maritalStatus"');
-    print('  - pincode: "$pincode"');
-    print('  - designation: "$designation"');
-    print('  - department: "$department"');
-    print('  - employmentType: "$employmentType"');
-    print('  - basicSalary: $basicSalary');
-    print('  - hra: $hra');
-    print('  - allowances: $allowances');
-    print('  - workLocation: "$workLocation"');
-    print('  - dateOfBirth: $dateOfBirth');
-    print('  - joinDate: $joinDate');
-    
+
     try {
       final requestData = {
         'organizationId': organizationId,
+        'empId': null,
+        'employeeModel': null,
         'empRole': 'organization_staff',
         'personalInfo': {
-          'empName': empName,
+          'empName': empName.trim(),
           'dateOfBirth': dateOfBirth?.toIso8601String() ?? DateTime.now().subtract(const Duration(days: 365 * 25)).toIso8601String(),
-          'email': email,
-          'phoneNo': phoneNo,
-          'gender': gender,
-          'maritalStatus': maritalStatus,
+          'email': email.trim().toLowerCase(),
+          'phoneNo': phoneNo.trim(),
+          'gender': gender.toLowerCase(),
+          'maritalStatus': maritalStatus.toLowerCase(),
           'address': {
             'street': 'Default Street',
-            'city': 'Default City',
-            'state': 'Default State',
-            'pincode': pincode,
+            'city': '',
+            'state': '',
+            'pincode': pincode.trim(),
             'country': 'India',
           },
           'emergencyContact': {
-            'name': 'Emergency Contact',
-            'relationship': 'Family',
-            'phone': phoneNo,
+            'name': '',
+            'relationship': '',
+            'phone': '',
           }
         },
         'employment': {
           'joinDate': joinDate?.toIso8601String() ?? DateTime.now().toIso8601String(),
-          'designation': designation,
+          'designation': designation.trim(),
           'department': department,
-          'employmentType': employmentType,
+          'employmentType': employmentType.toLowerCase().replaceAll(' ', '_'),
           'salary': {
             'basic': basicSalary,
             'hra': hra,
             'allowances': allowances,
             'total': basicSalary + hra + allowances,
           },
-          'workLocation': workLocation.isEmpty ? 'Default Office' : workLocation,
+          'workLocation': workLocation.trim(),
         },
+        'documents': [],
         'status': 'active',
       };
 
-      print('📦 Request Data: $requestData');
-      print('🌐 Making POST request to: /api/department/hr/createemployee');
-
+      // Create FormData as expected by server
+      final Map<String, dynamic> formDataMap = {
+        'employeeData': jsonEncode(requestData),
+      };
+      
+      // Add document files if provided
+      if (resumeFile != null) {
+        formDataMap['resume'] = await MultipartFile.fromFile(resumeFile.path);
+      }
+      if (aadharFile != null) {
+        formDataMap['aadhar'] = await MultipartFile.fromFile(aadharFile.path);
+      }
+      if (panFile != null) {
+        formDataMap['pan'] = await MultipartFile.fromFile(panFile.path);
+      }
+      if (passportFile != null) {
+        formDataMap['passport'] = await MultipartFile.fromFile(passportFile.path);
+      }
+      if (educationFiles != null && educationFiles.isNotEmpty) {
+        for (int i = 0; i < educationFiles.length; i++) {
+          formDataMap['education[$i]'] = await MultipartFile.fromFile(educationFiles[i].path);
+        }
+      }
+      if (experienceFiles != null && experienceFiles.isNotEmpty) {
+        for (int i = 0; i < experienceFiles.length; i++) {
+          formDataMap['experience[$i]'] = await MultipartFile.fromFile(experienceFiles[i].path);
+        }
+      }
+      
+      final formData = FormData.fromMap(formDataMap);
+      
       final response = await ApiService.dio.post(
         '/api/department/hr/createemployee',
-        data: requestData,
+        data: formData,
         options: Options(
-          headers: {'Content-Type': 'application/json'},
-          validateStatus: (status) => status! < 500,
+          validateStatus: (status) => true, // Accept all status codes
         ),
       );
 
-      print('📡 Raw API Response:');
-      print('  - Status Code: ${response.statusCode}');
-      print('  - Response Data: ${response.data}');
-      print('  - Response Headers: ${response.headers}');
-
-      return ApiResponse(
-        success: response.statusCode == 200 || response.statusCode == 201,
-        message: response.data?['message'] ?? (response.statusCode == 200 || response.statusCode == 201 ? 'Employee created successfully' : 'Failed to create employee'),
-        data: response.data?['data'],
-        statusCode: response.statusCode ?? 0,
-      );
-      
-      // print('📤 Processed API Response:');
-      // print('  - Success: ${apiResponse.success}');
-      // print('  - Message: ${apiResponse.message}');
-      //
-      // return apiResponse;
-    } catch (e) {
-      print('💥 Exception in EmployeeService.createEmployee: $e');
-      
-      if (e is DioException) {
-        print('📡 DioException Details:');
-        print('  - Type: ${e.type}');
-        print('  - Status Code: ${e.response?.statusCode}');
-        print('  - Response Data: ${e.response?.data}');
-        print('  - Error Message: ${e.message}');
-        
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return ApiResponse(
+          success: true,
+          message: response.data?['message'] ?? 'Employee created successfully',
+          data: response.data?['data'],
+          statusCode: response.statusCode ?? 0,
+        );
+      } else {
         return ApiResponse(
           success: false,
-          message: e.response?.data?['message'] ?? e.message ?? 'Failed to create employee',
+          message: response.data?['message'] ?? 'Failed to create employee',
+          data: response.data,
+          statusCode: response.statusCode ?? 0,
+        );
+      }
+    } catch (e) {
+      if (e is DioException) {
+        String errorMessage = 'Failed to create employee';
+        if (e.response?.data != null) {
+          if (e.response!.data is Map) {
+            errorMessage = e.response!.data['message'] ?? errorMessage;
+          } else if (e.response!.data is String) {
+            errorMessage = e.response!.data;
+          }
+        } else if (e.message != null) {
+          errorMessage = e.message!;
+        }
+
+        return ApiResponse(
+          success: false,
+          message: errorMessage,
           statusCode: e.response?.statusCode ?? 0,
         );
       }
@@ -169,6 +189,131 @@ class EmployeeService {
       return ApiResponse(
         success: false,
         message: 'Failed to get employees: $e', statusCode: 401,
+      );
+    }
+  }
+
+  /// Get a single employee by ID
+  static Future<ApiResponse> getSingleEmployee(String empId) async {
+    try {
+      final response = await ApiService.dio.get(
+        '/api/department/hr/getsingle/$empId',
+        options: Options(validateStatus: (status) => true),
+      );
+
+      return ApiResponse(
+        success: response.statusCode == 200 && response.data['ok'] == true,
+        message: response.data['message'] ?? 'Employee retrieved successfully',
+        data: response.data['data'],
+        statusCode: response.statusCode ?? 0,
+      );
+    } catch (e) {
+      return ApiResponse(
+        success: false,
+        message: 'Failed to get employee: $e',
+        statusCode: 0,
+      );
+    }
+  }
+
+  /// Update employee data
+  static Future<ApiResponse> updateEmployee(String empId, Map<String, dynamic> updateData) async {
+    try {
+      final response = await ApiService.dio.put(
+        '/api/department/hr/update/$empId',
+        data: updateData,
+        options: Options(
+          headers: {'Content-Type': 'application/json'},
+          validateStatus: (status) => true,
+        ),
+      );
+
+      return ApiResponse(
+        success: response.statusCode == 200 && response.data['ok'] == true,
+        message: response.data['message'] ?? 'Employee updated successfully',
+        data: response.data['data'],
+        statusCode: response.statusCode ?? 0,
+      );
+    } catch (e) {
+      return ApiResponse(
+        success: false,
+        message: 'Failed to update employee: $e',
+        statusCode: 0,
+      );
+    }
+  }
+
+  /// Delete an employee
+  static Future<ApiResponse> deleteEmployee(String empId) async {
+    try {
+      final response = await ApiService.dio.delete(
+        '/api/department/hr/deleteemployee/$empId',
+        options: Options(validateStatus: (status) => true),
+      );
+
+      return ApiResponse(
+        success: response.statusCode == 200 && response.data['ok'] == true,
+        message: response.data['message'] ?? 'Employee deleted successfully',
+        data: response.data,
+        statusCode: response.statusCode ?? 0,
+      );
+    } catch (e) {
+      return ApiResponse(
+        success: false,
+        message: 'Failed to delete employee: $e',
+        statusCode: 0,
+      );
+    }
+  }
+
+  /// Upload a document for an employee
+  static Future<ApiResponse> uploadDocument(String empId, File file, String type) async {
+    try {
+      final formData = FormData.fromMap({
+        'file': await MultipartFile.fromFile(file.path),
+        'type': type,
+      });
+
+      final response = await ApiService.dio.post(
+        '/api/department/hr/$empId/uploaddocument',
+        data: formData,
+        options: Options(validateStatus: (status) => true),
+      );
+
+      return ApiResponse(
+        success: response.statusCode == 200 && response.data['ok'] == true,
+        message: response.data['message'] ?? 'Document uploaded successfully',
+        data: response.data['data'],
+        statusCode: response.statusCode ?? 0,
+      );
+    } catch (e) {
+      return ApiResponse(
+        success: false,
+        message: 'Failed to upload document: $e',
+        statusCode: 0,
+      );
+    }
+  }
+
+  /// Delete a specific employee document
+  static Future<ApiResponse> deleteDocument(String empId, String docId) async {
+    try {
+      final response = await ApiService.dio.delete(
+        '/api/department/hr/$empId/deletedocument/$docId',
+        options: Options(validateStatus: (status) => true),
+      );
+
+      return ApiResponse(
+        success: response.statusCode == 200 && response.data['ok'] == true,
+        message: response.data['message'] ?? 'Document deleted successfully',
+        data: response.data['data'],
+        statusCode: response.statusCode ?? 0,
+      );
+    } catch (e) {
+      return ApiResponse(
+        success: false,
+        message: 'Failed to delete document: $e',
+        statusCode: 0,
       );
     }
   }

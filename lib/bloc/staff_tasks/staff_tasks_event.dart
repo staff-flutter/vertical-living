@@ -9,10 +9,12 @@ class LoadTasks extends StaffTasksEvent {
 
 class LoadPendingTasks extends StaffTasksEvent {
   final String organizationId;
-  LoadPendingTasks(this.organizationId);
+  final bool showOtherStaffTasks;
+  LoadPendingTasks(this.organizationId, {this.showOtherStaffTasks = false});
 }
 
 class FilterTasks extends StaffTasksEvent {
+  final String organizationId;
   final String? searchQuery;
   final String? status;
   final String? priority;
@@ -21,8 +23,10 @@ class FilterTasks extends StaffTasksEvent {
   final bool pending;
   final bool overdue;
   final DateTimeRange? dateRange;
+  final bool dependencies;
 
   FilterTasks({
+    required this.organizationId,
     this.searchQuery,
     this.status,
     this.priority,
@@ -30,7 +34,8 @@ class FilterTasks extends StaffTasksEvent {
     this.project,
     this.pending = false,
     this.overdue = false,
-    this.dateRange,
+    this.dateRange, 
+    this.dependencies = false,
   });
 }
 

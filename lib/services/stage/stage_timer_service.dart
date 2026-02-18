@@ -1,7 +1,6 @@
 import 'package:dio/dio.dart';
 import '../core/api_service_auth.dart';
 
-
 class StageTimerService {
   static Dio get _dio => ApiService.dio;
 

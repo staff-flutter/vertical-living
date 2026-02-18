@@ -1,5 +1,6 @@
 
 import 'package:dio/dio.dart';
+import '../utils/error_helper.dart';
 
 class ClientRequirementsService {
   final Dio dio;
@@ -7,48 +8,46 @@ class ClientRequirementsService {
   ClientRequirementsService(this.dio);
 
   T processResponse<T>(Response response, {T Function(dynamic)? transform}) {
-    print('[ClientRequirementsService] SUCCESS: ${response.requestOptions.method} ${response.requestOptions.path}');
+    
     if (transform != null) return transform(response.data);
     return response.data;
   }
 
-  T handleError<T>(Object error, [StackTrace? stack]) {
+  Never handleError(Object error, [StackTrace? stack]) {
     if (error is DioException) {
-      print('[ClientRequirementsService] ERROR: ${error.requestOptions.method} ${error.requestOptions.path} - ${error.message}');
-      if (error.response != null) {
-        print('Response error: ${error.response?.data}');
-        throw error.response?.data ?? error.message;
+      final statusCode = error.response?.statusCode;
+      String errorMessage = 'An error occurred';
+      
+      if (error.response?.data != null) {
+        final responseData = error.response!.data;
+        if (responseData is Map && responseData.containsKey('message')) {
+          errorMessage = responseData['message'];
+        } else if (responseData is String) {
+          errorMessage = responseData;
+        } else {
+          errorMessage = error.message ?? 'Request failed';
+        }
+      } else {
+        errorMessage = error.message ?? 'Network error occurred';
       }
-      throw error.message.toString();
+      
+      throw ErrorHelper.getClientRequirementsError(errorMessage, statusCode);
     }
-    print('[ClientRequirementsService] UNKNOWN ERROR: $error');
-    throw error.toString();
+    
+    throw ErrorHelper.getClientRequirementsError(error.toString(), null);
   }
 
   Future<Map<String, dynamic>> getRequirementForm(String projectId) async {
-    print('🔵 [ClientRequirementsService] getRequirementForm called');
-    print('🔵 [ClientRequirementsService] projectId: $projectId');
-    print('🔵 [ClientRequirementsService] Endpoint: /api/requirementform/getrequirementform/$projectId');
 
     try {
-      print('🟡 [ClientRequirementsService] Making GET request...');
+      
       final response = await dio.get('/api/requirementform/getrequirementform/$projectId');
-      print('✅ [ClientRequirementsService] Response received');
-      print('✅ [ClientRequirementsService] Status code: ${response.statusCode}');
-      print('✅ [ClientRequirementsService] Response data: ${response.data}');
-      print('✅ [ClientRequirementsService] Response data type: ${response.data.runtimeType}');
 
       final result = processResponse<Map<String, dynamic>>(response, transform: (data) => data ?? {});
-      print('✅ [ClientRequirementsService] Processed result: $result');
-      print('✅ [ClientRequirementsService] Processed result type: ${result.runtimeType}');
-      print('✅ [ClientRequirementsService] Result keys: ${result.keys}');
 
       return result;
     } catch (e, stack) {
-      print('🔴 [ClientRequirementsService] Error in getRequirementForm');
-      print('🔴 [ClientRequirementsService] Error type: ${e.runtimeType}');
-      print('🔴 [ClientRequirementsService] Error: $e');
-      print('🔴 [ClientRequirementsService] Stack trace: $stack');
+
       handleError(e, stack);
       return {};
     }
@@ -58,62 +57,73 @@ class ClientRequirementsService {
     required String projectId,
     required String formId,
   }) async {
-    print('🔵 [ClientRequirementsService] markFormCompleted called');
-    print('🔵 [ClientRequirementsService] projectId: $projectId');
-    print('🔵 [ClientRequirementsService] formId: $formId');
-    print('🔵 [ClientRequirementsService] Endpoint: /api/requirementform/formcompleted/$projectId/$formId');
-    
+
     try {
-      print('🟡 [ClientRequirementsService] Making PATCH request...');
+      
       final response = await dio.patch(
         '/api/requirementform/formcompleted/$projectId/$formId',
         options: Options(validateStatus: (status) => status != null && status < 500),
       );
-      
-      print('✅ [ClientRequirementsService] Response received');
-      print('✅ [ClientRequirementsService] Status code: ${response.statusCode}');
-      print('✅ [ClientRequirementsService] Response data: ${response.data}');
-      print('✅ [ClientRequirementsService] Response headers: ${response.headers}');
-      
+
       // ✅ Only treat 200 as success
       if (response.statusCode == 200) {
-        print('✅ [ClientRequirementsService] Form marked as completed successfully');
+        
         final result = processResponse<Map<String, dynamic>>(response, transform: (data) => data ?? {});
         return result;
       }
       
-      // ✅ For non-200 status codes, throw error with response data
-      print('🔴 [ClientRequirementsService] Error status code: ${response.statusCode}');
-      final errorData = response.data;
-      if (errorData is Map && errorData.containsKey('message')) {
-        throw errorData['message'];
-      } else {
-        throw 'Request failed with status ${response.statusCode}';
-      }
-    } on DioException catch (e) {
-      print('🔴 [ClientRequirementsService] DioException caught');
-      print('🔴 [ClientRequirementsService] Error type: ${e.type}');
-      print('🔴 [ClientRequirementsService] Error message: ${e.message}');
-      print('🔴 [ClientRequirementsService] Response status code: ${e.response?.statusCode}');
-      print('🔴 [ClientRequirementsService] Response data: ${e.response?.data}');
-      print('🔴 [ClientRequirementsService] Request path: ${e.requestOptions.path}');
-      
-      // ✅ Handle all error status codes properly
-      if (e.response?.data != null) {
-        final errorData = e.response!.data;
+      // ✅ Handle 400 status code for "already completed" as success
+      if (response.statusCode == 400) {
+        final errorData = response.data;
+        String errorMessage = 'Request failed';
+        
         if (errorData is Map && errorData.containsKey('message')) {
-          throw errorData['message'];
-        } else {
-          throw errorData.toString();
+          errorMessage = errorData['message'];
+        }
+        
+        // If it's "already completed", treat as success
+        if (errorMessage.toLowerCase().contains('already completed') || 
+            errorMessage.toLowerCase().contains('stage already completed')) {
+          return {'success': true, 'message': 'Stage already completed'};
         }
       }
       
-      print('🔴 [ClientRequirementsService] Re-throwing error');
-      rethrow;
+      // ✅ For other non-200 status codes, throw error with response data
+      final errorData = response.data;
+      String errorMessage = 'Request failed';
+      
+      if (errorData is Map && errorData.containsKey('message')) {
+        errorMessage = errorData['message'];
+      } else {
+        errorMessage = 'Request failed with status ${response.statusCode}';
+      }
+      
+      throw ErrorHelper.getClientRequirementsError(errorMessage, response.statusCode);
+    } on DioException catch (e) {
+
+      // ✅ Handle all error status codes properly
+      String errorMessage = 'Request failed';
+      
+      if (e.response?.data != null) {
+        final errorData = e.response!.data;
+        if (errorData is Map && errorData.containsKey('message')) {
+          errorMessage = errorData['message'];
+        } else {
+          errorMessage = errorData.toString();
+        }
+      } else {
+        errorMessage = e.message ?? 'Network error occurred';
+      }
+      
+      // If it's "already completed", treat as success
+      if (errorMessage.toLowerCase().contains('already completed') || 
+          errorMessage.toLowerCase().contains('stage already completed')) {
+        return {'success': true, 'message': 'Stage already completed'};
+      }
+      
+      throw ErrorHelper.getClientRequirementsError(errorMessage, e.response?.statusCode);
     } catch (e, stack) {
-      print('🔴 [ClientRequirementsService] Unexpected error type: ${e.runtimeType}');
-      print('🔴 [ClientRequirementsService] Unexpected error: $e');
-      print('🔴 [ClientRequirementsService] Stack trace: $stack');
+
       handleError(e, stack);
       return {};
     }
@@ -128,8 +138,23 @@ class ClientRequirementsService {
       final response = await dio.patch(
         '/api/requirementform/deadline/$projectId/$formId',
         data: {'deadLine': deadline.toIso8601String()},
+        options: Options(validateStatus: (status) => status != null && status < 500),
       );
-      return processResponse<Map<String, dynamic>>(response, transform: (data) => data ?? {});
+      
+      if (response.statusCode == 200) {
+        return processResponse<Map<String, dynamic>>(response, transform: (data) => data ?? {});
+      }
+      
+      final errorData = response.data;
+      String errorMessage = 'Failed to update deadline';
+      
+      if (errorData is Map && errorData.containsKey('message')) {
+        errorMessage = errorData['message'];
+      } else {
+        errorMessage = 'Request failed with status ${response.statusCode}';
+      }
+      
+      throw ErrorHelper.getClientRequirementsError(errorMessage, response.statusCode);
     } catch (e, stack) {
       handleError(e, stack);
       return {};

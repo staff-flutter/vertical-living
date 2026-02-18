@@ -43,7 +43,7 @@ class _DailyTaskImageWidgetState extends State<DailyTaskImageWidget> {
       setState(() {
         _selectedFiles.addAll(imageFiles);
       });
-    }
+      }
   }
 
   Future<void> _uploadImages() async {
@@ -62,18 +62,16 @@ class _DailyTaskImageWidgetState extends State<DailyTaskImageWidget> {
       if (response.success) {
         ToastHelper.showSuccess('Images uploaded successfully');
         
-        if (response.data != null && response.data!['data'] != null) {
-          final uploadData = response.data!['data'];
-          if (uploadData['uploads'] != null) {
-            final uploads = uploadData['uploads'] as List;
-            final newImageUrls = uploads.map((upload) => upload['url'].toString()).toList();
-            setState(() {
-              _taskImages.addAll(newImageUrls);
-              _selectedFiles.clear();
-            });
-            widget.onImagesUpdated?.call(_taskImages);
+        if (response.data != null && response.data!['uploads'] != null) {
+          final uploads = response.data!['uploads'] as List;
+          final newImageUrls = uploads.map((upload) => upload['url'].toString()).toList();
+          setState(() {
+            _taskImages.addAll(newImageUrls);
+            _selectedFiles.clear();
+          });
+          widget.onImagesUpdated?.call(_taskImages);
+        } else {
           }
-        }
       } else {
         ToastHelper.showError(response.message ?? 'Failed to upload images');
       }
@@ -103,10 +101,10 @@ class _DailyTaskImageWidgetState extends State<DailyTaskImageWidget> {
           _taskImages = updatedImages;
         });
         widget.onImagesUpdated?.call(_taskImages);
-        print('📷 Updated images for task: $_taskImages');
+        
       }
     } catch (e) {
-      print('❌ Error refreshing task images: $e');
+      
     }
   }
 

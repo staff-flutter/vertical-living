@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:vertical_living/utils/responsive_helper.dart';
 import 'package:vertical_living/services/staff/employee_service.dart';
 import 'package:vertical_living/utils/toast_helper.dart';
+
 import 'create_employee_widget.dart';
 
 // Minimal responsive helper used for spacing/font sizing
@@ -16,7 +17,10 @@ class Employee {
   final String department;
   final EmpType type;
 
+  final String id;
+  
   Employee({
+    required this.id,
     required this.name,
     required this.email,
     required this.phone,
@@ -61,7 +65,7 @@ class _HumanResourcesPageState extends State<HumanResourcesPage> {
   }
 
   Future<void> _loadEmployees() async {
-    print('🔄 Loading employees with organizationId: ${widget.organizationId}, department: $_deptFilter');
+    
     if (!mounted) return;
     setState(() => _isLoading = true);
     try {
@@ -69,36 +73,35 @@ class _HumanResourcesPageState extends State<HumanResourcesPage> {
         organizationId: widget.organizationId,
         department: _deptFilter,
       );
-      print('📡 API Response - Success: ${response.success}');
-      print('📡 API Response - Data: ${response.data}');
 
       if (!mounted) return;
 
       if (response.success && response.data != null) {
         final employeesData = response.data['data'] as List;
-        print('👥 Raw employees data count: ${employeesData.length}');
-        print('👥 Raw employees data: $employeesData');
-
         setState(() {
           allEmployees = employeesData
               .map((emp) => Employee(
+            id: emp['_id'],
             name: emp['personalInfo']['empName'] ?? '',
             email: emp['personalInfo']['email'] ?? '',
             phone: emp['personalInfo']['phoneNo'] ?? '',
-            department: emp['employment']['department'] ?? 'Unknown',
+            department: emp['employment']['department'] ?? 
+                       (emp['employeeModel'] == 'WorkerModel' 
+                        ? emp['employeeModel'].toString().split('M')[0] 
+                        : 'N/A'),
             type: emp['empRole'] == 'organization_staff'
                 ? EmpType.organization
                 : EmpType.nonOrganization,
           ))
               .toList();
         });
-        print('✅ Parsed employees count: ${allEmployees.length}');
+        
       } else {
-        print('❌ API call failed or no data: ${response.message}');
+        
         ToastHelper.showError(response.message ?? 'Failed to load employees');
       }
     } catch (e) {
-      print('💥 Exception loading employees: $e');
+      
       if (mounted) {
         ToastHelper.showError('Failed to load employees: $e');
       }
@@ -109,27 +112,23 @@ class _HumanResourcesPageState extends State<HumanResourcesPage> {
     }
   }
 
-
   List<Employee> get filteredEmployees {
     final q = _searchCtrl.text.trim().toLowerCase();
-    print('🔍 Filtering - Total employees: ${allEmployees.length}');
-    print('🔍 Search query: "$q"');
-    print('🔍 Org filter: $_orgFilter');
-    print('🔍 Dept filter: $_deptFilter');
-    
+
     final filtered = allEmployees.where((e) {
       final matchQuery = q.isEmpty ||
           e.name.toLowerCase().contains(q) ||
           e.email.toLowerCase().contains(q) ||
           e.phone.toLowerCase().contains(q);
       final matchType = _orgFilter == null || e.type == _orgFilter;
-      final matchDept = _deptFilter == 'All Department' || e.department == _deptFilter;
-      
-      print('👤 Employee: ${e.name} - Query: $matchQuery, Type: $matchType, Dept: $matchDept');
+      final matchDept = _deptFilter == 'All Department' || 
+                        e.department == _deptFilter ||
+                        (e.department == 'HR & Administration' && _deptFilter == 'HR & Administration') ||
+                        (e.department == 'HR & Administration' && _deptFilter == 'HR & Adminstration');
+
       return matchQuery && matchType && matchDept;
     }).toList();
-    
-    print('✅ Filtered employees count: ${filtered.length}');
+
     return filtered;
   }
 
@@ -193,9 +192,7 @@ class _HumanResourcesPageState extends State<HumanResourcesPage> {
                 SizedBox(width: r.gap(10)),
                 ElevatedButton(
                   onPressed: () async {
-                    print('🔄 Create New Employee button clicked');
-                    print('  - Organization ID: ${widget.organizationId}');
-                    
+
                     final result = await Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -206,9 +203,9 @@ class _HumanResourcesPageState extends State<HumanResourcesPage> {
                     );
 
                     if (!mounted) return;
-                    print('🔙 Returned from CreateEmployeePage with result: $result');
+                    
                     if (result == true) {
-                      print('♾️ Refreshing employee list...');
+                      
                       _loadEmployees();
                     }
 
@@ -218,7 +215,7 @@ class _HumanResourcesPageState extends State<HumanResourcesPage> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     padding: EdgeInsets.symmetric(horizontal: r.gap(14), vertical: r.gap(12)),
                   ),
-                  child: const Text('Create New Employee'),
+                  child: const Text('Create New Employee',style: TextStyle(color:Colors.white),),
                 ),
               ],
             ),
@@ -323,7 +320,15 @@ class _HumanResourcesPageState extends State<HumanResourcesPage> {
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         ElevatedButton.icon(
-                                          onPressed: () => _showEmployee(e),
+                                          onPressed: () => {Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                  builder: (context) => CreateEmployeePage(
+                                    organizationId: widget.organizationId,
+                                    empId: e.id,
+                                  ),
+                                  ),
+                                  )},
                                           style: ElevatedButton.styleFrom(
                                             backgroundColor: const Color(0xFFEFF6FF),
                                             foregroundColor: primary,
@@ -390,25 +395,36 @@ class _HumanResourcesPageState extends State<HumanResourcesPage> {
     );
   }
 
-  void _confirmDelete(Employee e) {
-    showDialog(
+  void _confirmDelete(Employee e) async {
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         title: const Text('Delete Employee'),
         content: Text('Are you sure you want to delete ${e.name}?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
           ElevatedButton(
-            onPressed: () {
-              setState(() => allEmployees.remove(e));
-              Navigator.pop(context);
-            },
+            onPressed: () => Navigator.pop(context, true),
             style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
             child: const Text('Delete'),
           ),
         ],
       ),
     );
+
+    if (confirmed == true) {
+      try {
+        final response = await EmployeeService.deleteEmployee(e.id);
+        if (response.success) {
+          ToastHelper.showSuccess('Employee deleted successfully');
+          _loadEmployees();
+        } else {
+          ToastHelper.showError(response.message);
+        }
+      } catch (ex) {
+        ToastHelper.showError('Failed to delete employee: $ex');
+      }
+    }
   }
 }

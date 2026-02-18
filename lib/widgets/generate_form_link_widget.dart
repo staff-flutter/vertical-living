@@ -7,10 +7,12 @@ import 'package:vertical_living/utils/toast_helper.dart';
 
 class GenerateFormLinkWidget extends StatefulWidget {
   final String projectId;
+  final VoidCallback? onLinkGenerated;
 
   const GenerateFormLinkWidget({
     Key? key,
     required this.projectId,
+    this.onLinkGenerated,
   }) : super(key: key);
 
   @override
@@ -37,6 +39,7 @@ class _GenerateFormLinkWidgetState extends State<GenerateFormLinkWidget> {
           _isGenerating = false;
         });
         ToastHelper.showSuccess('Form link generated successfully!');
+        widget.onLinkGenerated?.call();
       } else {
         setState(() {
           _isGenerating = false;

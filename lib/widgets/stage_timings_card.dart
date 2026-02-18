@@ -40,11 +40,7 @@ class _StageTimingsCardState extends State<StageTimingsCard> {
     _timerStarted = widget.startedAt != null;
 
     // Debug print timing data
-    print('=== ${widget.stageName} Timing Data ===');
-    print('Started At: ${widget.startedAt}');
-    print('Deadline: ${widget.deadline}');
-    print('Completed At: ${widget.completedAt}');
-    print('Project ID: ${widget.projectId}');
+
   }
 
   String get _formattedRemainingTime {

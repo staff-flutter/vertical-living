@@ -14,6 +14,7 @@ import 'package:vertical_living/services/core/api_service_auth.dart';
 import 'package:vertical_living/services/core/user_service.dart';
 import 'package:dio/dio.dart';
 
+import '../../widgets/image_gallery_viewer.dart';
 
 /// --------------------
 /// Main AddEventsPage
@@ -56,13 +57,7 @@ class _AddEventsPageState extends State<AddEventsPage> {
   @override
   void initState() {
     super.initState();
-    print('=== AddEventsPage initState ===');
-    print('Editing Event: ${widget.editingEvent}');
-    print('Editing Event ID: ${widget.editingEvent?.id}');
-    print('Editing Event ScheduleID: ${widget.editingEvent?.scheduleId}');
-    print('Project staffList: ${widget.project?.staffList}');
-    print('Selected staff: ${widget.selectedStaff}');
-    
+
     _reviewDateController.text = '${_selectedReviewDate.day}-${_selectedReviewDate.month}-${_selectedReviewDate.year} ${_selectedReviewDate.hour.toString().padLeft(2, '0')}:${_selectedReviewDate.minute.toString().padLeft(2, '0')}';
     
     if (widget.editingEvent != null) {
@@ -101,10 +96,7 @@ class _AddEventsPageState extends State<AddEventsPage> {
                   .where((url) => url.isNotEmpty)
                   .toList();
             });
-            
-            print('📸 Loaded existing design images: ${_existingDesignImageUrls.length}');
-            print('📸 Loaded existing site images: ${_existingSiteImageUrls.length}');
-            
+
             final dailyTasks = schedule['dailyTasks'] as List? ?? [];
             for (var task in dailyTasks) {
               final event = WorkEvent(
@@ -126,7 +118,7 @@ class _AddEventsPageState extends State<AddEventsPage> {
         }
       }
     } catch (e) {
-      print('Error loading all daily tasks: $e');
+      
       _schedules.add(widget.editingEvent!);
     }
   }
@@ -143,7 +135,7 @@ class _AddEventsPageState extends State<AddEventsPage> {
       if (currentUserName != null && currentUserName.isNotEmpty) {
         _supervisorName = currentUserName;
         _reviewerNameController.text = currentUserName;
-        print('   ✅ Set supervisor/reviewer name from current user: $_supervisorName');
+        
       }
       
       // Call all three APIs
@@ -162,76 +154,61 @@ class _AddEventsPageState extends State<AddEventsPage> {
           final responseData = projectWorkResponse.data! as Map<String, dynamic>;
           // Handle both nested and direct response structures
           _projectWork = responseData['data'] ?? responseData;
-          print('   ✅ Project Work Data: $_projectWork');
+          
         }
 
-
         if (workersResponse.success && workersResponse.data != null) {
-          print('\n🔍 Processing Workers Data...');
+          
           _workers = workersResponse.data! as List<Map<String, dynamic>>;
-          print('   ✅ Processed ${_workers.length} workers directly from API');
 
-          print('   Final Workers List:');
           for (int i = 0; i < _workers.length; i++) {
             final worker = _workers[i];
-            print('     Worker $i: ${worker}');
-            print('     - WorkerName: ${worker['workerName']}');
-            print('     - Email: ${worker['email']}');
-            print('     - ID: ${worker['_id']}');
+
           }
         } else {
-          print('❌ Workers API failed or no data');
+          
           _workers = [{'workerName': widget.project?.name ?? 'Project Worker', '_id': 'default'}];
         }
 
         if (projectDetailsResponse.success && projectDetailsResponse.data != null) {
-          print('\n🔍 Processing Project Details...');
+          
           final responseData = projectDetailsResponse.data! as Map<String, dynamic>;
           _projectDetails = responseData['data'] ?? responseData;
-          print('   Project Details: $_projectDetails');
 
           // Check for createdAt at root level
           if (_projectDetails['createdAt'] != null) {
             try {
               final createdAt = DateTime.parse(_projectDetails['createdAt']);
               _plannedStartDate = '${createdAt.day}-${createdAt.month}-${createdAt.year}';
-              print('   ✅ Parsed CreatedAt: $_plannedStartDate');
+              
             } catch (e) {
               _plannedStartDate = DateTime.now().toString().split(' ')[0];
-              print('   ❌ Error parsing CreatedAt, using today: $e');
+              
             }
           } else {
             _plannedStartDate = DateTime.now().toString().split(' ')[0];
-            print('   ⚠️ No createdAt found, using today');
+            
           }
         } else {
-          print('❌ Project Details API failed or no data');
+          
           _plannedStartDate = DateTime.now().toString().split(' ')[0];
         }
 
-        print('\n🎯 Setting Selected Carpenter...');
         if (_workers.isNotEmpty) {
           final firstWorker = _workers.first;
           _selectedCarpenter = firstWorker['workerName'] ?? firstWorker['name'] ?? 'Unknown Worker';
-          print('   ✅ Selected: $_selectedCarpenter from ${_workers.length} workers');
+          
         } else {
           _selectedCarpenter = 'No Workers Available';
-          print('   ❌ No workers available');
+          
         }
-
-        print('\n📋 Final State:');
-        print('   Workers Count: ${_workers.length}');
-        print('   Selected Carpenter: $_selectedCarpenter');
-        print('   Planned Start Date: $_plannedStartDate');
-        print('   Supervisor Name: $_supervisorName');
-        print('   Project StaffList: ${widget.project?.staffList}');
 
         _isLoading = false;
 
       });
       
     } catch (e) {
-      print('Error loading initial data: $e');
+      
       setState(() => _isLoading = false);
     }
   }
@@ -244,44 +221,30 @@ class _AddEventsPageState extends State<AddEventsPage> {
   }
 
   Future<void> _saveWorkTask() async {
-    print('\n🚀 === SAVE WORK TASK DEBUG ===');
-    print('Project ID: ${widget.project?.id}');
-    print('Selected Date: ${widget.selectedDate}');
-    print('Schedules Count: ${_schedules.length}');
-    print('Editing Event: ${widget.editingEvent?.id}');
-    
-    print('\n📸 === IMAGE SAVE DEBUG ===');
-    print('Design Images Count: ${_designImages.length}');
-    print('Site Images Count: ${_siteImages.length}');
-    print('Existing Design Image URLs: ${_existingDesignImageUrls.length}');
-    print('Existing Site Image URLs: ${_existingSiteImageUrls.length}');
-    
+
     for (int i = 0; i < _designImages.length; i++) {
-      print('  Design Image $i: ${_designImages[i].path} (${_designImages[i].lengthSync()} bytes)');
+      
     }
     
     for (int i = 0; i < _siteImages.length; i++) {
-      print('  Site Image $i: ${_siteImages[i].path} (${_siteImages[i].lengthSync()} bytes)');
+      
     }
-    
-    print('=== END IMAGE DEBUG ===\n');
-    
+
     if (widget.project?.id == null) {
-      print('❌ No project ID, returning');
+      
       ToastHelper.showError('No project selected');
       return;
     }
     
     if (_schedules.isEmpty) {
-      print('❌ No schedules to save');
+      
       ToastHelper.showError('Please add at least one task');
       return;
     }
     
     // Get current user's ID for reviewerId
     final currentUserId = await UserService.getCurrentUserId();
-    print('👤 Current User ID: $currentUserId');
-    
+
     try {
       // Check if we're editing an existing event
       if (widget.editingEvent != null) {
@@ -292,12 +255,11 @@ class _AddEventsPageState extends State<AddEventsPage> {
           String? correctDate;
           if (widget.selectedDate != null) {
             correctDate = widget.selectedDate!.toIso8601String();
-            print('✅ [UPDATE] Using selectedDate: $correctDate');
+            
           }
           
           final taskData = s.toJson();
-          print('Original task data from toJson(): $taskData');
-          
+
           // Only keep _id for existing tasks (valid MongoDB ObjectIds)
           // Remove _id for new tasks (timestamp-based IDs)
           if (s.id.length != 24 || !RegExp(r'^[0-9a-fA-F]{24}$').hasMatch(s.id)) {
@@ -309,11 +271,11 @@ class _AddEventsPageState extends State<AddEventsPage> {
           // Always override datePlanned with the correct ISO date
           if (correctDate != null) {
             taskData['datePlanned'] = correctDate;
-            print('✅ [UPDATE] Overrode datePlanned to: ${taskData['datePlanned']}');
+            
           } else if (taskData['datePlanned'] == null) {
             // Fallback to current date if no date is set
             taskData['datePlanned'] = DateTime.now().toIso8601String();
-            print('⚠️ [UPDATE] Set datePlanned to current date: ${taskData['datePlanned']}');
+            
           } else {
             // If datePlanned exists but is in wrong format, try to fix it
             final existingDate = taskData['datePlanned'].toString();
@@ -322,9 +284,9 @@ class _AddEventsPageState extends State<AddEventsPage> {
               try {
                 final parsed = DateTime.parse(existingDate);
                 taskData['datePlanned'] = parsed.toIso8601String();
-                print('✅ [UPDATE] Fixed datePlanned format: ${taskData['datePlanned']}');
+                
               } catch (e) {
-                print('❌ [UPDATE] Could not parse date: $existingDate, using current date');
+                
                 taskData['datePlanned'] = DateTime.now().toIso8601String();
               }
             }
@@ -360,25 +322,7 @@ class _AddEventsPageState extends State<AddEventsPage> {
           'remarks': '',
           'gatekeeping': 'allow_with_watch',
         };
-        
-        print('\n🔍 === API BODY STRUCTURE DEBUG ===');
-        print('Expected API Body Structure:');
-        print('  - projectAssignee: $projectAssigneeData');
-        print('  - supervisorCheck: $supervisorCheckData');
-        print('  - dailyTasks: $dailyTasksData');
-        print('  - siteImages: ${_siteImages.length} files');
-        print('  - designPlanImages: ${_designImages.length} files');
-        print('\nAPI Endpoint: PUT /api/worktasks/update/${widget.project!.id}/${widget.editingEvent!.id}');
-        print('Task ID being updated: ${widget.editingEvent!.id}');
-        print('\n⚠️ WARNING: The task ID ${widget.editingEvent!.id} might not exist on server!');
-        print('This will cause 404 error and fallback to CREATE API.');
-        print('Consider using the correct schedule ID from getDailySchedule response.');
-        print('=== END API BODY DEBUG ===\n');
 
-        print('\n📤 === CALLING UPDATE API ===');
-        print('Site Images being sent: ${_siteImages.length}');
-        print('Design Images being sent: ${_designImages.length}');
-        
         final response = await WorkScheduleService.updateEvent(
           projectId: widget.project!.id,
           taskId: widget.editingEvent!.scheduleId ?? widget.editingEvent!.id,
@@ -388,26 +332,16 @@ class _AddEventsPageState extends State<AddEventsPage> {
           siteImages: _siteImages,
           designPlanImages: _designImages,
         );
-        
-        print('\n📡 Update API Response:');
-        print('Success: ${response.success}');
-        print('Status Code: ${response.statusCode}');
-        print('Message: ${response.message}');
-        print('Response Data: ${response.data}');
-        
+
         if (response.success) {
           ToastHelper.showSuccess('Task updated successfully');
           if (mounted) {
             Navigator.of(context).pop(true);
           }
         } else if (response.statusCode == 404) {
-          print('\n⚠️ Task not found (404), falling back to CREATE API...');
-          
+
           // Fallback to create since task doesn't exist
-          print('\n📤 === CALLING FALLBACK CREATE API ===');
-          print('Site Images being sent: ${_siteImages.length}');
-          print('Design Images being sent: ${_designImages.length}');
-          
+
           final createResponse = await WorkScheduleService.createDailySchedule(
             projectId: widget.project!.id,
             projectAssignee: projectAssigneeData,
@@ -416,13 +350,7 @@ class _AddEventsPageState extends State<AddEventsPage> {
             siteImages: _siteImages,
             designPlanImages: _designImages,
           );
-          
-          print('\n📡 Fallback CREATE API Response:');
-          print('Success: ${createResponse.success}');
-          print('Status Code: ${createResponse.statusCode}');
-          print('Message: ${createResponse.message}');
-          print('Data: ${createResponse.data}');
-          
+
           if (createResponse.success) {
             ToastHelper.showSuccess('Task created successfully (fallback)');
             if (mounted) {
@@ -442,23 +370,22 @@ class _AddEventsPageState extends State<AddEventsPage> {
           String? correctDate;
           if (widget.selectedDate != null) {
             correctDate = widget.selectedDate!.toIso8601String();
-            print('✅ Using selectedDate: $correctDate');
+            
           }
           
           final taskData = s.toJson();
-          print('Original task data from toJson(): $taskData');
-          
+
           // Remove _id field - let server generate it
           taskData.remove('_id');
           
           // Always override datePlanned with the correct ISO date
           if (correctDate != null) {
             taskData['datePlanned'] = correctDate;
-            print('✅ Overrode datePlanned to: ${taskData['datePlanned']}');
+            
           } else if (taskData['datePlanned'] == null) {
             // Fallback to current date if no date is set
             taskData['datePlanned'] = DateTime.now().toIso8601String();
-            print('⚠️ Set datePlanned to current date: ${taskData['datePlanned']}');
+            
           } else {
             // If datePlanned exists but is in wrong format, try to fix it
             final existingDate = taskData['datePlanned'].toString();
@@ -467,15 +394,14 @@ class _AddEventsPageState extends State<AddEventsPage> {
               try {
                 final parsed = DateTime.parse(existingDate);
                 taskData['datePlanned'] = parsed.toIso8601String();
-                print('✅ Fixed datePlanned format: ${taskData['datePlanned']}');
+                
               } catch (e) {
-                print('❌ Could not parse date: $existingDate, using current date');
+                
                 taskData['datePlanned'] = DateTime.now().toIso8601String();
               }
             }
           }
-          
-          print('Final task data: $taskData');
+
           return taskData;
         }).toList();
         
@@ -505,16 +431,7 @@ class _AddEventsPageState extends State<AddEventsPage> {
           'remarks': '',
           'gatekeeping': _approvalStatus.toLowerCase() == 'pending' ? 'block' : 'allow_with_watch',
         };
-        
-        print('\n📋 API Request Data:');
-        print('ProjectAssignee: $projectAssigneeData');
-        print('SupervisorCheck: $supervisorCheckData');
-        print('DailyTasks: $dailyTasksData');
-        
-        print('\n📤 === CALLING CREATE API ===');
-        print('Site Images being sent: ${_siteImages.length}');
-        print('Design Images being sent: ${_designImages.length}');
-        
+
         final response = await WorkScheduleService.createDailySchedule(
           projectId: widget.project!.id,
           projectAssignee: projectAssigneeData,
@@ -523,13 +440,7 @@ class _AddEventsPageState extends State<AddEventsPage> {
           siteImages: _siteImages,
           designPlanImages: _designImages,
         );
-        
-        print('\n📡 API Response:');
-        print('Success: ${response.success}');
-        print('Status Code: ${response.statusCode}');
-        print('Message: ${response.message}');
-        print('Data: ${response.data}');
-        
+
         if (response.success) {
           ToastHelper.showSuccess('Work task saved successfully');
           if (mounted) {
@@ -540,7 +451,7 @@ class _AddEventsPageState extends State<AddEventsPage> {
         }
       }
     } catch (e) {
-      print('❌ Error in _saveWorkTask: $e');
+      
       final errorMessage = e is DioException 
           ? ApiService.getDetailedErrorMessage(e)
           : (e.toString().contains('Exception: ') 
@@ -548,10 +459,8 @@ class _AddEventsPageState extends State<AddEventsPage> {
               : 'Error saving work task. Please try again.');
       ToastHelper.showError(errorMessage);
     }
-    print('=== END SAVE WORK TASK DEBUG ===\n');
+    
   }
-
-
 
   Future<void> _deleteTask(WorkEvent task) async {
     if (task.scheduleId != null && task.id.length == 24) {
@@ -671,7 +580,7 @@ class _AddEventsPageState extends State<AddEventsPage> {
                       ),
                       child: Text(
                         widget.editingEvent != null ? 'Update Event' : 'Save Event',
-                        style: TextStyle(fontSize: responsive.getFontSize(14)),
+                        style: TextStyle(fontSize: responsive.getFontSize(14),color:Colors.white),
                       ),
                     ),
                   ),
@@ -725,10 +634,7 @@ class _AddEventsPageState extends State<AddEventsPage> {
           ElevatedButton.icon(
             onPressed: () async {
               try {
-                print('\n📄 === GENERATE PDF DEBUG ===');
-                print('Project ID: ${widget.project?.id}');
-                print('Schedule ID: ${widget.editingEvent?.scheduleId}');
-                
+
                 if (widget.project?.id == null || widget.project!.id.isEmpty) {
                   ToastHelper.showError('No project selected for PDF generation');
                   return;
@@ -739,16 +645,14 @@ class _AddEventsPageState extends State<AddEventsPage> {
                   scheduleId: widget.editingEvent?.scheduleId,
                   data: {},
                 );
-                
-                print('PDF API Response: success=${response.success}, message=${response.message}');
-                
+
                 if (response.success) {
                   ToastHelper.showSuccess('PDF generated successfully!');
                 } else {
                   ToastHelper.showError('PDF generation failed: ${response.message}');
                 }
               } catch (e) {
-                print('PDF generation error: $e');
+                
                 ToastHelper.showError('PDF generation failed: $e');
               }
             },
@@ -763,7 +667,6 @@ class _AddEventsPageState extends State<AddEventsPage> {
       ),
     );
   }
-
 
   Widget _buildSectionHeader(BuildContext context, String title) {
     final responsive = ResponsiveHelper(context);
@@ -937,7 +840,7 @@ class _AddEventsPageState extends State<AddEventsPage> {
                     ElevatedButton.icon(
                       onPressed: _showAddScheduleDialog,
                       icon: const Icon(Icons.add),
-                      label: const Text('Add Task'),
+                      label: const Text('Add Task',style: TextStyle(color: Colors.white),),
                       style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4169E1)),
                     ),
                     SizedBox(width: responsive.getSpacing(8)),
@@ -1056,7 +959,7 @@ class _AddEventsPageState extends State<AddEventsPage> {
                       ElevatedButton.icon(
                         onPressed: () => _pickImages(isDesign),
                         icon: const Icon(Icons.folder_open, size: 16),
-                        label: const Text('Browse', style: TextStyle(fontSize: 12)),
+                        label: const Text('Browse', style: TextStyle(fontSize: 12,color: Colors.white),),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF4169E1),
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -1077,67 +980,73 @@ class _AddEventsPageState extends State<AddEventsPage> {
                 // Show existing images first, then new images
                 if (index < existingImageUrls.length) {
                   // Existing image from API (URL)
-                  return Container(
-                    margin: const EdgeInsets.only(right: 8),
-                    width: 80,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(8),
-                      image: DecorationImage(
-                        image: NetworkImage(existingImageUrls[index]),
-                        fit: BoxFit.cover,
+                  return GestureDetector(
+                    onTap: () => _viewNetworkImageGallery(existingImageUrls, index),
+                    child: Container(
+                      margin: const EdgeInsets.only(right: 8),
+                      width: 80,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        image: DecorationImage(
+                          image: NetworkImage(existingImageUrls[index]),
+                          fit: BoxFit.cover,
+                        ),
                       ),
-                    ),
-                    child: Stack(
-                      children: [
-                        Positioned(
-                          top: 4,
-                          right: 4,
-                          child: GestureDetector(
-                            onTap: () => _removeExistingImage(index, isDesign),
-                            child: Container(
-                              padding: const EdgeInsets.all(2),
-                              decoration: const BoxDecoration(
-                                color: Colors.red,
-                                shape: BoxShape.circle,
+                      child: Stack(
+                        children: [
+                          Positioned(
+                            top: 4,
+                            right: 4,
+                            child: GestureDetector(
+                              onTap: () => _removeExistingImage(index, isDesign),
+                              child: Container(
+                                padding: const EdgeInsets.all(2),
+                                decoration: const BoxDecoration(
+                                  color: Colors.red,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(Icons.close, size: 16, color: Colors.white),
                               ),
-                              child: const Icon(Icons.close, size: 16, color: Colors.white),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   );
                 } else {
                   // New image (File)
                   final fileIndex = index - existingImageUrls.length;
-                  return Container(
-                    margin: const EdgeInsets.only(right: 8),
-                    width: 80,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(8),
-                      image: DecorationImage(
-                        image: FileImage(newImages[fileIndex]),
-                        fit: BoxFit.cover,
+                  return GestureDetector(
+                    onTap: () => _viewFileImageGallery(newImages, fileIndex),
+                    child: Container(
+                      margin: const EdgeInsets.only(right: 8),
+                      width: 80,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        image: DecorationImage(
+                          image: FileImage(newImages[fileIndex]),
+                          fit: BoxFit.cover,
+                        ),
                       ),
-                    ),
-                    child: Stack(
-                      children: [
-                        Positioned(
-                          top: 4,
-                          right: 4,
-                          child: GestureDetector(
-                            onTap: () => _removeImage(fileIndex, isDesign),
-                            child: Container(
-                              padding: const EdgeInsets.all(2),
-                              decoration: const BoxDecoration(
-                                color: Colors.red,
-                                shape: BoxShape.circle,
+                      child: Stack(
+                        children: [
+                          Positioned(
+                            top: 4,
+                            right: 4,
+                            child: GestureDetector(
+                              onTap: () => _removeImage(fileIndex, isDesign),
+                              child: Container(
+                                padding: const EdgeInsets.all(2),
+                                decoration: const BoxDecoration(
+                                  color: Colors.red,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(Icons.close, size: 16, color: Colors.white),
                               ),
-                              child: const Icon(Icons.close, size: 16, color: Colors.white),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   );
                 }
@@ -1150,36 +1059,33 @@ class _AddEventsPageState extends State<AddEventsPage> {
   }
 
   Future<void> _pickImages(bool isDesign) async {
-    print('\n📷 === PICK IMAGES DEBUG ===');
-    print('Picking images for: ${isDesign ? "Design" : "Site"}');
-    
+
     final result = await FilePicker.platform.pickFiles(
       type: FileType.image,
       allowMultiple: true,
     );
     
     if (result != null) {
-      print('Files selected: ${result.files.length}');
-      
+
       setState(() {
         final newImages = result.paths.map((path) {
           final file = File(path!);
-          print('  - Selected: ${file.path} (${file.lengthSync()} bytes)');
+          
           return file;
         }).toList();
         
         if (isDesign) {
           _designImages.addAll(newImages);
-          print('Total design images now: ${_designImages.length}');
+          
         } else {
           _siteImages.addAll(newImages);
-          print('Total site images now: ${_siteImages.length}');
+          
         }
       });
     } else {
-      print('No files selected');
+      
     }
-    print('=== END PICK IMAGES DEBUG ===\n');
+    
   }
 
   void _removeImage(int index, bool isDesign) {
@@ -1206,7 +1112,31 @@ class _AddEventsPageState extends State<AddEventsPage> {
     showImageGallery(context, images, initialIndex);
   }
 
+  void _viewNetworkImageGallery(List<String> imageUrls, int initialIndex) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ImageGalleryViewer(
+          imageUrls: imageUrls,
+          initialIndex: initialIndex,
+        ),
+      ),
+    );
+  }
 
+  void _viewFileImageGallery(List<File> images, int initialIndex) {
+    // Convert File objects to file:// URLs for the gallery viewer
+    final fileUrls = images.map((file) => 'file://${file.path}').toList();
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ImageGalleryViewer(
+          imageUrls: fileUrls,
+          initialIndex: initialIndex,
+        ),
+      ),
+    );
+  }
 
   Future<void> _pickPlannedImages() async {
     final result = await FilePicker.platform.pickFiles(
@@ -1712,7 +1642,6 @@ class _AddEventsPageState extends State<AddEventsPage> {
     );
   }
 
-
   Widget _buildOutlinedButton(String text, {bool isReset = false}) {
     return OutlinedButton(
       onPressed: () {},
@@ -1918,10 +1847,10 @@ class _AddScheduleDialogState extends State<AddScheduleDialog> {
                 Expanded(
                   child: TextFormField(
                     readOnly: true,
-                    decoration: InputDecoration(
+                    controller: TextEditingController(text: _startTime.format(context)),
+                    decoration: const InputDecoration(
                       labelText: 'START',
-                      hintText: _startTime.format(context),
-                      suffixIcon: const Icon(Icons.access_time),
+                      suffixIcon: Icon(Icons.access_time),
                     ),
                     onTap: () async {
                       final time = await showTimePicker(context: context, initialTime: _startTime);
@@ -1933,10 +1862,10 @@ class _AddScheduleDialogState extends State<AddScheduleDialog> {
                 Expanded(
                   child: TextFormField(
                     readOnly: true,
-                    decoration: InputDecoration(
+                    controller: TextEditingController(text: _endTime.format(context)),
+                    decoration: const InputDecoration(
                       labelText: 'END',
-                      hintText: _endTime.format(context),
-                      suffixIcon: const Icon(Icons.access_time),
+                      suffixIcon: Icon(Icons.access_time),
                     ),
                     onTap: () async {
                       final time = await showTimePicker(context: context, initialTime: _endTime);

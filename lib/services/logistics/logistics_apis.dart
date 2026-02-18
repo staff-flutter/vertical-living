@@ -2,7 +2,6 @@ import 'package:dio/dio.dart';
 
 import '../core/api_service_auth.dart';
 
-
 class LogisticsApiService {
   static final Dio _dio = ApiService.dio;
 
@@ -97,7 +96,6 @@ class LogisticsApiService {
       );
     }
   }
-
 
   // Get shipment by ID
   static Future<ApiResponse<Map<String, dynamic>>> getSingleShipment(String shipmentId) async {

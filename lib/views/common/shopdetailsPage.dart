@@ -28,6 +28,8 @@ class _ShopDetailPageState extends State<ShopDetailPage> {
     final addressController = TextEditingController(text: shop['address'] ?? '');
 
     final formKey = GlobalKey<FormState>();
+    final mq = MediaQuery.of(context);
+    final isWide = mq.size.width > 600;
 
     final result = await showDialog<bool>(
       context: context,
@@ -105,7 +107,7 @@ class _ShopDetailPageState extends State<ShopDetailPage> {
                     Expanded(
                       child: ElevatedButton.icon(
                         icon: Icon(Icons.save, color: Colors.white),
-                        label: Text('Save Changes'),
+                        label: Text('Save Changes',style: TextStyle(fontSize: isWide ? 17 : 14,color: Colors.white)),
                         onPressed: () async {
                           if (formKey.currentState!.validate()) {
                             final response = await ShopLibraryService.updateShop(
@@ -201,7 +203,7 @@ class _ShopDetailPageState extends State<ShopDetailPage> {
                   elevation: 0,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7))),
               icon: const Icon(Icons.edit),
-              label: Text('Edit Shop', style: TextStyle(fontSize: isWide ? 17 : 14)),
+              label: Text('Edit Shop', style: TextStyle(fontSize: isWide ? 17 : 14,color: Colors.white)),
               onPressed: () {
                 // edit action
                 _showEditDialog();
@@ -242,12 +244,12 @@ class _ShopDetailPageState extends State<ShopDetailPage> {
                           runSpacing: isWide ? 16 : 8,
                           children: [
                             _actionCard(Icons.edit, 'Edit Details', 'Update shop information', const Color(0xFF2563EB), isWide, () =>_showEditDialog()),
-                            _actionCard(Icons.copy, 'Copy Details', 'Copy to clipboard', const Color(0xFF22C55E), isWide, () =>() async {
+                            _actionCard(Icons.copy, 'Copy Details', 'Copy to clipboard', const Color(0xFF22C55E), isWide, () async {
                               await Clipboard.setData(ClipboardData(text: clipboardText));
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(content: Text('Shop details copied to clipboard')),
                               );
-                            },),
+                            }),
                           ],
                         ),
                       ],

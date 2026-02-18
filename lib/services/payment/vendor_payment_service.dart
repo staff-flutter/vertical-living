@@ -2,7 +2,6 @@ import 'package:dio/dio.dart';
 
 import '../core/api_service_auth.dart';
 
-
 class VendorPaymentService {
   static final Dio _dio = ApiService.dio;
 
@@ -96,20 +95,14 @@ class VendorPaymentService {
         if (notes != null && notes.isNotEmpty) 'notes': notes,
       };
 
-      print('📤 VendorPaymentService sending body: $body');
-
       final response = await _dio.post(
         '/api/department/accounting/vendorpayment/create',
         data: body,
         options: Options(validateStatus: (status) => status != null && status < 500),
       );
 
-      print('📬 Full API Response:');
-      print('  - statusCode: ${response.statusCode}');
-      print('  - headers: ${response.headers}');
-      print('  - data: ${response.data}');
       if (response.data is Map && response.data.containsKey('errors')) {
-        print('  - validation errors: ${response.data['errors']}');
+        
       }
 
       if (response.statusCode == 200 && response.data['ok'] == true) {
@@ -127,10 +120,7 @@ class VendorPaymentService {
         message: response.data['message'] ?? 'Failed to create vendor payment',
       );
     } on DioException catch (e) {
-      print('📬 DioException Details:');
-      print('  - type: ${e.type}');
-      print('  - statusCode: ${e.response?.statusCode}');
-      print('  - response data: ${e.response?.data}');
+
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,

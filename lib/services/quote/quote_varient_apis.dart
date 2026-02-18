@@ -1,27 +1,26 @@
 import 'package:dio/dio.dart';
 
-
 import '../core/api_service_auth.dart';
 
 class QuoteVariantService {
   static final Dio _dio = ApiService.dio;
 
   static T _processResponse<T>(Response response, {T Function(dynamic)? transform}) {
-    print('[QuoteVariantService] SUCCESS: ${response.requestOptions.method} ${response.requestOptions.path}');
+    
     if (transform != null) return transform(response.data);
     return response.data;
   }
 
   static T _handleError<T>(Object error, [StackTrace? stack]) {
     if (error is DioException) {
-      print('[QuoteVariantService] ERROR: ${error.requestOptions.method} ${error.requestOptions.path} - ${error.message}');
+      
       if (error.response != null) {
-        print('Response: ${error.response?.data}');
+        
         throw error.response?.data ?? error.message;
       }
       throw error.message.toString();
     }
-    print('[QuoteVariantService] UNKNOWN: $error');
+    
     throw error.toString();
   }
 

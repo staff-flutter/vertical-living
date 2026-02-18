@@ -4,6 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:open_filex/open_filex.dart';
 import 'package:vertical_living/bloc/project_stage/project_stage_bloc.dart';
 import 'package:vertical_living/bloc/project_stage/project_stage_state.dart';
 import 'package:vertical_living/services/design/sample_design_service.dart';
@@ -45,6 +47,16 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
     _files = List.from(widget.initialFiles);
   }
 
+  @override
+  void didUpdateWidget(SampleDesignFileUpload oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialFiles != widget.initialFiles) {
+      setState(() {
+        _files = List.from(widget.initialFiles);
+      });
+    }
+  }
+
   Future<void> _pickAndUploadFiles() async {
     try {
       final choice = await _showFileTypeDialog();
@@ -60,6 +72,15 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
         final result = await FilePicker.platform.pickFiles(
           type: FileType.custom,
           allowedExtensions: ['pdf'],
+          allowMultiple: true,
+        );
+        if (result != null) {
+          filesToUpload = result.paths.where((path) => path != null).map((path) => File(path!)).toList();
+        }
+      } else if (choice == 'videos') {
+        final result = await FilePicker.platform.pickFiles(
+          type: FileType.custom,
+          allowedExtensions: ['mp4', 'mov', 'avi', 'mkv'],
           allowMultiple: true,
         );
         if (result != null) {
@@ -144,6 +165,11 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
               title: const Text('PDF Files'),
               onTap: () => Navigator.pop(context, 'pdfs'),
             ),
+            ListTile(
+              leading: const Icon(Icons.video_file, color: Colors.purple),
+              title: const Text('Videos'),
+              onTap: () => Navigator.pop(context, 'videos'),
+            ),
           ],
         ),
         actions: [
@@ -208,15 +234,255 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
     }
   }
 
-  Duration get _remainingTime => _deadline.difference(DateTime.now());
+  List<Widget> _buildFilesSections(ResponsiveHelper responsive) {
+    final pdfs = _files.where((f) => f.fileType == 'pdf' || f.fileName.toLowerCase().endsWith('.pdf')).toList();
+    final videos = _files.where((f) => 
+        f.fileType == 'video' || 
+        f.fileName.toLowerCase().endsWith('.mp4') || 
+        f.fileName.toLowerCase().endsWith('.mov') || 
+        f.fileName.toLowerCase().endsWith('.avi') ||
+        f.fileName.toLowerCase().endsWith('.mkv') ||
+        f.fileName.toLowerCase().endsWith('.wmv') ||
+        f.fileName.toLowerCase().endsWith('.flv')
+    ).toList();
+    final images = _files.where((f) => !pdfs.contains(f) && !videos.contains(f)).toList();
+    
+    List<Widget> sections = [];
+    
+    // Images Section
+    if (images.isNotEmpty) {
+      sections.addAll([
+        Text(
+          'Images (${images.length})',
+          style: TextStyle(
+            fontSize: responsive.getFontSize(14),
+            fontWeight: FontWeight.w600,
+            color: const Color(0xFF1F2937),
+          ),
+        ),
+        SizedBox(height: responsive.getSpacing(8)),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 3,
+            crossAxisSpacing: responsive.getSpacing(8),
+            mainAxisSpacing: responsive.getSpacing(8),
+            childAspectRatio: 1,
+          ),
+          itemCount: images.length,
+          itemBuilder: (context, index) => _buildImageTile(images[index], responsive),
+        ),
+        SizedBox(height: responsive.getSpacing(16)),
+      ]);
+    }
+    
+    // PDFs Section
+    if (pdfs.isNotEmpty) {
+      sections.addAll([
+        Text(
+          'PDF Documents (${pdfs.length})',
+          style: TextStyle(
+            fontSize: responsive.getFontSize(14),
+            fontWeight: FontWeight.w600,
+            color: const Color(0xFF1F2937),
+          ),
+        ),
+        SizedBox(height: responsive.getSpacing(8)),
+        ...pdfs.map((pdf) => _buildPdfTile(pdf, responsive)),
+        SizedBox(height: responsive.getSpacing(16)),
+      ]);
+    }
+    
+    // Videos Section
+    if (videos.isNotEmpty) {
+      sections.addAll([
+        Text(
+          'Videos (${videos.length})',
+          style: TextStyle(
+            fontSize: responsive.getFontSize(14),
+            fontWeight: FontWeight.w600,
+            color: const Color(0xFF1F2937),
+          ),
+        ),
+        SizedBox(height: responsive.getSpacing(8)),
+        ...videos.map((video) => _buildVideoTile(video, responsive)),
+        SizedBox(height: responsive.getSpacing(16)),
+      ]);
+    }
+    
+    return sections;
+  }
+  
+  Widget _buildImageTile(UploadedFile file, ResponsiveHelper responsive) {
+    return GestureDetector(
+      onTap: () => _showFullImage(file),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: const Color(0xFFE5E7EB)),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.network(
+                file.fileUrl,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) => Container(
+                  color: const Color(0xFFF3F4F6),
+                  child: Icon(Icons.image, color: Colors.blue, size: responsive.getIconSize(32)),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: 4,
+            right: 4,
+            child: GestureDetector(
+              onTap: () => _deleteFile(file),
+              child: Container(
+                padding: EdgeInsets.all(responsive.getSpacing(4)),
+                decoration: const BoxDecoration(
+                  color: Colors.red,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.close, color: Colors.white, size: responsive.getIconSize(16)),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+  
+  Widget _buildPdfTile(UploadedFile file, ResponsiveHelper responsive) {
+    return Container(
+      margin: EdgeInsets.only(bottom: responsive.getSpacing(8)),
+      padding: EdgeInsets.all(responsive.getSpacing(12)),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.picture_as_pdf, color: Colors.red, size: responsive.getIconSize(24)),
+          SizedBox(width: responsive.getSpacing(12)),
+          Expanded(
+            child: Text(
+              file.fileName,
+              style: TextStyle(
+                fontSize: responsive.getFontSize(14),
+                fontWeight: FontWeight.w500,
+                color: const Color(0xFF1F2937),
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          IconButton(
+            onPressed: () => _openPdf(file.fileUrl),
+            icon: Icon(Icons.open_in_new, color: Colors.blue, size: responsive.getIconSize(20)),
+            tooltip: 'Open PDF',
+          ),
+          IconButton(
+            onPressed: () => _downloadFile(file.fileUrl, file.fileName),
+            icon: Icon(Icons.download, color: Colors.green, size: responsive.getIconSize(20)),
+            tooltip: 'Download',
+          ),
+          IconButton(
+            onPressed: () => _deleteFile(file),
+            icon: Icon(Icons.delete, color: Colors.red, size: responsive.getIconSize(20)),
+            tooltip: 'Delete',
+          ),
+        ],
+      ),
+    );
+  }
+  
+  Widget _buildVideoTile(UploadedFile file, ResponsiveHelper responsive) {
+    return Container(
+      margin: EdgeInsets.only(bottom: responsive.getSpacing(8)),
+      padding: EdgeInsets.all(responsive.getSpacing(12)),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.video_file, color: Colors.purple, size: responsive.getIconSize(24)),
+          SizedBox(width: responsive.getSpacing(12)),
+          Expanded(
+            child: Text(
+              file.fileName,
+              style: TextStyle(
+                fontSize: responsive.getFontSize(14),
+                fontWeight: FontWeight.w500,
+                color: const Color(0xFF1F2937),
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          IconButton(
+            onPressed: () => _openVideo(file.fileUrl),
+            icon: Icon(Icons.play_circle, color: Colors.blue, size: responsive.getIconSize(20)),
+            tooltip: 'Play Video',
+          ),
+          IconButton(
+            onPressed: () => _downloadFile(file.fileUrl, file.fileName),
+            icon: Icon(Icons.download, color: Colors.green, size: responsive.getIconSize(20)),
+            tooltip: 'Download',
+          ),
+          IconButton(
+            onPressed: () => _deleteFile(file),
+            icon: Icon(Icons.delete, color: Colors.red, size: responsive.getIconSize(20)),
+            tooltip: 'Delete',
+          ),
+        ],
+      ),
+    );
+  }
 
-  String get _formattedRemainingTime {
-    if (_remainingTime.isNegative) return 'Overdue';
-    final days = _remainingTime.inDays;
-    final hours = _remainingTime.inHours % 24;
-    final minutes = _remainingTime.inMinutes % 60;
-    final seconds = _remainingTime.inSeconds % 60;
-    return '${days}d ${hours}h ${minutes}m ${seconds}s';
+  void _openPdf(String url) async {
+    try {
+      final uri = Uri.parse(url);
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } else {
+        ToastHelper.showError('Cannot open PDF');
+      }
+    } catch (e) {
+      ToastHelper.showError('Failed to open PDF');
+    }
+  }
+
+  void _downloadFile(String url, String fileName) async {
+    try {
+      final uri = Uri.parse(url);
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+        ToastHelper.showSuccess('Download started');
+      } else {
+        ToastHelper.showError('Cannot download file');
+      }
+    } catch (e) {
+      ToastHelper.showError('Failed to download file');
+    }
+  }
+
+  void _openVideo(String url) async {
+    try {
+      final uri = Uri.parse(url);
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } else {
+        ToastHelper.showError('Cannot open video');
+      }
+    } catch (e) {
+      ToastHelper.showError('Failed to open video');
+    }
   }
   @override
   Widget build(BuildContext context) {
@@ -258,78 +524,9 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
         
         if (_files.isNotEmpty) ...[
           SizedBox(height: responsive.getSpacing(16)),
-          Text(
-            'Uploaded Files (${_files.length})',
-            style: TextStyle(
-              fontSize: responsive.getFontSize(14),
-              fontWeight: FontWeight.w600,
-              color: const Color(0xFF1F2937),
-            ),
-          ),
-          SizedBox(height: responsive.getSpacing(8)),
           
-          // Gallery Grid for Images
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3,
-              crossAxisSpacing: responsive.getSpacing(8),
-              mainAxisSpacing: responsive.getSpacing(8),
-              childAspectRatio: 1,
-            ),
-            itemCount: _files.length,
-            itemBuilder: (context, index) {
-              final file = _files[index];
-              final isPdf = file.fileName.toLowerCase().endsWith('.pdf');
-              
-              return GestureDetector(
-                onTap: () => _showFullImage(file),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFFE5E7EB)),
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: isPdf
-                            ? Container(
-                                color: const Color(0xFFF3F4F6),
-                                child: Icon(Icons.picture_as_pdf, color: Colors.red, size: responsive.getIconSize(32)),
-                              )
-                            : Image.network(
-                                file.fileUrl,
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) => Container(
-                                  color: const Color(0xFFF3F4F6),
-                                  child: Icon(Icons.image, color: Colors.blue, size: responsive.getIconSize(32)),
-                                ),
-                              ),
-                      ),
-                    ),
-                    Positioned(
-                      top: 4,
-                      right: 4,
-                      child: GestureDetector(
-                        onTap: () => _deleteFile(file),
-                        child: Container(
-                          padding: EdgeInsets.all(responsive.getSpacing(4)),
-                          decoration: const BoxDecoration(
-                            color: Colors.red,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(Icons.close, color: Colors.white, size: responsive.getIconSize(16)),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
+          // Separate Images and PDFs
+          ..._buildFilesSections(responsive),
         ],
         
         if (_files.isEmpty)
@@ -412,7 +609,7 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
           SizedBox(height: responsive.getSpacing(10)),
 
           // Remaining Time
-          _buildTimingItem(responsive, Icons.access_time, 'Remaining', _formattedRemainingTime, 0xFFF59E0B, false),
+          _buildTimingItem(responsive, Icons.access_time, 'Remaining', 'N/A', 0xFFF59E0B, false),
         ],
       ),
     );

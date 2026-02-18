@@ -7,8 +7,7 @@ class MaterialcheckService {
   static final Dio dio = ApiService.dio;
 
   T processResponse<T>(Response response, {T Function(dynamic)? transform}) {
-    print('[MaterialCheckService] SUCCESS: ${response.requestOptions
-        .method} ${response.requestOptions.path}');
+    
     if (transform != null) return transform(response.data);
     return response.data;
   }
@@ -16,15 +15,14 @@ class MaterialcheckService {
   // Helper for errors
   T handleError<T>(Object error, [StackTrace? stack]) {
     if (error is DioException) {
-      print('[MaterialCheckService] ERROR: ${error.requestOptions
-          .method} ${error.requestOptions.path} - ${error.message}');
+      
       if (error.response != null) {
-        print('Response error: ${error.response?.data}');
+        
         throw error.response?.data ?? error.message;
       }
       throw error.message.toString();
     }
-    print('[MaterialCheckService] UNKNOWN ERROR: $error');
+    
     throw error.toString();
   }
 
@@ -106,8 +104,6 @@ class MaterialcheckService {
     }
   }
 
-
-
   Future<Map<String, dynamic>> updateDeadline({
     required String projectId,
     required String formId,
@@ -128,7 +124,7 @@ class MaterialcheckService {
   Future<Map<String, dynamic>> generateShareableLink(String projectId) async {
     try {
       final response = await dio.post('/api/materialarrivalcheck/$projectId/generate-link');
-      print('[MaterialArrivalService] generateShareableLink response: ${response.data}');
+      
       return processResponse<Map<String, dynamic>>(response, transform: (data) => data ?? {});
     } catch (e, stack) {
       handleError(e, stack);
@@ -136,7 +132,4 @@ class MaterialcheckService {
     }
   }
 }
-
-
-
 

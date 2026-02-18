@@ -3,8 +3,6 @@ import 'package:intl/intl.dart';
 
 import '../../../services/procurement/purchase_order_service.dart';
 
-
-
 class PurchaseOrderDetailsPage extends StatefulWidget {
   final String orderId;
   const PurchaseOrderDetailsPage({super.key, required this.orderId});

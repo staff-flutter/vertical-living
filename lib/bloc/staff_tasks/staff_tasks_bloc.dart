@@ -1,7 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:vertical_living/models/task.dart';
-
-import 'package:vertical_living/services/staff/staff_tasks_service.dart';
+import 'package:vertical_living/services/staff/satff_tasks_all_apis.dart';
 import 'staff_tasks_event.dart';
 import 'staff_tasks_state.dart';
 
@@ -16,71 +15,60 @@ class StaffTasksBloc extends Bloc<StaffTasksEvent, StaffTasksState> {
   }
 
   void _onLoadTasks(LoadTasks event, Emitter<StaffTasksState> emit) async {
-    print('🚀 StaffTasksBloc._onLoadTasks called');
-    print('📋 Organization ID: "${event.organizationId}"');
-    
     emit(TasksLoading());
     try {
-      print('📋 Calling StaffTasksService.getAllTasks...');
-      final response = await StaffTasksService.getAllTasks(
+      final response = await StaffTaskApiService.getAllTasks(
         organizationId: event.organizationId,
       );
-      
-      print('📡 Service Response:');
-      print('  - Success: ${response.success}');
-      print('  - Message: ${response.message}');
-      print('  - Status Code: ${response.statusCode}');
-      print('  - Data: ${response.data}');
-      
       if (response.success && response.data != null) {
-        final tasksData = response.data['data'] as List? ?? [];
-        print('📋 Tasks data count: ${tasksData.length}');
-        print('📋 Raw tasks data: $tasksData');
+        List<Map<String, dynamic>> tasksData = [];
+
+        if (response.data is List) {
+          tasksData = (response.data as List).map((item) => Map<String, dynamic>.from(item as Map)).toList();
+          }
+        else if (response.data is Map) {
+          final dataMap = response.data as Map<String, dynamic>;
+          if (dataMap.containsKey('data') && dataMap['data'] is List) {
+            tasksData = (dataMap['data'] as List).map((item) => Map<String, dynamic>.from(item as Map)).toList();
+          }
+        }
         
         _allTasks = tasksData.map((taskJson) => Task.fromJson(taskJson)).toList();
-        print('✅ Successfully parsed ${_allTasks.length} tasks');
         emit(TasksLoaded(_allTasks));
       } else {
-        print('❌ Service call failed: ${response.message}');
-        emit(StaffTasksError(response.message));
+        emit(StaffTasksError(response.message ?? 'Failed to load tasks'));
       }
     } catch (e) {
-      print('💥 Exception in _onLoadTasks: $e');
       emit(StaffTasksError('Failed to load tasks: $e'));
     }
   }
 
   void _onLoadPendingTasks(LoadPendingTasks event, Emitter<StaffTasksState> emit) async {
-    print('🚀 StaffTasksBloc._onLoadPendingTasks called');
-    print('📋 Organization ID: "${event.organizationId}"');
-    
     emit(TasksLoading());
     try {
-      print('📋 Calling StaffTasksService.getPendingTasks...');
-      final response = await StaffTasksService.getPendingTasks(
+      final response = await StaffTaskApiService.getAssociatedStaffTasks(
         organizationId: event.organizationId,
       );
-      
-      print('📡 Pending Tasks Service Response:');
-      print('  - Success: ${response.success}');
-      print('  - Message: ${response.message}');
-      print('  - Status Code: ${response.statusCode}');
-      print('  - Data: ${response.data}');
-      
+
       if (response.success && response.data != null) {
-        final tasksData = response.data['data'] as List? ?? [];
-        print('📋 Pending tasks data count: ${tasksData.length}');
-        print('📋 Raw pending tasks data: $tasksData');
+        List<Map<String, dynamic>> tasksData = [];
+        
+        if (response.data is List) {
+          tasksData = (response.data as List).map((item) => Map<String, dynamic>.from(item as Map)).toList();
+        }
+        else if (response.data is Map) {
+          final dataMap = response.data as Map<String, dynamic>;
+          if (dataMap.containsKey('data') && dataMap['data'] is List) {
+            tasksData = (dataMap['data'] as List).map((item) => Map<String, dynamic>.from(item as Map)).toList();
+          }
+        }
         
         _allTasks = tasksData.map((taskJson) => Task.fromJson(taskJson)).toList();
-        print('✅ Successfully parsed ${_allTasks.length} pending tasks');
         emit(TasksLoaded(_allTasks));
       } else {
-        print('❌ Pending tasks service call failed: ${response.message}');
-        emit(StaffTasksError(response.message));
+        emit(StaffTasksError(response.message ?? 'Failed to load pending tasks'));
       }
     } catch (e) {
-      print('💥 Exception in _onLoadPendingTasks: $e');
       emit(StaffTasksError('Failed to load pending tasks: $e'));
     }
   }
@@ -92,10 +80,18 @@ class StaffTasksBloc extends Bloc<StaffTasksEvent, StaffTasksState> {
           task.title.toLowerCase().contains(event.searchQuery!.toLowerCase()) ||
           task.description.toLowerCase().contains(event.searchQuery!.toLowerCase());
 
-      bool matchesStatus = event.status == null || task.status == event.status;
-      bool matchesDepartment = task.department == event.department;
+      bool matchesStatus = event.status == null || event.status!.isEmpty || task.status == event.status;
+      bool matchesPriority = event.priority == null || event.priority!.isEmpty || task.priority.toLowerCase() == event.priority!.toLowerCase();
+      bool matchesDepartment = event.department.isEmpty || task.department == event.department;
+      bool matchesProject = event.project == null || event.project!.isEmpty || task.project == event.project;
+      
+      // Overdue filtering
+      bool matchesOverdue = !event.overdue || (task.dueDate.isNotEmpty && DateTime.tryParse(task.dueDate)?.isBefore(DateTime.now()) == true);
+      
+      // Dependencies filtering - check if task has dependencies
+      bool matchesDependencies = !event.dependencies || task.dependentTaskIds.isNotEmpty;
 
-      return matchesSearch && matchesStatus && matchesDepartment;
+      return matchesSearch && matchesStatus && matchesPriority && matchesDepartment && matchesProject && matchesOverdue && matchesDependencies;
     }).toList();
 
     emit(TasksLoaded(filteredTasks));
@@ -111,4 +107,3 @@ class StaffTasksBloc extends Bloc<StaffTasksEvent, StaffTasksState> {
     }
   }
 }
-

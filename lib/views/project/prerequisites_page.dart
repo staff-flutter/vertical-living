@@ -18,7 +18,6 @@ import 'package:vertical_living/widgets/project_detail_page_drawer.dart';
 import 'package:vertical_living/widgets/back_button_widget.dart';
 import 'client_requirments.dart';
 
-
 class ProjectPrerequisitesPage extends StatefulWidget {
   final Project project;
   final Organization organization;
@@ -145,7 +144,7 @@ class _ProjectPrerequisitesPageState extends State<ProjectPrerequisitesPage> {
           padding: EdgeInsets.only(left: responsive.getSpacing(12)),
           child: BackButtonWidget(
             color: const Color(0xFF374151),
-            onPressed: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_)=>ProjectsPage(organization: widget.organization, userRole: widget.userRole))),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_)=>ProjectsPage(organization: widget.organization, userRole: widget.userRole))),
           ),
         ),
         actions: [

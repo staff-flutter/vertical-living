@@ -7,8 +7,7 @@ class PublicOrderMaterialService {
 
   // Helper for successful responses
   T processResponse<T>(Response response, {T Function(dynamic)? transform}) {
-    print('[PublicOrderMaterialService] SUCCESS: ${response.requestOptions
-        .method} ${response.requestOptions.path}');
+    
     if (transform != null) return transform(response.data);
     return response.data;
   }
@@ -16,15 +15,14 @@ class PublicOrderMaterialService {
   // Helper for errors
   T handleError<T>(Object error, [StackTrace? stack]) {
     if (error is DioException) {
-      print('[PublicOrderMaterialService] ERROR: ${error.requestOptions
-          .method} ${error.requestOptions.path} - ${error.message}');
+      
       if (error.response != null) {
-        print('Response error: ${error.response?.data}');
+        
         throw error.response?.data ?? error.message;
       }
       throw error.message.toString();
     }
-    print('[PublicOrderMaterialService] UNKNOWN ERROR: $error');
+    
     throw error.toString();
   }
 
@@ -103,7 +101,6 @@ class PublicOrderMaterialService {
       return [];
     }
   }
-
 
   // --- PDF/link APIs ---
   Future<Map<String, dynamic>> generatePdfLink({

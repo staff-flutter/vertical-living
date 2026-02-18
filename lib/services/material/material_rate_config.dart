@@ -2,13 +2,12 @@ import 'package:dio/dio.dart';
 
 import '../core/api_service_auth.dart';
 
-
 class MaterialRateConfigService {
   static final Dio _dio = ApiService.dio;
 
   // Helper to process and log response
   T processResponse<T>(Response response, {T Function(dynamic)? transform}) {
-    print('[MaterialRateConfigService] SUCCESS: ${response.requestOptions.method} ${response.requestOptions.path}');
+    
     if (transform != null) return transform(response.data);
     return response.data;
   }
@@ -19,14 +18,14 @@ class MaterialRateConfigService {
     if (error is DioException) {
       message = '[MaterialRateConfigService] ERROR: ${error.requestOptions.method} ${error.requestOptions.path} - ${error.message}';
       if (error.response != null) {
-        print('$message\nServer Response: ${error.response?.data}');
+        
         throw error.response?.data ?? error.message;
       } else {
-        print(message);
+        
         throw error.message.toString();
       }
     } else {
-      print('[MaterialRateConfigService] UNKNOWN ERROR: $error');
+      
       throw error.toString();
     }
   }

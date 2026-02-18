@@ -523,7 +523,6 @@ class _CreateProjectDialogState extends State<CreateProjectDialog> {
     }
   }
 
-
   void _createProject() {
     if (_formKey.currentState!.validate()) {
       if (_startDate == null) {
@@ -542,18 +541,6 @@ class _CreateProjectDialogState extends State<CreateProjectDialog> {
       }
 
       // Log all form data before API call
-      print('\n🔍 CREATE PROJECT FORM DATA:');
-      print('Organization ID: ${widget.organizationId}');
-      print('Project Name: ${_nameController.text}');
-      print('Description: ${_descriptionController.text}');
-      print('Duration: ${_durationController.text} days');
-      print('Start Date: $_startDate');
-      print('End Date: $_endDate');
-      print('Due Date: $_dueDate');
-      print('Priority: $_priority');
-      print('Status: $_status');
-      print('Tags: $tags');
-      print('\n');
 
       // Call API through BLoC
       context.read<ProjectBloc>().add(

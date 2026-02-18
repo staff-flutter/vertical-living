@@ -13,12 +13,7 @@ class TechnicalConsultationApi {
     List<File>? attachments,
   }) async {
     try {
-      print('🚀 Creating message API call:');
-      print('🚀 Project ID: $projectId');
-      print('🚀 Message: $message');
-      print('🚀 Sender ID: $senderId');
-      print('🚀 Attachments: ${attachments?.length ?? 0}');
-      
+
       final response;
       if (attachments == null || attachments.isEmpty) {
         // Use JSON for text-only messages
@@ -27,7 +22,7 @@ class TechnicalConsultationApi {
           'sender': senderId,
           'senderRole': senderRole,
         };
-        print('🚀 JSON data: $jsonData');
+        
         response = await _dio.post(
           '/api/technicalconsultation/createmessage/$projectId',
           data: jsonData,
@@ -46,23 +41,16 @@ class TechnicalConsultationApi {
             await MultipartFile.fromFile(file.path),
           ));
         }
-        
-        print('🚀 FormData fields: ${formData.fields}');
-        print('🚀 FormData files: ${formData.files.length}');
+
         response = await _dio.post(
           '/api/technicalconsultation/createmessage/$projectId',
           data: formData,
         );
       }
-      
-      print('🚀 Response status: ${response.statusCode}');
-      print('🚀 Response data: ${response.data}');
+
       return ApiResponse.fromJson(response.data, response.statusCode!);
     } on DioException catch (e) {
-      print('❌ API Error: ${e.response?.statusCode}');
-      print('❌ Error data: ${e.response?.data}');
-      print('❌ Error message: ${e.message}');
-      
+
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
@@ -193,28 +181,15 @@ class TechnicalConsultationApi {
     required DateTime deadline,
   }) async {
     try {
-      print('📅 Setting deadline:');
-      print('📅 Project ID: $projectId');
-      print('📅 Form ID: $formId');
-      print('📅 Deadline: ${deadline.toIso8601String()}');
-      print('📅 Full URL: https://houseofram.in/api/technicalconsultation/deadline/$projectId/$formId');
-      print('📅 Request Method: PUT');
-      print('📅 Payload: {"deadLine": "${deadline.toIso8601String()}"}');
-      
+
       final response = await _dio.put(
         '/api/technicalconsultation/deadline/$projectId/$formId',
         data: {'deadLine': deadline.toIso8601String()},
       );
-      
-      print('📅 Response status: ${response.statusCode}');
-      print('📅 Response data: ${response.data}');
-      
+
       return ApiResponse.fromJson(response.data, response.statusCode!);
     } on DioException catch (e) {
-      print('❌ Deadline Error: ${e.response?.statusCode}');
-      print('❌ Error data: ${e.response?.data}');
-      print('❌ Error message: ${e.message}');
-      
+
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,

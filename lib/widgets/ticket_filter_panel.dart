@@ -43,7 +43,7 @@ class _TicketFilterPanelState extends State<TicketFilterPanel> {
         setState(() => _loadingProjects = false);
       }
     } catch (e) {
-      print('Error loading projects: $e');
+      
       setState(() => _loadingProjects = false);
     }
   }

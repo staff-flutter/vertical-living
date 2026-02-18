@@ -4,7 +4,6 @@ import 'package:vertical_living/models/staff assignement request.dart';
 
 import '../core/api_service_auth.dart';
 
-
 // List of valid stage names used for validation
 const List<String> VALID_STAGES = [
   'RequirementFormModel', 'SiteMeasurementModel', 'SampleDesignModel',
@@ -59,12 +58,23 @@ class StaffAssignmentService {
     }
   }
 
+  /// Removes the assigned staff for a specific project stage from local storage.
+  Future<void> removeStageAssignment({
+    required String projectId,
+    required String stageName,
+  }) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final key = 'staff_assignment_${projectId}_$stageName';
+      await prefs.remove(key);
+    } catch (e) {
+      // Handle error silently
+    }
+  }
+
   // IMPORTANT: You MUST change this URL to the actual host where your Flask API is running.
   // Use http://10.0.2.2:5000 for Android emulator.
   // Use http://127.0.0.1:5000 if running Flutter in a web browser, or your local IP for a physical device.
-
-
-
 
   /// Assigns a staff member to a specific project stage via a PUT request.
   ///
@@ -79,8 +89,6 @@ class StaffAssignmentService {
       throw Exception('Invalid stage name provided: $stageName');
     }
 
-
-
     final requestBody = StaffAssignmentRequest(
       projectid: projectId,
       staffid: staffId,
@@ -89,14 +97,11 @@ class StaffAssignmentService {
 
     try {
 
-      
       final response = await ApiService.dio.put(
         '/api/assignstafftostage/$projectId/$staffId/$stageName',
         data: requestBody.toJson(),
       );
 
-
-      
       if (response.statusCode! >= 200 && response.statusCode! < 300) {
         return StaffAssignmentResponse.fromJson(response.data);
       } else if (response.statusCode == 403) {

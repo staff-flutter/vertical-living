@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:vertical_living/views/project/sample_design_file_page.dart';
 import 'package:vertical_living/widgets/add_site_details_dialog.dart';
 import 'package:vertical_living/utils/responsive_helper.dart';
@@ -20,25 +21,26 @@ import 'package:vertical_living/widgets/site_measurements_display.dart';
 import 'package:vertical_living/services/core/api_service_auth.dart';
 import 'package:vertical_living/utils/stage_completion_helper.dart';
 import 'package:vertical_living/widgets/project_progress_bar.dart';
-import 'package:dio/dio.dart';
 import 'package:vertical_living/widgets/stage_timing_widget.dart';
 import 'package:vertical_living/services/project/requirement_form_service.dart';
 import 'package:vertical_living/services/site_measurement_service.dart';
-import 'package:vertical_living/services/stage/stage_reset_service.dart';
-import 'package:vertical_living/services/stage/stage_management_service.dart';
 import 'package:vertical_living/utils/reset_helper.dart';
+import 'package:vertical_living/utils/error_helper.dart';
 import 'package:vertical_living/widgets/staff_assignment_widget.dart';
 import 'package:vertical_living/widgets/stage_completion_button.dart';
 import 'package:vertical_living/widgets/stage_error_box.dart';
 import 'package:vertical_living/widgets/reset_stage_button.dart';
 import 'package:vertical_living/widgets/stage_timings_widget.dart';
+import 'package:vertical_living/widgets/stage_guideline_widget.dart';
 
 import 'package:vertical_living/models/room_item.dart';
 import 'package:vertical_living/widgets/file_upload_widget.dart';
 import 'package:vertical_living/bloc/project_stage/project_stage_event.dart';
 import 'dart:io';
 import 'dart:async';
-
+import 'package:file_picker/file_picker.dart';
+import 'package:vertical_living/services/work/work_schedule_apis.dart';
+import 'package:vertical_living/widgets/image_gallery_viewer.dart';
 
 class SiteMeasurementPage extends StatefulWidget {
   final Project project;
@@ -60,7 +62,6 @@ class SiteMeasurementPage extends StatefulWidget {
 
 class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
 
-
   Map<String, dynamic>? _siteMeasurements;
   List<ProjectRoom> _rooms = [];
   List<UploadedFile> _commonFiles = [];
@@ -71,34 +72,15 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
   String? _assignedStaffName;
   Map<String, dynamic>? _stageInfo;
   bool _loadingStageInfo = true;
-  bool _submittingComplete = false;
 
   @override
   void initState() {
     super.initState();
     context.read<ProjectStageBloc>().add(LoadProjectStage(widget.project.id));
-    // Force fresh data load to bypass cache
-    _loadStageInfoFresh();
+    _loadStageInfo();
     _loadAllData();
   }
-  
-  Future<void> _loadStageInfoFresh() async {
-    setState(() => _loadingStageInfo = true);
-    try {
-      final response = await SiteMeasurementService.getSiteMeasurements(projectId: widget.project.id);
-      if (mounted && response.success && response.data != null) {
-        setState(() {
-          _stageInfo = response.data;
-          _loadingStageInfo = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _loadingStageInfo = false);
-      }
-    }
-  }
-  
+
   Future<void> _loadStageInfo() async {
     setState(() => _loadingStageInfo = true);
     try {
@@ -125,38 +107,45 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
     ]);
   }
 
+  Future<void> _openPdf(String url) async {
+    try {
+
+      final uri = Uri.parse(url);
+
+      if (await canLaunchUrl(uri)) {
+        final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+        if (launched) {
+          ToastHelper.showSuccess('PDF opened');
+        } else {
+          ToastHelper.showError('Failed to open PDF');
+        }
+      } else {
+        ToastHelper.showError('Cannot open PDF - no app available');
+      }
+    } catch (e) {
+
+      ToastHelper.showError('Failed to open PDF: ${e.toString()}');
+    }
+  }// =
   Future<void> _loadSiteMeasurement() async {
-    print('🔄 [LoadSiteMeasurement] Starting load...');
     try {
       final response = await SiteMeasurementService.getSiteMeasurements(projectId: widget.project.id);
-      print('📥 [LoadSiteMeasurement] API Response:');
-      print('📥 [LoadSiteMeasurement] Success: ${response.success}');
-      print('📥 [LoadSiteMeasurement] Data: ${response.data}');
-      print('📥 [LoadSiteMeasurement] Data Type: ${response.data.runtimeType}');
-      
+
       if (mounted) {
         setState(() {
-          if (response.success && response.data != null && response.data is Map) {
-            print('✅ [LoadSiteMeasurement] Setting _siteMeasurements');
+          if (response.success && response.data != null && response.data!.isNotEmpty) {
             _siteMeasurements = response.data;
-            
             // Get site measurement completion time if available
-            print('🕰️ [LoadSiteMeasurement] Processing completedAt...');
-            final completedAtStr = response.data!['completedAt']?.toString();
+            final completedAtStr = response.data!['completedAt'] as String?;
             _siteCompletedAt = completedAtStr != null ? DateTime.tryParse(completedAtStr) : null;
-            print('🕰️ [LoadSiteMeasurement] Completed at: $_siteCompletedAt');
-            
+
             // Load assigned staff information
-            print('👥 [LoadSiteMeasurement] Processing assignedTo...');
-            final assignedTo = response.data!['assignedTo'];
-            print('👥 [LoadSiteMeasurement] AssignedTo: $assignedTo (${assignedTo.runtimeType})');
-            if (assignedTo is Map<String, dynamic>) {
-              _assignedStaffId = assignedTo['_id']?.toString();
-              _assignedStaffName = assignedTo['staffName']?.toString();
-              print('👥 [LoadSiteMeasurement] Staff ID: $_assignedStaffId, Name: $_assignedStaffName');
+            final assignedTo = response.data!['assignedTo'] as Map<String, dynamic>?;
+            if (assignedTo != null) {
+              _assignedStaffId = assignedTo['_id'] as String?;
+              _assignedStaffName = assignedTo['staffName'] as String?;
             }
           } else {
-            print('⚠️ [LoadSiteMeasurement] No valid data, clearing state');
             _siteMeasurements = null;
             _siteCompletedAt = null;
             _assignedStaffId = null;
@@ -164,10 +153,7 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
           }
         });
       }
-    } catch (e, stackTrace) {
-      print('💥 [LoadSiteMeasurement] Exception:');
-      print('💥 [LoadSiteMeasurement] Error: $e');
-      print('💥 [LoadSiteMeasurement] Stack trace: $stackTrace');
+    } catch (e) {
       if (mounted) {
         setState(() {
           _siteMeasurements = null;
@@ -179,31 +165,27 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
 
   Future<void> _loadTimerData() async {
     try {
-      // Try to get timer data from site measurement itself, not client requirements
-      final response = await SiteMeasurementService.getSiteMeasurements(projectId: widget.project.id);
-      print('🔄 Site measurement timer response: ${response.data}');
-      
+      final response = await RequirementFormService.getRequirementForm(projectId: widget.project.id);
+
       if (mounted && response.success && response.data != null) {
         setState(() {
-          // Look for timer in site measurement data
           _siteTimer = response.data!['timer'] as Map<String, dynamic>?;
         });
-        print('✅ Updated _siteTimer from site measurement: $_siteTimer');
+
       }
     } catch (e) {
-      print('Site measurement timer loading failed: $e');
+
     }
   }
 
   Future<void> _loadRooms() async {
     try {
-      print('Loading rooms...');
-      
+
       // First try to get rooms from site measurement
       final siteResponse = await SiteMeasurementService.getSiteMeasurements(projectId: widget.project.id);
       List<ProjectRoom> rooms = [];
       String? formId;
-      
+
       if (siteResponse.success && siteResponse.data != null) {
         final roomsData = siteResponse.data!['rooms'];
         if (roomsData is List && roomsData.isNotEmpty) {
@@ -214,19 +196,18 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
                 rooms.add(room);
               }
             } catch (e) {
-              print('Error parsing room: $e');
+
             }
           }
         }
       }
-      
+
       // Always check requirement form for rooms to display
       final reqResponse = await RequirementFormService.getRequirementForm(projectId: widget.project.id);
       if (reqResponse.success && reqResponse.data != null) {
         final reqRooms = reqResponse.data!['rooms'] as List?;
         if (reqRooms != null && reqRooms.isNotEmpty) {
-          print('Found ${reqRooms.length} rooms in requirement form');
-          
+
           // If no rooms in site measurement, create them
           if (rooms.isEmpty) {
             for (var roomData in reqRooms) {
@@ -242,10 +223,10 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
                   );
                 }
               } catch (e) {
-                print('Error creating room: $e');
+
               }
             }
-            
+
             // Reload after creating rooms
             await Future.delayed(Duration(milliseconds: 1000));
             final retryResponse = await SiteMeasurementService.getSiteMeasurements(projectId: widget.project.id);
@@ -260,35 +241,35 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
                       rooms.add(room);
                     }
                   } catch (e) {
-                    print('Error parsing room: $e');
+
                   }
                 }
               }
             }
           } else {
             // Display existing rooms from site measurement
-            print('Using existing ${rooms.length} rooms from site measurement');
+
           }
         }
       }
-      
+
       // Get form ID from site measurement response
       if (siteResponse.success && siteResponse.data != null) {
         formId = siteResponse.data!['_id'] as String?;
       }
-      
+
       if (mounted) {
         setState(() {
           _rooms = rooms;
           _formId = formId;
         });
-        print('Loaded ${rooms.length} rooms');
+
         if (rooms.isEmpty) {
-          print('Still no rooms found. Response data structure: ${siteResponse.data}');
+
         }
       }
     } catch (e) {
-      print('Error loading rooms: $e');
+
     }
   }
 
@@ -297,22 +278,13 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
       final response = await SiteMeasurementService.getSiteMeasurements(
         projectId: widget.project.id,
       );
-      
+
       if (response.success && response.data != null) {
         final formData = response.data!;
-        final uploadsData = formData['uploads'];
-        final commonFiles = <UploadedFile>[];
-        if (uploadsData is List) {
-          for (var item in uploadsData) {
-            if (item is Map<String, dynamic>) {
-              try {
-                commonFiles.add(UploadedFile.fromMap(item));
-              } catch (e) {
-                print('Error parsing upload file: $e');
-              }
-            }
-          }
-        }
+        final commonFiles = ((formData['uploads'] as List?) ?? [])
+            .whereType<Map>()
+            .map((f) => UploadedFile.fromMap(Map<String, dynamic>.from(f)))
+            .toList();
         if (mounted) {
           setState(() => _commonFiles = commonFiles);
         }
@@ -330,104 +302,34 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
     ]);
   }
 
-
-  @override
-  Widget build(BuildContext context) {
-    final responsive = ResponsiveHelper(context);
-    
+  Widget _buildActionButtons(ResponsiveHelper responsive, bool canAccess) {
     return BlocBuilder<ProjectStageBloc, ProjectStageBlocState>(
       builder: (context, state) {
-        bool canAccess = true;
-        
+        bool isCompleted = false;
+        if (state is ProjectStageLoaded) {
+          isCompleted = state.stageState.siteMeasurementCompleted;
+        }
 
+        final completedAt = _stageInfo?['completedAt'] != null
+            ? DateTime.parse(_stageInfo!['completedAt'])
+            : null;
+        final isStageCompleted = completedAt != null;
 
-        return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 1,
-        leading: Padding(
-          padding: EdgeInsets.only(left: responsive.getSpacing(12)),
-          child: BackButtonWidget(
-            color: const Color(0xFF374151),
-            onPressed: () {
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => ClientRequirementPage(
-                    project: widget.project,
-                    organization: widget.organization,
-                    userRole: widget.userRole,
-
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-        actions: [
-          Builder(
-            builder: (context) => IconButton(
-              icon: Icon(Icons.menu, color: const Color(0xFF374151), size: responsive.getIconSize(24)),
-              onPressed: () => Scaffold.of(context).openDrawer(),
-            ),
-          ),
-        ],
-        title: Row(
+        return Column(
           children: [
-            Icon(Icons.straighten, color: const Color(0xFF2563EB), size: responsive.getIconSize(24)),
-            SizedBox(width: responsive.getSpacing(12)),
-            Text(
-              'Site Measurement',
-              style: TextStyle(
-                fontSize: responsive.getFontSize(18),
-                fontWeight: FontWeight.w700,
-                color: const Color(0xFF1F2937),
-              ),
-            ),
-          ],
-        ),
-      ),
-      drawer: ProjectDetailPageDrawer(
-        project: widget.project,
-        organization: widget.organization,
-        userRole: widget.userRole,
-      ),
-      body: Stack(
-        children: [
-          SafeArea(
-            child: SafeArea(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.all(responsive.getSpacing(16)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                // Action Buttons
-                BlocBuilder<ProjectStageBloc, ProjectStageBlocState>(
-                  builder: (context, stageState) {
-                    bool isCompleted = false;
-                    if (stageState is ProjectStageLoaded) {
-                      isCompleted = stageState.stageState.siteMeasurementCompleted;
-                    }
-                    
-                    // Use ONLY fresh API data for button state, ignore cached bloc state
-                    final timer = _stageInfo?['timer'] as Map<String, dynamic>?;
-                    final apiCompletedAt = timer?['completedAt'];
-                    final apiStatus = _stageInfo?['status'];
-                    final isStageCompleted = apiCompletedAt != null || apiStatus == 'completed';
-                    
-                    print('🔍 [SiteMeasurement] Button state debug:');
-                    print('🔍 [SiteMeasurement] isCompleted (from bloc - IGNORED): $isCompleted');
-                    print('🔍 [SiteMeasurement] apiCompletedAt: $apiCompletedAt');
-                    print('🔍 [SiteMeasurement] apiStatus: $apiStatus');
-                    print('🔍 [SiteMeasurement] isStageCompleted (API-only): $isStageCompleted');
-
-                    return SizedBox(
-                      width: double.infinity,
-                      height: responsive.getButtonHeight(),
-                      child: ElevatedButton(
-                        onPressed: _submittingComplete ? null : (isStageCompleted ? () {
-                          Navigator.pushReplacement(
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: responsive.getButtonHeight(),
+                    child: ElevatedButton.icon(
+                      onPressed: !canAccess
+                          ? null
+                          : _loadingStageInfo
+                          ? null
+                          : () async {
+                        if (isStageCompleted) {
+                          Navigator.push(
                             context,
                             MaterialPageRoute(
                               builder: (context) => SampleDesignFilesPage(
@@ -438,195 +340,256 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
                               ),
                             ),
                           );
-                        } : () async {
-                          if (_submittingComplete) return;
-                          setState(() => _submittingComplete = true);
-
-                          try {
-                            final response = await SiteMeasurementService.completeSiteMeasurement(projectId: widget.project.id);
-
-                            if (response.success) {
-                              context.read<ProjectStageBloc>().add(CompleteStage(widget.project.id, 2));
-
-                              await _loadStageInfo();
-                              ToastHelper.showSuccess('Site Measurement marked as complete');
-
-                              Navigator.pushReplacement(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => SampleDesignFilesPage(
-                                    project: widget.project,
-                                    organization: widget.organization,
-                                    userRole: widget.userRole,
-                                    siteMeasurementCompleted: true,
-                                    ),
-                                  ),
-                                );
-                              } else {
-                                ToastHelper.showError(response.message);
-                              }
-                            } catch (e) {
-                              ToastHelper.showError('Failed to complete site measurement: ${e.toString()}');
-                            } finally {
-                              setState(() => _submittingComplete = false);
-                            }
-                        }),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: _submittingComplete
-                              ? const Color(0xFFD1D5DB)
-                              : isStageCompleted
-                                  ? const Color(0xFF059669)
-                                  : const Color(0xFF10B981),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          elevation: 0,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              isStageCompleted ? Icons.check_circle : Icons.check_circle_outline,
-                              size: responsive.getIconSize(20),
-                            ),
-                            SizedBox(width: responsive.getSpacing(8)),
-                            Text(
-                              isStageCompleted
-                                  ? 'Completed ✓'
-                                  : 'Mark Complete',
-                              style: TextStyle(
-                                fontSize: responsive.getFontSize(16),
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white,
+                        } else {
+                          final response = await SiteMeasurementService.completeSiteMeasurement(projectId: widget.project.id);
+                          if (response.success) {
+                            context.read<ProjectStageBloc>().add(CompleteStage(widget.project.id, 2));
+                            await _loadStageInfo();
+                            ToastHelper.showSuccess('Site Measurement marked as complete');
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => SampleDesignFilesPage(
+                                  project: widget.project,
+                                  organization: widget.organization,
+                                  userRole: widget.userRole,
+                                  siteMeasurementCompleted: true,
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
+                            );
+                          } else {
+                            ToastHelper.showError(response.message);
+                          }
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: isStageCompleted
+                            ? const Color(0xFF059669)
+                            : !canAccess
+                            ? const Color(0xFFD1D5DB)
+                            : const Color(0xFF10B981),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
                       ),
-                    );
-                  },
-                ),
-                SizedBox(height: responsive.getSpacing(12)),
-                ResetStageButton(
-                  canAccess: canAccess,
-                  onPressed: () async {
-                    final success = await ResetHelper.resetWithConfirmation(
-                      context,
-                      widget.project.id,
-                      2,
-                      'Site Measurement',
-                    );
-                    
-                    if (success) {
-                      context.read<ProjectStageBloc>().add(ResetStage(widget.project.id, 2));
-                      setState(() {
-                        _siteMeasurements = null;
-                        _commonFiles = [];
-                        _rooms = [];
-                      });
-                      await _loadAllData();
-                    }
-                  },
-                ),
-                SizedBox(height: responsive.getSpacing(12)),
-                SizedBox(
-                  width: double.infinity,
-                  height: responsive.getButtonHeight(),
-                  child: ElevatedButton.icon(
-                    onPressed: !canAccess ? null : () => ToastHelper.showSuccess('Shared'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: !canAccess ? const Color(0xFFD1D5DB) : const Color(0xFF10B981),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      elevation: 0,
-                    ),
-                    icon: Icon(Icons.share, size: responsive.getIconSize(20)),
-                    label: Text(
-                      'Share Doc',
-                      style: TextStyle(fontSize: responsive.getFontSize(16), fontWeight: FontWeight.w600, color: Colors.white),
+                      icon: _loadingStageInfo
+                          ? SizedBox(
+                        width: responsive.getIconSize(18),
+                        height: responsive.getIconSize(18),
+                        child: const CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                          : Icon(
+                        isStageCompleted ? Icons.check_circle : Icons.check_circle_outline,
+                        size: responsive.getIconSize(20),
+                      ),
+                      label: Text(
+                        _loadingStageInfo
+                            ? 'Loading...'
+                            : isStageCompleted
+                            ? 'Completed'
+                            : 'Mark Complete',
+                        style: TextStyle(fontSize: responsive.getFontSize(14), fontWeight: FontWeight.w600, color: Colors.white),
+                      ),
                     ),
                   ),
                 ),
-                SizedBox(height: responsive.getSpacing(16)),
-
-                // Error State
-                if (!canAccess)
-                  _buildErrorBox(responsive, 'Previous stages not completed', 'Please complete prerequisites and client requirements first')
-                else
-                  Column(
-                    children: [
-
-                      StageTimingsWidget(
-                        responsive: responsive,
-                        timer: _siteTimer,
-                        stageInfo: _stageInfo,
-                        formId: _formId,
-                        onDeadlineEdit: _editDeadline,
+                SizedBox(width: responsive.getSpacing(12)),
+                Expanded(
+                  child: SizedBox(
+                    height: responsive.getButtonHeight(),
+                    child: ElevatedButton.icon(
+                      onPressed: canAccess ? () async {
+                        final success = await ResetHelper.resetWithConfirmation(
+                          context,
+                          widget.project.id,
+                          2,
+                          'Site Measurement',
+                        );
+                        if (success) {
+                          context.read<ProjectStageBloc>().add(ResetStage(widget.project.id, 2));
+                          setState(() {
+                            _siteMeasurements = null;
+                            _commonFiles = [];
+                            _rooms = [];
+                          });
+                          await _loadAllData();
+                        }
+                      } : null,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: canAccess ? const Color(0xFFDC2626) : const Color(0xFFD1D5DB),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
                       ),
-                      SizedBox(height: responsive.getSpacing(16)),
-                      _buildStaffMember(responsive),
-                      SizedBox(height: responsive.getSpacing(16)),
-
-                      FileUploadWidget(
-                        key: const ValueKey('site_measurement_files'),
-                        projectId: widget.project.id,
-                        formId: _formId,
-                        sectionName: 'site_measurement',
-                        initialFiles: _commonFiles,
-                        onFilesUpdated: (files) {
-                          setState(() => _commonFiles = files);
-                        },
-                        title: 'Site Measurement Files',
-                      ),
-                      SizedBox(height: responsive.getSpacing(20)),
-
-                      // Site Details Section
-                      Container(
-                        key: ValueKey('site_details_${_siteMeasurements?.hashCode ?? 'null'}'),
-                        child: _buildSiteDetailsSection(responsive),
-                      ),
-                      SizedBox(height: responsive.getSpacing(20)),
-
-                      // Room Measurements Section
-                      _buildRoomMeasurementsSection(responsive),
-                      SizedBox(height: responsive.getSpacing(40)),
-                    ],
+                      icon: Icon(Icons.restart_alt, size: responsive.getIconSize(20)),
+                      label: Text('Reset Stage', style: TextStyle(fontSize: responsive.getFontSize(14), fontWeight: FontWeight.w600, color: Colors.white)),
+                    ),
                   ),
+                ),
+              ],
+            ),
+            SizedBox(height: responsive.getSpacing(12)),
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: responsive.getButtonHeight(),
+                    child: ElevatedButton.icon(
+                      onPressed: canAccess ? () => ToastHelper.showSuccess('Will Update Soon...') : null,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: canAccess ? const Color(0xFF10B981) : const Color(0xFFD1D5DB),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
+                      ),
+                      icon: Icon(Icons.share, size: responsive.getIconSize(20)),
+                      label: Text('Share Doc', style: TextStyle(fontSize: responsive.getFontSize(14), fontWeight: FontWeight.w600, color: Colors.white)),
+                    ),
+                  ),
+                ),
+                SizedBox(width: responsive.getSpacing(12)),
+                Expanded(
+                  child: SizedBox(
+                    height: responsive.getButtonHeight(),
+                    child: ElevatedButton.icon(
+                      onPressed: canAccess ? () => _showGuidelinesDialog() : null,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: canAccess ? const Color(0xFF7C3AED) : const Color(0xFFD1D5DB),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
+                      ),
+                      icon: Icon(Icons.help_outline, size: responsive.getIconSize(20)),
+                      label: Text('Guidelines', style: TextStyle(fontSize: responsive.getFontSize(14), fontWeight: FontWeight.w600, color: Colors.white)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final responsive = ResponsiveHelper(context);
+
+    return BlocBuilder<ProjectStageBloc, ProjectStageBlocState>(
+      builder: (context, state) {
+        bool canAccess = true;
+
+        return Scaffold(
+          backgroundColor: const Color(0xFFF5F7FA),
+          appBar: AppBar(
+            backgroundColor: Colors.white,
+            elevation: 1,
+            leading: Padding(
+              padding: EdgeInsets.only(left: responsive.getSpacing(12)),
+              child: BackButtonWidget(
+                color: const Color(0xFF374151),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => ClientRequirementPage(
+                        project: widget.project,
+                        organization: widget.organization,
+                        userRole: widget.userRole,
+
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            actions: [
+              Builder(
+                builder: (context) => IconButton(
+                  icon: Icon(Icons.menu, color: const Color(0xFF374151), size: responsive.getIconSize(24)),
+                  onPressed: () => Scaffold.of(context).openDrawer(),
+                ),
+              ),
+            ],
+            title: Row(
+              children: [
+                Icon(Icons.straighten, color: const Color(0xFF2563EB), size: responsive.getIconSize(24)),
+                SizedBox(width: responsive.getSpacing(12)),
+                Text(
+                  'Site Measurement',
+                  style: TextStyle(
+                    fontSize: responsive.getFontSize(18),
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF1F2937),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          drawer: ProjectDetailPageDrawer(
+            project: widget.project,
+            organization: widget.organization,
+            userRole: widget.userRole,
+          ),
+          body: SafeArea(
+            child: RefreshIndicator(
+              onRefresh: _loadAllData,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.all(responsive.getSpacing(16)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildActionButtons(responsive, canAccess),
+                    SizedBox(height: responsive.getSpacing(16)),
+
+                    // Error State
+                    if (!canAccess)
+                      _buildErrorBox(responsive, 'Previous stages not completed', 'Please complete prerequisites and client requirements first')
+                    else
+                      Column(
+                        children: [
+
+                          StageTimingsWidget(
+                            responsive: responsive,
+                            timer: _siteTimer,
+                            stageInfo: _stageInfo,
+                            formId: _formId,
+                            onDeadlineEdit: _editDeadline,
+                          ),
+                          SizedBox(height: responsive.getSpacing(16)),
+                          _buildStaffMember(responsive),
+                          SizedBox(height: responsive.getSpacing(16)),
+
+                          FileUploadWidget(
+                            key: const ValueKey('site_measurement_files'),
+                            projectId: widget.project.id,
+                            formId: _formId,
+                            sectionName: 'site_measurement',
+                            initialFiles: _commonFiles,
+                            onFilesUpdated: (files) {
+                              setState(() => _commonFiles = files);
+                            },
+                            onPdfTap: (url,fileName)=>_openPdf(url),
+                            title: 'Site Measurement Files',
+                          ),
+                          SizedBox(height: responsive.getSpacing(20)),
+
+                          // Site Details Section
+                          Container(
+                            key: ValueKey('site_details_${_siteMeasurements?.hashCode ?? 'null'}'),
+                            child: _buildSiteDetailsSection(responsive),
+                          ),
+                          SizedBox(height: responsive.getSpacing(20)),
+
+                          // Room Measurements Section
+                          _buildRoomMeasurementsSection(responsive),
+                          SizedBox(height: responsive.getSpacing(40)),
+                        ],
+                      ),
                   ],
                 ),
               ),
             ),
           ),
-          if (_submittingComplete)
-            Container(
-              color: Colors.black.withOpacity(0.5),
-              child: Center(
-                child: Container(
-                  padding: EdgeInsets.all(responsive.getSpacing(24)),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      CircularProgressIndicator(
-                        color: const Color(0xFF10B981),
-                      ),
-                      SizedBox(height: responsive.getSpacing(16)),
-                      Text(
-                        'Marking as Complete...',
-                        style: TextStyle(
-                          fontSize: responsive.getFontSize(16),
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF1F2937),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
+        );
       },
     );
   }
@@ -658,7 +621,6 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
     );
   }
 
-
   Widget _buildStaffMember(ResponsiveHelper responsive) {
     return StaffAssignmentWidget(
       project: widget.project,
@@ -675,14 +637,6 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
       },
     );
   }
-
-
-
-
-
-
-
-
 
   Widget _buildSiteDetailsSection(ResponsiveHelper responsive) {
     void _editSiteDetailsDialog() {
@@ -796,37 +750,18 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
   }
 
   void _openAddSiteDetailsDialog() {
-    print('📝 [SiteMeasurement] Opening Add Site Details Dialog');
-    print('📝 [SiteMeasurement] Project ID: ${widget.project.id}');
-    print('📝 [SiteMeasurement] Current _siteMeasurements: $_siteMeasurements');
-    
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AddSiteDetailsDialog(
         projectId: widget.project.id,
         onSaved: (siteMeasurements) {
-          print('💾 [SiteMeasurement] onSaved callback triggered');
-          print('💾 [SiteMeasurement] Received data: $siteMeasurements');
-          print('💾 [SiteMeasurement] Data type: ${siteMeasurements.runtimeType}');
-          
-          try {
-            setState(() => _siteMeasurements = siteMeasurements);
-            print('✅ [SiteMeasurement] State updated successfully');
-            ToastHelper.showSuccess('Site details saved!');
-          } catch (e, stackTrace) {
-            print('💥 [SiteMeasurement] Error in onSaved callback:');
-            print('💥 [SiteMeasurement] Error: $e');
-            print('💥 [SiteMeasurement] Stack trace: $stackTrace');
-            ToastHelper.showError('Error updating UI: ${e.toString()}');
-          }
+          setState(() => _siteMeasurements = siteMeasurements);
+          ToastHelper.showSuccess('Site details saved!');
         },
       ),
     );
   }
-
-
-
 
   Widget _buildRoomMeasurementsSection(ResponsiveHelper responsive) {
     return Container(
@@ -959,7 +894,7 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
 
   Widget _buildRoomImagesSection(ProjectRoom room, ResponsiveHelper responsive) {
     final images = room.files.where((f) => f.fileType.toLowerCase().contains('image')).toList();
-    
+
     return Container(
       padding: EdgeInsets.all(responsive.getSpacing(12)),
       decoration: BoxDecoration(
@@ -1121,14 +1056,15 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
     );
   }
 
-
-
   void _addRoomDimensions(ProjectRoom room) {
     // Show dialog to add room dimensions
     ToastHelper.showInfo('Room dimensions feature coming soon');
   }
 
   Widget _buildRoomFileUpload(ProjectRoom room, ResponsiveHelper responsive) {
+    final imageFiles = room.files.where((f) => f.fileType.toLowerCase().contains('image')).toList();
+    final imageUrls = imageFiles.map((file) => file.fileUrl).toList();
+
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -1143,18 +1079,51 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
             children: [
               Icon(Icons.upload_file, color: const Color(0xFF2563EB), size: responsive.getIconSize(20)),
               SizedBox(width: responsive.getSpacing(8)),
-              Text(
-                '${room.roomName} Files (${room.files.length})',
-                style: TextStyle(
-                  fontSize: responsive.getFontSize(14),
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFF1F2937),
+              Expanded(
+                child: Text(
+                  '${room.roomName} Files (${room.files.length})',
+                  style: TextStyle(
+                    fontSize: responsive.getFontSize(14),
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF1F2937),
+                  ),
                 ),
               ),
-
+              IconButton(
+                onPressed: () => _uploadRoomImage(room.id),
+                icon: const Icon(Icons.add_photo_alternate),
+                tooltip: 'Upload Images',
+              ),
             ],
           ),
           SizedBox(height: responsive.getSpacing(8)),
+          if (imageUrls.isNotEmpty) ...[
+            Text(
+              'Images (${imageUrls.length})',
+              style: TextStyle(
+                fontSize: responsive.getFontSize(12),
+                fontWeight: FontWeight.w500,
+                color: const Color(0xFF6B7280),
+              ),
+            ),
+            SizedBox(height: responsive.getSpacing(8)),
+            SizedBox(
+              height: 100,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: imageUrls.length,
+                itemBuilder: (context, index) {
+                  return _ImageTile(
+                    imageUrl: imageUrls[index],
+                    onTap: () => _viewImages(imageUrls, index),
+                    onDownload: () => _downloadImage(imageUrls[index]),
+                    onDelete: () => _deleteRoomFile(room, imageFiles[index]),
+                  );
+                },
+              ),
+            ),
+            SizedBox(height: responsive.getSpacing(8)),
+          ],
           if (room.files.isEmpty)
             Text(
               'No files available',
@@ -1163,31 +1132,45 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
                 color: const Color(0xFF9CA3AF),
               ),
             )
-          else
-            ...room.files.map((file) => Container(
-              margin: EdgeInsets.only(bottom: responsive.getSpacing(4)),
-              padding: EdgeInsets.all(responsive.getSpacing(8)),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF9FAFB),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.attach_file, size: responsive.getIconSize(16)),
-                  SizedBox(width: responsive.getSpacing(8)),
-                  Expanded(
-                    child: Text(
-                      file.fileName,
-                      style: TextStyle(
-                        fontSize: responsive.getFontSize(12),
-                        color: const Color(0xFF1F2937),
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
+          else if (room.files.length > imageFiles.length)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Other Files (${room.files.length - imageFiles.length})',
+                  style: TextStyle(
+                    fontSize: responsive.getFontSize(12),
+                    fontWeight: FontWeight.w500,
+                    color: const Color(0xFF6B7280),
                   ),
-                ],
-              ),
-            )).toList(),
+                ),
+                SizedBox(height: responsive.getSpacing(4)),
+                ...room.files.where((f) => !f.fileType.toLowerCase().contains('image')).map((file) => Container(
+                  margin: EdgeInsets.only(bottom: responsive.getSpacing(4)),
+                  padding: EdgeInsets.all(responsive.getSpacing(8)),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF9FAFB),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.attach_file, size: responsive.getIconSize(16)),
+                      SizedBox(width: responsive.getSpacing(8)),
+                      Expanded(
+                        child: Text(
+                          file.fileName,
+                          style: TextStyle(
+                            fontSize: responsive.getFontSize(12),
+                            color: const Color(0xFF1F2937),
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                )).toList(),
+              ],
+            ),
         ],
       ),
     );
@@ -1200,72 +1183,189 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
         roomId: room.id,
         uploadId: file.id,
       );
-      
+
       if (response.success) {
-        await _loadRooms();
+        await _loadAllData();
         ToastHelper.showSuccess('File deleted successfully');
       } else {
         ToastHelper.showError(response.message);
       }
     } catch (e) {
-      ToastHelper.showError('Error deleting file: ${e.toString()}');
+      ToastHelper.showError('Failed to delete file');
     }
   }
 
   void _showAddRoomDialog() {
-    final nameController = TextEditingController();
+    String? selectedRoomType;
+    final List<String> roomTypes = [
+      'Living Room',
+      'Bedroom',
+      'Kitchen',
+      'Dining Room',
+      'Balcony',
+      'Foyer Area',
+      'Terrace',
+      'Study Room',
+      'Car Parking',
+      'Garden',
+      'Storage Room',
+      'Entertainment Room',
+      'Home Gym',
+    ];
     final lengthController = TextEditingController();
     final breadthController = TextEditingController();
     final heightController = TextEditingController();
+    List<File> selectedImages = [];
+    bool isCreating = false;
 
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Add Room'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameController,
-              decoration: const InputDecoration(labelText: 'Room Name'),
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: const Text('Add Room'),
+          content: SizedBox(
+            width: 400,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  value: selectedRoomType,
+                  decoration: const InputDecoration(
+                    labelText: 'Select Room Type',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: roomTypes.map((type) => DropdownMenuItem(
+                    value: type,
+                    child: Text(type),
+                  )).toList(),
+                  onChanged: (value) {
+                    setState(() => selectedRoomType = value);
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: lengthController,
+                  decoration: const InputDecoration(labelText: 'Length (ft)'),
+                  keyboardType: TextInputType.number,
+                ),
+                TextField(
+                  controller: breadthController,
+                  decoration: const InputDecoration(labelText: 'Breadth (ft)'),
+                  keyboardType: TextInputType.number,
+                ),
+                TextField(
+                  controller: heightController,
+                  decoration: const InputDecoration(labelText: 'Height (ft)'),
+                  keyboardType: TextInputType.number,
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    ElevatedButton.icon(
+                      onPressed: () async {
+                        final result = await FilePicker.platform.pickFiles(
+                          type: FileType.image,
+                          allowMultiple: true,
+                        );
+                        if (result != null) {
+                          setState(() {
+                            selectedImages.addAll(
+                              result.paths.map((path) => File(path!)).toList(),
+                            );
+                          });
+                        }
+                      },
+                      icon: const Icon(Icons.add_photo_alternate),
+                      label: const Text('Add Images'),
+                    ),
+                    const SizedBox(width: 8),
+                    Text('${selectedImages.length} selected'),
+                  ],
+                ),
+                if (selectedImages.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 80,
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: selectedImages.length,
+                      itemBuilder: (context, index) {
+                        return Container(
+                          margin: const EdgeInsets.only(right: 8),
+                          child: Stack(
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: Image.file(
+                                  selectedImages[index],
+                                  width: 80,
+                                  height: 80,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                              Positioned(
+                                top: 4,
+                                right: 4,
+                                child: GestureDetector(
+                                  onTap: () {
+                                    setState(() {
+                                      selectedImages.removeAt(index);
+                                    });
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.all(2),
+                                    decoration: const BoxDecoration(
+                                      color: Colors.red,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(
+                                      Icons.close,
+                                      color: Colors.white,
+                                      size: 16,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ],
             ),
-            TextField(
-              controller: lengthController,
-              decoration: const InputDecoration(labelText: 'Length (ft)'),
-              keyboardType: TextInputType.number,
-            ),
-            TextField(
-              controller: breadthController,
-              decoration: const InputDecoration(labelText: 'Breadth (ft)'),
-              keyboardType: TextInputType.number,
-            ),
-            TextField(
-              controller: heightController,
-              decoration: const InputDecoration(labelText: 'Height (ft)'),
-              keyboardType: TextInputType.number,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
           ),
-          ElevatedButton(
-            onPressed: () async {
-              if (nameController.text.isNotEmpty) {
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: isCreating || selectedRoomType == null ? null : () async {
+                setState(() => isCreating = true);
                 Navigator.pop(ctx);
-                await _createRoom(
-                  nameController.text,
+                await _createRoomWithImages(
+                  selectedRoomType!,
                   double.tryParse(lengthController.text) ?? 0,
                   double.tryParse(breadthController.text) ?? 0,
                   double.tryParse(heightController.text) ?? 0,
+                  selectedImages,
                 );
-              }
-            },
-            child: const Text('Add'),
-          ),
-        ],
+              },
+              child: isCreating
+                  ? const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                ),
+              )
+                  : const Text('Add'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1329,7 +1429,7 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
     );
   }
 
-  Future<void> _createRoom(String name, double length, double breadth, double height) async {
+  Future<void> _createRoomWithImages(String name, double length, double breadth, double height, List<File> images) async {
     try {
       final response = await SiteMeasurementService.createRoom(
         projectId: widget.project.id,
@@ -1341,12 +1441,32 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
 
       if (response.success) {
         await _loadAllData();
+
+        // Find the newly created room and upload images
+        if (images.isNotEmpty) {
+          final newRoom = _rooms.firstWhere(
+                (room) => room.roomName == name,
+            orElse: () => _rooms.last,
+          );
+
+          for (final image in images) {
+            await SiteMeasurementService.uploadRoomFiles(
+              projectId: widget.project.id,
+              roomId: newRoom.id,
+              files: [image],
+            );
+          }
+          await _loadAllData();
+        }
+
         ToastHelper.showSuccess('Room created successfully');
       } else {
-        ToastHelper.showError(response.message);
+        final userFriendlyError = ErrorHelper.getSiteMeasurementError(response.message, response.statusCode);
+        ToastHelper.showError(userFriendlyError);
       }
     } catch (e) {
-      ToastHelper.showError('Error creating room: ${e.toString()}');
+      final userFriendlyError = ErrorHelper.getSiteMeasurementError(e.toString(), null);
+      ToastHelper.showError(userFriendlyError);
     }
   }
 
@@ -1365,15 +1485,12 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
         await _loadAllData();
         ToastHelper.showSuccess('Room updated successfully');
       } else {
-        ToastHelper.showError(response.message);
+        final userFriendlyError = ErrorHelper.getSiteMeasurementError(response.message, response.statusCode);
+        ToastHelper.showError(userFriendlyError);
       }
     } catch (e) {
-      final errorMessage = e is DioException 
-          ? ApiService.getDetailedErrorMessage(e)
-          : (e.toString().contains('Exception: ') 
-              ? e.toString().replaceFirst('Exception: ', '') 
-              : 'Error updating room. Please try again.');
-      ToastHelper.showError(errorMessage);
+      final userFriendlyError = ErrorHelper.getSiteMeasurementError(e.toString(), null);
+      ToastHelper.showError(userFriendlyError);
     }
   }
 
@@ -1392,32 +1509,24 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
             onPressed: () async {
               Navigator.pop(ctx);
               try {
-                print('Starting delete for room: ${room.id} - ${room.roomName}');
-                print('Current rooms count: ${_rooms.length}');
-                
+
                 final response = await SiteMeasurementService.deleteRoom(
                   projectId: widget.project.id,
                   roomId: room.id,
                 );
 
-                print('Delete response success: ${response.success}');
-                print('Delete response data: ${response.data}');
-
                 if (response.success) {
                   await _loadAllData();
                   ToastHelper.showSuccess('Room deleted successfully');
                 } else {
-                  print('Delete failed: ${response.message}');
-                  ToastHelper.showError('Failed to delete room: ${response.message}');
+
+                  final userFriendlyError = ErrorHelper.getSiteMeasurementError(response.message, response.statusCode);
+                  ToastHelper.showError(userFriendlyError);
                 }
               } catch (e) {
-                print('Delete room exception: $e');
-                final errorMessage = e is DioException 
-                    ? ApiService.getDetailedErrorMessage(e)
-                    : (e.toString().contains('Exception: ') 
-                        ? e.toString().replaceFirst('Exception: ', '') 
-                        : 'Error deleting room. Please try again.');
-                ToastHelper.showError(errorMessage);
+
+                final userFriendlyError = ErrorHelper.getSiteMeasurementError(e.toString(), null);
+                ToastHelper.showError(userFriendlyError);
               }
             },
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
@@ -1427,8 +1536,6 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
       ),
     );
   }
-
-
 
   void _showImageCategoryDialog(ProjectRoom room, UploadedFile file) {
     final categoryController = TextEditingController(text: file.fileName.split('.').first);
@@ -1483,29 +1590,113 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
         await _loadRooms();
         ToastHelper.showSuccess('Image category updated successfully');
       } else {
-        ToastHelper.showError(response.message);
+        final userFriendlyError = ErrorHelper.getSiteMeasurementError(response.message, response.statusCode);
+        ToastHelper.showError(userFriendlyError);
       }
     } catch (e) {
-      ToastHelper.showError('Error updating category: ${e.toString()}');
+      final userFriendlyError = ErrorHelper.getSiteMeasurementError(e.toString(), null);
+      ToastHelper.showError(userFriendlyError);
     }
   }
 
+  Future<void> _uploadRoomImage(String roomId) async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.image,
+      allowMultiple: true,
+    );
+
+    if (result != null) {
+      for (final path in result.paths) {
+        if (path != null) {
+          final file = File(path);
+          final response = await SiteMeasurementService.uploadRoomFiles(
+            projectId: widget.project.id,
+            roomId: roomId,
+            files: [file],
+          );
+
+          if (response.success) {
+            ToastHelper.showSuccess('Image uploaded successfully');
+          } else {
+            ToastHelper.showError('Failed to upload image: ${response.message}');
+          }
+        }
+      }
+      await _loadAllData();
+    }
+  }
+
+  Future<void> _downloadImage(String imageUrl) async {
+    try {
+      final uri = Uri.parse(imageUrl);
+      final key = uri.path.startsWith('/') ? uri.path.substring(1) : uri.path;
+
+      final response = await WorkScheduleService.getDownloadUrl(key);
+
+      if (response.success) {
+        final downloadUrl = response.data?['url'];
+        if (downloadUrl != null) {
+          ToastHelper.showSuccess('Download started');
+        } else {
+          ToastHelper.showError('No download URL available');
+        }
+      } else {
+        ToastHelper.showError(response.message);
+      }
+    } catch (e) {
+      ToastHelper.showError('Download failed');
+    }
+  }
+
+  void _viewImages(List<String> imageUrls, int initialIndex) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ImageGalleryViewer(
+          imageUrls: imageUrls,
+          initialIndex: initialIndex,
+        ),
+      ),
+    );
+  }
+
+  void _showGuidelinesDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Stage Guidelines'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: StageGuidelineWidget(
+            organizationId: widget.organization.id,
+            stageName: 'sitemeasurement',
+            onGuidelinesUpdated: () {
+              // No need to reload requirement form for guidelines
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _editDeadline() async {
-    print('🔍 Debug deadline edit:');
-    print('  _formId: $_formId');
-    print('  _siteMeasurements: $_siteMeasurements');
-    
+
     // Use the site measurement _id from the response as formId
     final stageId = _formId ?? _siteMeasurements?['_id'];
-    print('  Final stageId: $stageId');
-    
+
     if (stageId == null) {
-      ToastHelper.showError('Site measurement ID not available. Please refresh the page.');
+      ToastHelper.showError('Site measurement ID not available. Please refresh the page and try again.');
       return;
     }
 
-    final currentDeadline = _siteTimer != null && _siteTimer!['deadLine'] != null 
-        ? DateTime.parse(_siteTimer!['deadLine']) 
+    final currentDeadline = _siteTimer != null && _siteTimer!['deadLine'] != null
+        ? DateTime.parse(_siteTimer!['deadLine'])
         : DateTime.now().add(const Duration(days: 15));
 
     final now = DateTime.now();
@@ -1567,11 +1758,7 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
             onPressed: () async {
               Navigator.pop(ctx);
               try {
-                print('📅 Making API call with:');
-                print('  Project ID: ${widget.project.id}');
-                print('  Stage ID: $stageId');
-                print('  New Deadline: $selectedDateTime');
-                
+
                 final response = await SiteMeasurementService.updateSiteMeasurementDeadline(
                   projectId: widget.project.id,
                   formId: stageId,
@@ -1580,21 +1767,147 @@ class _SiteMeasurementPageState extends State<SiteMeasurementPage> {
 
                 if (response.success) {
                   ToastHelper.showSuccess('Deadline updated successfully');
-                  // Add small delay to ensure backend is updated
-                  await Future.delayed(Duration(milliseconds: 500));
+                  // Reload both stage info and timer data
+                  await _loadStageInfo();
                   await _loadTimerData();
-                  // Force UI rebuild
-                  setState(() {});
                 } else {
-                  ToastHelper.showError(response.message);
+                  final userFriendlyError = ErrorHelper.getSiteMeasurementError(response.message, null);
+                  ToastHelper.showError(userFriendlyError);
                 }
               } catch (e) {
-                ToastHelper.showError('Failed to update deadline');
+                final userFriendlyError = ErrorHelper.getSiteMeasurementError(e.toString(), null);
+                ToastHelper.showError(userFriendlyError);
               }
             },
             child: const Text('Update Deadline'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ImageTile extends StatefulWidget {
+  final String imageUrl;
+  final VoidCallback onTap;
+  final VoidCallback onDownload;
+  final VoidCallback onDelete;
+
+  const _ImageTile({
+    required this.imageUrl,
+    required this.onTap,
+    required this.onDownload,
+    required this.onDelete,
+  });
+
+  @override
+  State<_ImageTile> createState() => _ImageTileState();
+}
+
+class _ImageTileState extends State<_ImageTile> {
+  bool _isHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(right: 8),
+      child: MouseRegion(
+        onEnter: (_) {
+
+          setState(() => _isHovered = true);
+        },
+        onExit: (_) {
+
+          setState(() => _isHovered = false);
+        },
+        child: Stack(
+          children: [
+            GestureDetector(
+              onTap: widget.onTap,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.network(
+                  widget.imageUrl,
+                  width: 100,
+                  height: 100,
+                  fit: BoxFit.cover,
+                  loadingBuilder: (context, child, loadingProgress) {
+                    if (loadingProgress == null) return child;
+                    return Container(
+                      width: 100,
+                      height: 100,
+                      color: Colors.grey[200],
+                      child: const Center(
+                        child: CircularProgressIndicator(),
+                      ),
+                    );
+                  },
+                  errorBuilder: (context, error, stackTrace) {
+                    return Container(
+                      width: 100,
+                      height: 100,
+                      color: Colors.grey[200],
+                      child: const Icon(Icons.error),
+                    );
+                  },
+                ),
+              ),
+            ),
+            // Always show buttons for testing - remove this later
+            Positioned(
+              top: 4,
+              right: 4,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: _isHovered ? Colors.black.withOpacity(0.7) : Colors.black.withOpacity(0.3),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    GestureDetector(
+                      onTap: () {
+
+                        widget.onDownload();
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: Colors.blue.withOpacity(0.9),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: const Icon(
+                          Icons.download,
+                          color: Colors.white,
+                          size: 16,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    GestureDetector(
+                      onTap: () {
+
+                        widget.onDelete();
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: Colors.red.withOpacity(0.9),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: const Icon(
+                          Icons.delete,
+                          color: Colors.white,
+                          size: 16,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

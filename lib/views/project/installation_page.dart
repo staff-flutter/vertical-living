@@ -13,8 +13,13 @@ import 'package:vertical_living/bloc/project_stage/project_stage_event.dart';
 import 'package:vertical_living/services/installation_apis.dart';
 import 'package:vertical_living/utils/toast_helper.dart';
 import 'package:vertical_living/utils/stage_completion_helper.dart';
+import 'package:vertical_living/views/project/material_check.dart';
 import 'package:vertical_living/widgets/project_detail_page_drawer.dart';
 import 'package:vertical_living/widgets/image_gallery_viewer.dart';
+import 'package:vertical_living/widgets/staff_assignment_widget.dart';
+import 'package:vertical_living/widgets/stage_guideline_widget.dart';
+import 'package:vertical_living/services/staff/staff assignment service.dart';
+import '../../bloc/project_stage/project_stage_state.dart';
 import 'Quality_check_page.dart';
 
 class InstallationPage extends StatefulWidget {
@@ -38,14 +43,33 @@ class _InstallationPageState extends State<InstallationPage> {
   bool loading = true;
   bool updating = false;
   String? error;
+  String? _assignedStaffId;
+  String? _assignedStaffName;
 
   @override
   void initState() {
     super.initState();
     _loadDetails();
+    _loadAssignedStaff();
   }
 
-
+  Future<void> _loadAssignedStaff() async {
+    try {
+      final service = StaffAssignmentService();
+      final assignment = await service.getStageAssignment(
+        projectId: widget.project.id,
+        stageName: 'InstallationModel',
+      );
+      if (assignment != null && mounted) {
+        setState(() {
+          _assignedStaffId = assignment['staffId'];
+          _assignedStaffName = assignment['staffName'];
+        });
+      }
+    } catch (e) {
+      // Handle error silently
+    }
+  }
 
   bool _hasAccess() {
     return widget.userRole == UserRole.owner ||
@@ -53,11 +77,8 @@ class _InstallationPageState extends State<InstallationPage> {
         widget.userRole == UserRole.staff;
   }
 
-
-
-
   Future<void> _loadDetails() async {
-    print('[InstallationPage] Loading details for project: ${widget.project.id}');
+    
     setState(() => {
       loading = true,
       error = null,
@@ -67,14 +88,14 @@ class _InstallationPageState extends State<InstallationPage> {
       if (response.success && response.data != null) {
         details = response.data;
         error = null;
-        print('[InstallationPage] Details loaded successfully: $details');
+        
       } else {
         details = null;
         error = response.message;
-        print('[InstallationPage] API Error: ${response.message}');
+        
       }
     } catch (e) {
-      print('[InstallationPage] Exception: $e');
+      
       details = null;
       error = e.toString();
     }
@@ -90,7 +111,7 @@ class _InstallationPageState extends State<InstallationPage> {
       context.read<ProjectStageBloc>().add(CompleteStage(widget.project.id, 11)); // Dispatch bloc event
       ToastHelper.showSuccess('Installation stage completed');
 
-      Navigator.pushReplacement(
+      Navigator.push(
         context,
         MaterialPageRoute(
           builder: (context) => QualityCheckOverviewPage(
@@ -101,7 +122,7 @@ class _InstallationPageState extends State<InstallationPage> {
         ),
       );
     } catch (e) {
-      print(await InstallationApiService.markCompleted(widget.project.id));
+      
       ToastHelper.showError('Failed to complete stage');
     } finally {
       setState(() => updating = false);
@@ -197,6 +218,29 @@ class _InstallationPageState extends State<InstallationPage> {
     setState(() => updating = false);
   }
 
+  void _showGuidelinesDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Stage Guidelines'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: StageGuidelineWidget(
+            organizationId: widget.organization.id,
+            stageName: 'installation',
+            onGuidelinesUpdated: () {},
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final responsive = ResponsiveHelper(context);
@@ -211,9 +255,27 @@ class _InstallationPageState extends State<InstallationPage> {
         appBar: AppBar(
           elevation: 1,
           backgroundColor: Colors.white,
-          leading: IconButton(
-            icon: Icon(Icons.arrow_back, color: const Color(0xFF374151)),
-            onPressed: () => Navigator.pop(context),
+          leading: BlocBuilder<ProjectStageBloc, ProjectStageBlocState>(
+            builder: (context, state) {
+              bool orderMaterialCompleted = false;
+              if (state is ProjectStageLoaded) {
+                orderMaterialCompleted = state.stageState.orderingMaterialCompleted;
+              }
+              return IconButton(
+                icon: Icon(Icons.arrow_back, color: const Color(0xFF374151)),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => MaterialCheckPage(
+                      project: widget.project,
+                      organization: widget.organization,
+                      userRole: widget.userRole,
+                      ordermaterailCompleted: orderMaterialCompleted,
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
           titleSpacing: 0,
           title: Row(
@@ -245,12 +307,30 @@ class _InstallationPageState extends State<InstallationPage> {
             ? _buildErrorBox(responsive)
             : details == null
             ? _buildInstallationNotFoundErrorBox(responsive)
-            : SingleChildScrollView(
-          padding: EdgeInsets.all(16),
-          child: Column(
+            : RefreshIndicator(
+              onRefresh: _loadDetails,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.all(16),
+                child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildActionButtons(responsive),
+              SizedBox(height: 16),
+              StaffAssignmentWidget(
+                project: widget.project,
+                organization: widget.organization,
+                userRole: widget.userRole,
+                stageName: 'InstallationModel',
+                assignedStaffId: _assignedStaffId,
+                assignedStaffName: _assignedStaffName,
+                onStaffAssigned: (staffId, staffName) {
+                  setState(() {
+                    _assignedStaffId = staffId;
+                    _assignedStaffName = staffName;
+                  });
+                },
+              ),
               SizedBox(height: 16),
               _buildStageTimings(),
               SizedBox(height: 16),
@@ -264,6 +344,7 @@ class _InstallationPageState extends State<InstallationPage> {
             ],
           ),
         ),
+      ),
       ),
     );
   }
@@ -382,93 +463,123 @@ class _InstallationPageState extends State<InstallationPage> {
   }
 
   Widget _buildActionButtons(ResponsiveHelper r) {
-    final isCompleted = details?['timer']?['completedAt'] != null;
+    return BlocBuilder<ProjectStageBloc, ProjectStageBlocState>(
+      builder: (context, state) {
+        bool isCompleted = false;
+        if (state is ProjectStageLoaded) {
+          isCompleted = state.stageState.installationCompleted;
+        }
 
-    return Column(
-      children: [
-        SizedBox(
-          width: double.infinity,
-          height: r.getButtonHeight(),
-          child: ElevatedButton.icon(
-            onPressed: !_hasAccess() ? null : _markStageComplete,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: !_hasAccess()
-                  ? const Color(0xFFD1D5DB)
-                  : const Color(0xFF10B981),
-              shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              elevation: 0,
+        final completedAt = details?['timer']?['completedAt'] != null
+            ? DateTime.parse(details!['timer']['completedAt'])
+            : null;
+        final isStageCompleted = completedAt != null;
+
+        return Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: r.getButtonHeight(),
+                    child: ElevatedButton.icon(
+                      onPressed: !_hasAccess()
+                          ? null
+                          : updating || loading
+                          ? null
+                          : _markStageComplete,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: isStageCompleted
+                            ? const Color(0xFF059669)
+                            : !_hasAccess()
+                            ? const Color(0xFFD1D5DB)
+                            : const Color(0xFF10B981),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
+                      ),
+                      icon: updating
+                          ? SizedBox(
+                        width: r.getIconSize(18),
+                        height: r.getIconSize(18),
+                        child: const CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                          : Icon(
+                        isStageCompleted ? Icons.check_circle : Icons.check_circle_outline,
+                        size: r.getIconSize(20),
+                      ),
+                      label: Text(
+                        updating
+                            ? 'Processing...'
+                            : loading
+                            ? 'Loading...'
+                            : isStageCompleted
+                            ? 'Completed'
+                            : 'Mark Complete',
+                        style: TextStyle(fontSize: r.getFontSize(14), fontWeight: FontWeight.w600, color: Colors.white),
+                      ),
+                    ),
+                  ),
+                ),
+                SizedBox(width: r.getSpacing(12)),
+                Expanded(
+                  child: SizedBox(
+                    height: r.getButtonHeight(),
+                    child: ElevatedButton.icon(
+                      onPressed: _hasAccess() ? () {
+                        context.read<ProjectStageBloc>().add(ResetStage(widget.project.id, 11));
+                        ToastHelper.showSuccess('Installation stage reset');
+                      } : null,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _hasAccess() ? const Color(0xFFDC2626) : const Color(0xFFD1D5DB),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
+                      ),
+                      icon: Icon(Icons.restart_alt, size: r.getIconSize(20)),
+                      label: Text('Reset Stage', style: TextStyle(fontSize: r.getFontSize(14), fontWeight: FontWeight.w600, color: Colors.white)),
+                    ),
+                  ),
+                ),
+              ],
             ),
-            icon: Icon(
-              isCompleted ? Icons.check_circle : Icons.check_circle_outline,
-              size: r.getIconSize(20),
+            SizedBox(height: r.getSpacing(12)),
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: r.getButtonHeight(),
+                    child: ElevatedButton.icon(
+                      onPressed: _hasAccess() ? () => ToastHelper.showSuccess('Will Update Soon...') : null,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _hasAccess() ? const Color(0xFF10B981) : const Color(0xFFD1D5DB),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
+                      ),
+                      icon: Icon(Icons.share, size: r.getIconSize(20)),
+                      label: Text('Share Doc', style: TextStyle(fontSize: r.getFontSize(14), fontWeight: FontWeight.w600, color: Colors.white)),
+                    ),
+                  ),
+                ),
+                SizedBox(width: r.getSpacing(12)),
+                Expanded(
+                  child: SizedBox(
+                    height: r.getButtonHeight(),
+                    child: ElevatedButton.icon(
+                      onPressed: _hasAccess() ? () => _showGuidelinesDialog() : null,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _hasAccess() ? const Color(0xFF7C3AED) : const Color(0xFFD1D5DB),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
+                      ),
+                      icon: Icon(Icons.help_outline, size: r.getIconSize(20)),
+                      label: Text('Guidelines', style: TextStyle(fontSize: r.getFontSize(14), fontWeight: FontWeight.w600, color: Colors.white)),
+                    ),
+                  ),
+                ),
+              ],
             ),
-            label: Text(
-              isCompleted ? 'Completed ✓' : 'Mark Complete',
-              style: TextStyle(
-                fontSize: r.getFontSize(16),
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ),
-        SizedBox(height: r.getSpacing(12)),
-        SizedBox(
-          width: double.infinity,
-          height: r.getButtonHeight(),
-          child: ElevatedButton.icon(
-            onPressed: _hasAccess()
-                ? () {
-              context
-                  .read<ProjectStageBloc>()
-                  .add(ResetStage(widget.project.id, 11));
-              ToastHelper.showSuccess('Installation stage reset');
-            }
-                : null,
-            style: ElevatedButton.styleFrom(
-              backgroundColor:
-              _hasAccess() ? const Color(0xFFDC2626) : const Color(0xFFD1D5DB),
-              shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              elevation: 0,
-            ),
-            icon: Icon(Icons.restart_alt, size: r.getIconSize(20)),
-            label: Text(
-              'Reset Stage',
-              style: TextStyle(
-                  fontSize: r.getFontSize(16),
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white),
-            ),
-          ),
-        ),
-        SizedBox(height: r.getSpacing(12)),
-        SizedBox(
-          width: double.infinity,
-          height: r.getButtonHeight(),
-          child: ElevatedButton.icon(
-            onPressed: _hasAccess()
-                ? () => ToastHelper.showSuccess('Document shared')
-                : null,
-            style: ElevatedButton.styleFrom(
-              backgroundColor:
-              _hasAccess() ? const Color(0xFF10B981) : const Color(0xFFD1D5DB),
-              shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              elevation: 0,
-            ),
-            icon: Icon(Icons.share, size: r.getIconSize(20)),
-            label: Text(
-              'Share Doc',
-              style: TextStyle(
-                  fontSize: r.getFontSize(16),
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white),
-            ),
-          ),
-        ),
-      ],
+          ],
+        );
+      },
     );
   }
 

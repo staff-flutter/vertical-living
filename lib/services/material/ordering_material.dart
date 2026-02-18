@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:dio/dio.dart';
 
 class OrderMaterialService {
@@ -7,7 +8,7 @@ class OrderMaterialService {
 
   // Log all responses centrally
   T processResponse<T>(Response response, {T Function(dynamic)? transform}) {
-    print('[OrderMaterialService] SUCCESS: ${response.requestOptions.method} ${response.requestOptions.path}');
+    
     if (transform != null) return transform(response.data);
     return response.data;
   }
@@ -16,15 +17,15 @@ class OrderMaterialService {
   T handleError<T>(Object error, [StackTrace? stackTrace]) {
     if (error is DioException) {
       final req = error.requestOptions;
-      print('[OrderMaterialService] ERROR: ${req.method} ${req.path} - ${error.message}');
+      
       if (error.response != null) {
-        print('[OrderMaterialService] Server Response: ${error.response?.data}');
+        
         throw error.response?.data ?? error.message;
       } else {
         throw error.message.toString();
       }
     } else {
-      print('[OrderMaterialService] UNKNOWN ERROR: $error');
+      
       throw error.toString();
     }
   }
@@ -40,13 +41,17 @@ class OrderMaterialService {
     }
   }
 
-  // 2. Generate PDF and clear subItems
+  // 2. Generate PDF without clearing subItems
   Future<Map<String, dynamic>> generatePdfLink({
     required String projectId,
     required String organizationId,
   }) async {
     try {
-      final response = await dio.patch('/api/orderingmaterial/generatelink/$projectId/$organizationId');
+      // Use a different endpoint or add parameter to preserve subitems
+      final response = await dio.patch(
+        '/api/orderingmaterial/generatelink/$projectId/$organizationId',
+        data: {'preserveSubItems': true}, // Request to preserve subitems
+      );
       return processResponse<Map<String, dynamic>>(response, transform: (data) => data);
     } catch (e, stack) {
       handleError(e, stack);
@@ -253,6 +258,125 @@ class OrderMaterialService {
     } catch (e, stack) {
       handleError(e, stack);
       return false;
+    }
+  }
+
+  // 14. Upload images for ordering material
+  Future<Map<String, dynamic>> uploadImages({
+    required String projectId,
+    required List<String> files,
+  }) async {
+    try {
+      FormData formData = FormData();
+      
+      for (int i = 0; i < files.length; i++) {
+        formData.files.add(MapEntry(
+          'files',
+          await MultipartFile.fromFile(files[i]),
+        ));
+      }
+      
+      final response = await dio.post(
+        '/api/orderingmaterial/$projectId/upload',
+        data: formData,
+      );
+      return processResponse<Map<String, dynamic>>(response, transform: (data) => data ?? {});
+    } catch (e, stack) {
+      handleError(e, stack);
+      print(e);
+      return {};
+    }
+  }
+
+  // 15. Delete uploaded image
+  Future<Map<String, dynamic>> deleteImage({
+    required String projectId,
+    required String imageId,
+  }) async {
+    try {
+      final response = await dio.delete('/api/orderingmaterial/$projectId/deleteimage/$imageId');
+      return processResponse<Map<String, dynamic>>(response, transform: (data) => data ?? {});
+    } catch (e, stack) {
+      handleError(e, stack);
+      return {};
+    }
+  }
+
+  // 16. Generate PDF for specific order item
+  Future<Map<String, dynamic>> generateOrderPdf({
+    required String projectId,
+    required String organizationId,
+    required String orderItemId,
+  }) async {
+    try {
+      final response = await dio.patch('/api/orderingmaterial/generatelink/$projectId/$organizationId/$orderItemId');
+      return processResponse<Map<String, dynamic>>(response, transform: (data) => data ?? {});
+    } catch (e, stack) {
+      handleError(e, stack);
+      return {};
+    }
+  }
+
+  // 17. Submit current order
+  Future<Map<String, dynamic>> submitOrder({required String projectId}) async {
+    try {
+      final response = await dio.put('/api/orderingmaterial/$projectId/submitorder');
+      return processResponse<Map<String, dynamic>>(response, transform: (data) => data ?? {});
+    } catch (e, stack) {
+      handleError(e, stack);
+      return {};
+    }
+  }
+
+  // 18. Send order to procurement
+  Future<Map<String, dynamic>> sendToProcurement({
+    required String projectId,
+    required String orderItemId,
+    required String organizationId,
+  }) async {
+    try {
+      final response = await dio.put('/api/orderingmaterial/$projectId/$orderItemId/$organizationId/senttoprocurement');
+      return processResponse<Map<String, dynamic>>(response, transform: (data) => data ?? {});
+    } catch (e, stack) {
+      handleError(e, stack);
+      return {};
+    }
+  }
+
+  // 19. Get single ordered item
+  Future<Map<String, dynamic>> getSingleOrderedItem({
+    required String projectId,
+    required String orderItemId,
+  }) async {
+    try {
+      final response = await dio.get('/api/orderingmaterial/$projectId/$orderItemId/getsingleorderedItem');
+      return processResponse<Map<String, dynamic>>(response, transform: (data) => data ?? {});
+    } catch (e, stack) {
+      handleError(e, stack);
+      return {};
+    }
+  }
+
+  // 20. Add subitem to current order
+  Future<Map<String, dynamic>> addSubItemToOrder({
+    required String projectId,
+    required String subItemName,
+    required int quantity,
+    required String unit,
+  }) async {
+    try {
+      final response = await dio.post(
+        '/api/orderingmaterial/$projectId/unit/addsubitem',
+        data: {
+          'subItemName': subItemName,
+          'quantity': quantity,
+          'unit': unit,
+        },
+      );
+      return processResponse<Map<String, dynamic>>(response, transform: (data) => data ?? {});
+    } catch (e, stack) {
+      handleError(e, stack);
+      return {};
     }
   }
 }

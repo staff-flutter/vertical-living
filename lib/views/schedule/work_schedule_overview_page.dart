@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
-import 'package:vertical_living/views/sample_design_file_page.dart';
+import 'package:vertical_living/views/project/sample_design_file_page.dart';
 import 'package:vertical_living/utils/responsive_helper.dart';
 import 'package:vertical_living/utils/toast_helper.dart';
 import 'package:vertical_living/models/organization.dart';
@@ -23,6 +23,7 @@ import '../../services/project/requirement_form_service.dart';
 import '../../services/staff/staff assignment service.dart';
 import '../project/technical_consultation_page.dart';
 import 'work_schedule_calendar_page.dart';
+import 'package:vertical_living/widgets/stage_guideline_widget.dart';
 
 class WorkScheduleOverviewPage extends StatefulWidget {
   final Project project;
@@ -54,10 +55,7 @@ class _WorkScheduleOverviewPageState extends State<WorkScheduleOverviewPage> {
   @override
   void initState() {
     super.initState();
-    print('=== WorkScheduleOverviewPage initState ===');
-    print('Organization staff: ${widget.organization.staff}');
-    print('Project staffList: ${widget.project.staffList}');
-    print('==========================================');
+
     context.read<ProjectStageBloc>().add(LoadProjectStage(widget.project.id));
     _loadStageInfo();
     _loadAssignedStaff();
@@ -101,10 +99,7 @@ class _WorkScheduleOverviewPageState extends State<WorkScheduleOverviewPage> {
 
   void _showStaffSelectionDialog() {
     final staffList = widget.project.staffList ?? [];
-    print('=== Staff Selection Dialog ===');
-    print('Available staff: $staffList');
-    print('Staff count: ${staffList.length}');
-    print('==============================');
+
     if (staffList.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('No staff available in organization')),
@@ -130,6 +125,144 @@ class _WorkScheduleOverviewPageState extends State<WorkScheduleOverviewPage> {
     );
   }
 
+  Widget _buildActionButtons(ResponsiveHelper responsive, bool canAccess) {
+    return BlocBuilder<ProjectStageBloc, ProjectStageBlocState>(
+      builder: (context, state) {
+        bool isCompleted = false;
+        if (state is ProjectStageLoaded) {
+          isCompleted = state.stageState.workScheduleCompleted;
+        }
+
+        final completedAt = _stageInfo?['completedAt'] != null
+            ? DateTime.parse(_stageInfo!['completedAt'])
+            : null;
+        final isStageCompleted = completedAt != null || isCompleted;
+
+        return Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: responsive.getButtonHeight(),
+                    child: ElevatedButton.icon(
+                      onPressed: !canAccess
+                          ? null
+                          : _loadingStageInfo
+                          ? null
+                          : () async {
+                        final res = await WorkScheduleService.updateCompletionStatus(widget.project.id);
+                        if (res.success) {
+                          ToastHelper.showSuccess('Work Schedule marked as complete');
+                          context.read<ProjectStageBloc>().add(CompleteStage(widget.project.id, 4));
+                          await _loadStageInfo();
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => TechnicalConsultationPage(
+                                project: widget.project,
+                                organization: widget.organization,
+                                userRole: widget.userRole,
+                              ),
+                            ),
+                          );
+                        } else {
+                          ToastHelper.showError('Failed to mark complete: ${res.message}');
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: isStageCompleted
+                            ? const Color(0xFF059669)
+                            : !canAccess
+                            ? const Color(0xFFD1D5DB)
+                            : const Color(0xFF10B981),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
+                      ),
+                      icon: _loadingStageInfo
+                          ? SizedBox(
+                        width: responsive.getIconSize(18),
+                        height: responsive.getIconSize(18),
+                        child: const CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                          : Icon(
+                        isStageCompleted ? Icons.check_circle : Icons.check_circle_outline,
+                        size: responsive.getIconSize(20),
+                      ),
+                      label: Text(
+                        _loadingStageInfo
+                            ? 'Loading...'
+                            : isStageCompleted
+                            ? 'Completed'
+                            : 'Mark Complete',
+                        style: TextStyle(fontSize: responsive.getFontSize(14), fontWeight: FontWeight.w600, color: Colors.white),
+                      ),
+                    ),
+                  ),
+                ),
+                SizedBox(width: responsive.getSpacing(12)),
+                Expanded(
+                  child: SizedBox(
+                    height: responsive.getButtonHeight(),
+                    child: ElevatedButton.icon(
+                      onPressed: canAccess ? () {
+                        context.read<ProjectStageBloc>().add(ResetStage(widget.project.id, 4));
+                        ToastHelper.showSuccess('Work Schedule stage reset');
+                      } : null,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: canAccess ? const Color(0xFFDC2626) : const Color(0xFFD1D5DB),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
+                      ),
+                      icon: Icon(Icons.restart_alt, size: responsive.getIconSize(20)),
+                      label: Text('Reset Stage', style: TextStyle(fontSize: responsive.getFontSize(14), fontWeight: FontWeight.w600, color: Colors.white)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: responsive.getSpacing(12)),
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: responsive.getButtonHeight(),
+                    child: ElevatedButton.icon(
+                      onPressed: canAccess ? () => ToastHelper.showSuccess('Will Update Soon...') : null,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: canAccess ? const Color(0xFF10B981) : const Color(0xFFD1D5DB),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
+                      ),
+                      icon: Icon(Icons.share, size: responsive.getIconSize(20)),
+                      label: Text('Share Doc', style: TextStyle(fontSize: responsive.getFontSize(14), fontWeight: FontWeight.w600, color: Colors.white)),
+                    ),
+                  ),
+                ),
+                SizedBox(width: responsive.getSpacing(12)),
+                Expanded(
+                  child: SizedBox(
+                    height: responsive.getButtonHeight(),
+                    child: ElevatedButton.icon(
+                      onPressed: canAccess ? () => _showGuidelinesDialog() : null,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: canAccess ? const Color(0xFF7C3AED) : const Color(0xFFD1D5DB),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
+                      ),
+                      icon: Icon(Icons.help_outline, size: responsive.getIconSize(20)),
+                      label: Text('Guidelines', style: TextStyle(fontSize: responsive.getFontSize(14), fontWeight: FontWeight.w600, color: Colors.white)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final responsive = ResponsiveHelper(context);
@@ -139,15 +272,18 @@ class _WorkScheduleOverviewPageState extends State<WorkScheduleOverviewPage> {
         bool canAccess = false;
         
         if (state is ProjectStageLoaded) {
-          // Use parameter first, then fall back to bloc state
-          canAccess = widget.sampleDesignCompleted || state.stageState.sampleDesignCompleted;
+          // Always use bloc state as it's the most current
+          canAccess = state.stageState.sampleDesignCompleted;
         } else {
-          // If no bloc state yet, use the parameter
+          // If no bloc state yet, use the parameter as fallback
           canAccess = widget.sampleDesignCompleted;
         }
-
-        print('[WorkSchedule] Parameter sampleDesignCompleted: ${widget.sampleDesignCompleted}');
-        print('[WorkSchedule] BLoC state access: $canAccess');
+        
+        // Additional check: if stage info shows status as completed, allow access
+        if (!canAccess && _stageInfo != null) {
+          final status = _stageInfo!['status'] as String?;
+          canAccess = status == 'completed';
+        }
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
@@ -159,7 +295,7 @@ class _WorkScheduleOverviewPageState extends State<WorkScheduleOverviewPage> {
           child: BackButtonWidget(
             color: const Color(0xFF374151),
             onPressed: () {
-              Navigator.pushReplacement(
+              Navigator.push(
                 context,
                 MaterialPageRoute(
                   builder: (context) => SampleDesignFilesPage(
@@ -197,75 +333,54 @@ class _WorkScheduleOverviewPageState extends State<WorkScheduleOverviewPage> {
         userRole: widget.userRole,
       ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.all(responsive.getSpacing(16)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Mark Complete Button
-              () {
-                final completedAt = _stageInfo?['completedAt'];
-                final isStageCompleted = completedAt != null;
+        child: RefreshIndicator(
+          onRefresh: () async {
+            await _loadStageInfo();
+            await _loadStageTimer();
+          },
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.all(responsive.getSpacing(16)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Mark Complete Button
 
-                return StageCompletionButton(
-                  isCompleted: isStageCompleted,
-                  isLoading: _loadingStageInfo,
-                  canAccess: canAccess,
-                  onPressed: () async {
-                    final res = await WorkScheduleService.updateCompletionStatus(widget.project.id);
-                    if (res.success) {
-                      ToastHelper.showSuccess('Work Schedule marked as complete');
-                      context.read<ProjectStageBloc>().add(CompleteStage(widget.project.id, 4));
-                      await _loadStageInfo();
-                      Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => TechnicalConsultationPage(
-                            project: widget.project,
-                            organization: widget.organization,
-                            userRole: widget.userRole,
-                          ),
-                        ),
-                      );
-                    } else {
-                      ToastHelper.showError('Failed to mark complete: ${res.message}');
-                    }
+                _buildActionButtons(responsive, canAccess),
+                SizedBox(height: responsive.getSpacing(16)),
+
+                // Staff Member
+                StaffAssignmentWidget(
+                  project: widget.project,
+                  organization: widget.organization,
+                  userRole: widget.userRole,
+                  stageName: 'WorkMainStageScheduleModel',
+                  assignedStaffId: _assignedStaffId,
+                  assignedStaffName: _assignedStaffName,
+                  onStaffAssigned: (staffId, staffName) {
+                    setState(() {
+                      _assignedStaffId = staffId;
+                      _assignedStaffName = staffName;
+                    });
                   },
-                );
-              }(),
-              SizedBox(height: responsive.getSpacing(16)),
-
-              // Staff Member
-              StaffAssignmentWidget(
-                project: widget.project,
-                organization: widget.organization,
-                userRole: widget.userRole,
-                stageName: 'WorkMainStageScheduleModel',
-                assignedStaffId: _assignedStaffId,
-                assignedStaffName: _assignedStaffName,
-                onStaffAssigned: (staffId, staffName) {
-                  setState(() {
-                    _assignedStaffId = staffId;
-                    _assignedStaffName = staffName;
-                  });
-                },
-              ),
-              SizedBox(height: responsive.getSpacing(20)),
-
-              // Error or Content
-              if (!canAccess)
-                _buildSampleDesignErrorBox(responsive)
-              else
-                Column(
-                  children: [
-                    _buildStageTimingsCard(responsive),
-                    SizedBox(height: responsive.getSpacing(16)),
-                    _buildWorkScheduleCalendar(responsive),
-                    SizedBox(height: responsive.getSpacing(16)),
-                    // _buildDailyTaskPlanner(responsive),
-                  ],
                 ),
-            ],
+                SizedBox(height: responsive.getSpacing(20)),
+
+                // Error or Content
+                if (!canAccess)
+                  _buildSampleDesignErrorBox(responsive)
+                else
+                  Column(
+                    children: [
+                      _buildStageTimingsCard(responsive),
+                      SizedBox(height: responsive.getSpacing(16)),
+                      _buildWorkScheduleCalendar(responsive),
+                      SizedBox(height: responsive.getSpacing(16)),
+                      // _buildDailyTaskPlanner(responsive),
+                    ],
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -273,8 +388,6 @@ class _WorkScheduleOverviewPageState extends State<WorkScheduleOverviewPage> {
       },
     );
   }
-
-
 
   Widget _buildErrorBox(ResponsiveHelper responsive) {
     return StageErrorBox(
@@ -443,7 +556,7 @@ class _WorkScheduleOverviewPageState extends State<WorkScheduleOverviewPage> {
               ),
               GestureDetector(
                 onTap: () {
-                  print('🔄 Manual refresh triggered');
+                  
                   _loadStageTimer();
                 },
                 child: Icon(Icons.refresh, color: const Color(0xFF2563EB), size: responsive.getIconSize(20)),
@@ -504,14 +617,9 @@ class _WorkScheduleOverviewPageState extends State<WorkScheduleOverviewPage> {
   }
 
   Future<void> _editWorkScheduleDeadline() async {
-    print('🔍 Debug work schedule deadline edit:');
-    print('  Project ID: ${widget.project.id}');
-    print('  _stageTimer: $_stageTimer');
-    print('  _stageId: $_stageId');
-    
+
     final stageId = _stageId ?? _stageTimer?['_id'];
-    print('  Final stageId: $stageId');
-    
+
     if (stageId == null) {
       ToastHelper.showError('Work schedule stage ID not available. Please refresh the page.');
       return;
@@ -580,11 +688,7 @@ class _WorkScheduleOverviewPageState extends State<WorkScheduleOverviewPage> {
             onPressed: () async {
               Navigator.pop(ctx);
               try {
-                print('📅 Making API call with:');
-                print('  Project ID: ${widget.project.id}');
-                print('  Stage ID: $stageId');
-                print('  New Deadline: $selectedDateTime');
-                
+
                 // Use work schedule deadline update endpoint (similar to site measurement)
                 final response = await WorkScheduleService.updateWorkTaskDeadline(
                   projectId: widget.project.id,
@@ -612,106 +716,102 @@ class _WorkScheduleOverviewPageState extends State<WorkScheduleOverviewPage> {
   }
 
   Future<void> _loadStageTimer() async {
-    print('🚀 Starting _loadStageTimer...');
-    print('📋 Project ID: ${widget.project.id}');
-    
+
     try {
       // Try multiple work schedule endpoints to find the stage ID
-      print('🔍 Trying getWorkTaskMain...');
-      final workTaskMainResponse = await WorkScheduleService.getWorkTaskMain(widget.project.id);
-      print('📋 WorkTaskMain Response: ${workTaskMainResponse.data}');
       
+      final workTaskMainResponse = await WorkScheduleService.getWorkTaskMain(widget.project.id);
+
       if (workTaskMainResponse.success && workTaskMainResponse.data != null) {
         final stageId = workTaskMainResponse.data?['_id'] as String?;
         final timerData = workTaskMainResponse.data?['timer'] as Map<String, dynamic>?;
-        
-        print('📋 WorkTaskMain Stage ID: $stageId');
-        print('📋 WorkTaskMain Timer: $timerData');
-        
+
         if (mounted && stageId != null) {
           setState(() {
             _stageTimer = timerData;
             _stageId = stageId;
           });
-          
-          print('✅ Updated _stageTimer: $_stageTimer');
-          print('✅ Updated _stageId: $_stageId');
+
           return;
         }
       }
-      
-      print('🔍 Trying getWorkSchedule...');
+
       final workScheduleResponse = await WorkScheduleService.getWorkSchedule(widget.project.id);
-      print('📋 Work Schedule Response: ${workScheduleResponse.data}');
-      
+
       if (workScheduleResponse.success && workScheduleResponse.data != null) {
         final stageId = workScheduleResponse.data?['_id'] as String?;
         final timerData = workScheduleResponse.data?['timer'] as Map<String, dynamic>?;
-        
-        print('📋 Work Schedule Stage ID: $stageId');
-        print('📋 Work Schedule Timer: $timerData');
-        
+
         if (mounted && stageId != null) {
           setState(() {
             _stageTimer = timerData;
             _stageId = stageId;
           });
-          
-          print('✅ Updated _stageTimer: $_stageTimer');
-          print('✅ Updated _stageId: $_stageId');
+
           return;
         }
       }
-      
-      print('🔍 Trying getDailySchedule...');
+
       final dailyScheduleResponse = await WorkScheduleService.getDailySchedule(widget.project.id);
-      print('📋 Daily Schedule Response: ${dailyScheduleResponse.data}');
-      
+
       if (dailyScheduleResponse.success && dailyScheduleResponse.data != null) {
         final stageId = dailyScheduleResponse.data?['_id'] as String?;
         final timerData = dailyScheduleResponse.data?['timer'] as Map<String, dynamic>?;
-        
-        print('📋 Daily Schedule Stage ID: $stageId');
-        print('📋 Daily Schedule Timer: $timerData');
-        
+
         if (mounted && stageId != null) {
           setState(() {
             _stageTimer = timerData;
             _stageId = stageId;
           });
-          
-          print('✅ Updated _stageTimer: $_stageTimer');
-          print('✅ Updated _stageId: $_stageId');
+
           return;
         }
       }
       
       // Fallback to requirement form approach
-      print('🔄 Falling back to requirement form approach...');
-      final response = await RequirementFormService.getRequirementForm(projectId: widget.project.id);
-      print('🔄 Timer data response: ${response.data}');
       
+      final response = await RequirementFormService.getRequirementForm(projectId: widget.project.id);
+
       if (response.success && response.data != null) {
         final timerData = response.data!['timer'] as Map<String, dynamic>?;
         final formId = response.data!['_id'] as String?;
-        
-        print('📋 Fallback Timer data: $timerData');
-        print('📋 Fallback Form ID: $formId');
-        
+
         if (mounted) {
           setState(() {
             _stageTimer = timerData;
             _stageId = formId;
           });
-          
-          print('✅ Updated _stageTimer: $_stageTimer');
-          print('✅ Updated _stageId: $_stageId');
+
         }
       }
     } catch (e, stackTrace) {
-      print('💥 Error loading stage timer: $e');
-      print('📍 Stack trace: $stackTrace');
+
     }
+  }
+
+  void _showGuidelinesDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Stage Guidelines'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: StageGuidelineWidget(
+            organizationId: widget.organization.id,
+            stageName: 'workschedule',
+            onGuidelinesUpdated: () {
+              // No need to reload requirement form for guidelines
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildSampleDesignErrorBox(ResponsiveHelper responsive) {
@@ -768,7 +868,7 @@ class _WorkScheduleOverviewPageState extends State<WorkScheduleOverviewPage> {
                     height: responsive.getButtonHeight(),
                     child: ElevatedButton.icon(
                       onPressed: () {
-                        Navigator.pushReplacement(
+                        Navigator.push(
                           context,
                           MaterialPageRoute(
                             builder: (context) => SampleDesignFilesPage(

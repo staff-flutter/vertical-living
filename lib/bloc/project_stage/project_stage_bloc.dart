@@ -328,7 +328,7 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
         });
       }
     } catch (e) {
-      print('[ProjectStageBloc] Error loading project stage states: $e');
+      
     }
   }
 
@@ -380,12 +380,11 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
       });
       await prefs.setString('project_stage_states', jsonEncode(statesMap));
     } catch (e) {
-      print('[ProjectStageBloc] Error saving project stage states: $e');
+      
     }
   }
 
 // ... [Rest of your ProjectStageBloc code]
-
 
   // ============================================
   // PROJECT STAGE LOADING
@@ -404,8 +403,7 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
       LoadProjectStage event,
       Emitter<ProjectStageBlocState> emit,
       ) async {
-    print('[ProjectStageBloc] 🎯 _onLoadProjectStage called - projectId: ${event.projectId}, forceRefresh: ${event.forceRefresh}');
-    print('[ProjectStageBloc] 📅 Call timestamp: ${DateTime.now()}');
+
     emit(ProjectStageLoading());
 
     try {
@@ -419,7 +417,7 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
       bool apiFetchSuccessful = false;
 
       try {
-        print('[ProjectStageBloc] 🔄 FETCHING FROM API FIRST (Single Source of Truth)');
+        
         final apiResult = await _fetchAllStageCompletionStatus(event.projectId);
         apiData = apiResult['status'] as Map<String, dynamic>? ?? {};
         apiCompletionDates = apiResult['completionDates'] as Map<String, DateTime?>? ?? {};
@@ -445,20 +443,16 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
               if (responseData['completedAt'] != null) {
                 apiCompletionDates['paymentCompletedDate'] = DateTime.tryParse(responseData['completedAt'].toString());
               }
-              print('[ProjectStageBloc] ✅ Payment status fetched: ${apiData['paymentCompleted']}');
+              
             }
           }
         } catch (e) {
-          print('[ProjectStageBloc] ❌ Payment status fetch failed: $e');
+          
           apiData['paymentCompleted'] = false;
         }
 
-        print('[ProjectStageBloc] ✅ API fetch successful - API data will be used');
-        print('[ProjectStageBloc] 📊 API data keys: ${apiData.keys}');
-
       } catch (apiError) {
-        print('[ProjectStageBloc] ❌ API fetch failed: $apiError');
-        print('[ProjectStageBloc] 🔄 Falling back to cache for offline support');
+
         apiFetchSuccessful = false;
       }
 
@@ -477,9 +471,6 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
 
       if (apiFetchSuccessful) {
         // GUARANTEE: API SUCCESS - API data takes 100% precedence
-        print('[ProjectStageBloc] 🎯 API SUCCESS: Creating state with API data as primary');
-        print('[ProjectStageBloc] 🔍 CACHE DATA: clientRequirementsCompleted=${cachedState.clientRequirementsCompleted}');
-        print('[ProjectStageBloc] 🔍 API DATA: clientRequirementsCompleted=${apiData['clientRequirementsCompleted']}');
 
         finalState = cachedState.copyWith(
           // GUARANTEE: API data takes COMPLETE precedence - no cache fallbacks
@@ -528,11 +519,9 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
           workScheduleData: cachedState.workScheduleData,
         );
 
-        print('[ProjectStageBloc] ✅ Final state created from API data');
-
       } else {
         // API FAILED: Use cache as offline backup
-        print('[ProjectStageBloc] ⚠️ API FAILED: Using cached state as offline backup');
+        
         finalState = cachedState;
       }
 
@@ -541,14 +530,12 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
 
       // Always save to cache (whether from API or existing cache)
       await _saveStatesToStorage();
-      print('[ProjectStageBloc] 💾 State saved to cache');
 
       // STEP 5: Emit final state with API errors
       emit(ProjectStageLoaded(finalState, apiErrors: apiErrors.isNotEmpty ? apiErrors : null));
-      print('[ProjectStageBloc] 🎉 State emitted - API precedence guaranteed! Errors: ${apiErrors.length}');
-      
+
     } catch (e) {
-      print('[ProjectStageBloc] Error loading project stage: $e');
+      
       emit(ProjectStageError('Failed to load project stage: ${e.toString()}'));
     }
   }
@@ -898,35 +885,26 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
       CompleteStage event,
       Emitter<ProjectStageBlocState> emit,
       ) async {
-    print('🔵 [ProjectStageBloc] ========== _onCompleteStage CALLED ==========');
-    print('🔵 [ProjectStageBloc] projectId: ${event.projectId}');
-    print('🔵 [ProjectStageBloc] stage: ${event.stage}');
-    print('🔵 [ProjectStageBloc] Emitting ProjectStageLoading state');
+
     emit(ProjectStageLoading());
 
     try {
       // STEP 1: Ensure state exists
-      print('🟡 [ProjectStageBloc] STEP 1: Checking if state exists...');
-      print('🟡 [ProjectStageBloc] _stageStates contains key: ${_stageStates.containsKey(event.projectId)}');
-      
+
       if (!_stageStates.containsKey(event.projectId)) {
-        print('⚠️ [ProjectStageBloc] State does not exist, creating new state');
+        
         _stageStates[event.projectId] = model.ProjectStageState(
           projectId: event.projectId,
         );
-        print('✅ [ProjectStageBloc] New state created');
+        
       } else {
-        print('✅ [ProjectStageBloc] State already exists');
+        
       }
 
       final currentStageState = _stageStates[event.projectId]!;
-      print('✅ [ProjectStageBloc] Current state retrieved');
-      print('🟡 [ProjectStageBloc] Current clientRequirementsCompleted: ${currentStageState.clientRequirementsCompleted}');
-      print('🟡 [ProjectStageBloc] Current clientRequirementsCompletedDate: ${currentStageState.clientRequirementsCompletedDate}');
-      
+
       final now = DateTime.now();
-      print('🟡 [ProjectStageBloc] Current timestamp: $now');
-      
+
       // STEP 2: Update API first (Single Source of Truth)
       // The API must be updated before we update local state
       ApiResponse? apiResponse;
@@ -940,16 +918,12 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
             apiUpdateSuccessful = true; // Placeholder - implement when API endpoint is available
             break;
           case 1: // Client Requirements
-            print('🔵 [ProjectStageBloc] Completing Client Requirements (Stage 1)');
-            print('🔵 [ProjectStageBloc] projectId: ${event.projectId}');
-            print('🟡 [ProjectStageBloc] Client requirements completion is handled by UI');
-            print('🟡 [ProjectStageBloc] UI has already called markFormCompleted API');
-            print('🟡 [ProjectStageBloc] Setting apiUpdateSuccessful = true (UI handled API call)');
+
             // Client requirements completion is handled by the UI calling markFormCompleted
             // The UI has already called the API, so we just need to update local state
             // We don't need to call the API again here since the UI handles it
             apiUpdateSuccessful = true;
-            print('✅ [ProjectStageBloc] apiUpdateSuccessful set to: $apiUpdateSuccessful');
+            
             break;
           case 2: // Site Measurement
             apiResponse = await ApiService.completeSiteMeasurement(projectId: event.projectId);
@@ -978,7 +952,7 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
                     : null,
               );
             } catch (e) {
-              print('[ProjectStageBloc] Error completing work schedule: $e');
+              
               apiUpdateSuccessful = false;
             }
             break;
@@ -995,7 +969,7 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
                     : null,
               );
             } catch (e) {
-              print('[ProjectStageBloc] Error completing tech consultation: $e');
+              
               apiUpdateSuccessful = false;
             }
             break;
@@ -1012,7 +986,7 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
                     : null,
               );
             } catch (e) {
-              print('[ProjectStageBloc] Error completing payment: $e');
+              
               apiUpdateSuccessful = false;
             }
             break;
@@ -1033,7 +1007,7 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
                     : null,
               );
             } catch (e) {
-              print('[ProjectStageBloc] Error completing ordering material: $e');
+              
               apiUpdateSuccessful = false;
             }
             break;
@@ -1050,7 +1024,7 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
                     : null,
               );
             } catch (e) {
-              print('[ProjectStageBloc] Error completing material arrival: $e');
+              
               apiUpdateSuccessful = false;
             }
             break;
@@ -1067,7 +1041,7 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
                     : null,
               );
             } catch (e) {
-              print('[ProjectStageBloc] Error completing installation: $e');
+              
               apiUpdateSuccessful = false;
             }
             break;
@@ -1084,7 +1058,7 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
                     : null,
               );
             } catch (e) {
-              print('[ProjectStageBloc] Error completing quality check: $e');
+              
               apiUpdateSuccessful = false;
             }
             break;
@@ -1101,7 +1075,7 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
                     : null,
               );
             } catch (e) {
-              print('[ProjectStageBloc] Error completing cleaning: $e');
+              
               apiUpdateSuccessful = false;
             }
             break;
@@ -1110,52 +1084,41 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
               // Product delivery completion endpoint - implement when available
               apiUpdateSuccessful = true; // Placeholder
             } catch (e) {
-              print('[ProjectStageBloc] Error completing product delivery: $e');
+              
               apiUpdateSuccessful = false;
             }
             break;
           default:
-            print('[ProjectStageBloc] Unknown stage index: ${event.stage}');
+            
             apiUpdateSuccessful = false;
         }
         
         // If API update failed (and it's not because stage is already completed or 400 status), show error
-        print('🟡 [ProjectStageBloc] Checking API update result...');
-        print('🟡 [ProjectStageBloc] apiUpdateSuccessful: $apiUpdateSuccessful');
-        print('🟡 [ProjectStageBloc] apiResponse: $apiResponse');
-        
+
         if (!apiUpdateSuccessful && apiResponse != null) {
-          print('⚠️ [ProjectStageBloc] API update not successful, checking error details...');
-          final errorMessage = apiResponse.message ?? 'Failed to complete stage';
-          print('⚠️ [ProjectStageBloc] Error message: $errorMessage');
-          print('⚠️ [ProjectStageBloc] Status code: ${apiResponse.statusCode}');
           
+          final errorMessage = apiResponse.message ?? 'Failed to complete stage';
+
           // Treat 400 status code as success (often means "already completed")
           if (apiResponse.statusCode == 400) {
-            print('✅ [ProjectStageBloc] Status code 400 detected - treating as success');
+            
             apiUpdateSuccessful = true;
           } else if (errorMessage.toLowerCase().contains('already completed')) {
             // If "already completed", treat as success
-            print('✅ [ProjectStageBloc] "Already completed" message detected - treating as success');
+            
             apiUpdateSuccessful = true;
           } else {
-            print('🔴 [ProjectStageBloc] API update failed - emitting error');
+            
             emit(ProjectStageError('Failed to complete stage: $errorMessage'));
             return;
           }
         }
-        
-        print('✅ [ProjectStageBloc] API update check completed');
-        print('✅ [ProjectStageBloc] Final apiUpdateSuccessful: $apiUpdateSuccessful');
-        
+
       } catch (apiError, stackTrace) {
-        print('🔴 [ProjectStageBloc] API error completing stage');
-        print('🔴 [ProjectStageBloc] Error type: ${apiError.runtimeType}');
-        print('🔴 [ProjectStageBloc] Error: $apiError');
-        print('🔴 [ProjectStageBloc] Stack trace: $stackTrace');
+
         // For critical stages, we might want to fail here
         // For now, we'll allow local update for offline support, but log the error
-        print('🔴 [ProjectStageBloc] Emitting error state');
+        
         emit(ProjectStageError('API error: ${apiError.toString()}. Stage may not be synced with server.'));
         return;
       }
@@ -1163,11 +1126,7 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
       // STEP 3: Update local state only after successful API update
       // This ensures local state matches server state
       // ALL stages are maintained here
-      print('🟡 [ProjectStageBloc] Updating local state...');
-      print('🟡 [ProjectStageBloc] Current stage: ${currentStageState.currentStage}');
-      print('🟡 [ProjectStageBloc] Current clientRequirementsCompleted: ${currentStageState.clientRequirementsCompleted}');
-      print('🟡 [ProjectStageBloc] Completing stage: ${event.stage}');
-      
+
       final updatedStageState = currentStageState.copyWith(
         prerequisitesCompleted:
         event.stage == 0 ? true : currentStageState.prerequisitesCompleted,
@@ -1227,33 +1186,22 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
         productDeliveryCompletedDate: event.stage == 13 ? now : currentStageState.productDeliveryCompletedDate,
         currentStage: event.stage + 1, // Auto-advance to next stage
       );
-      
-      print('✅ [ProjectStageBloc] State copyWith completed');
+
       _stageStates[event.projectId] = updatedStageState;
-      print('✅ [ProjectStageBloc] Local state updated in _stageStates map');
-      print('✅ [ProjectStageBloc] Updated clientRequirementsCompleted: ${updatedStageState.clientRequirementsCompleted}');
-      print('✅ [ProjectStageBloc] Updated clientRequirementsCompletedDate: ${updatedStageState.clientRequirementsCompletedDate}');
-      
+
       // STEP 4: Update cache after successful API and local state update
-      print('🟡 [ProjectStageBloc] Saving state to cache...');
-      await _saveStatesToStorage();
-      print('✅ [ProjectStageBloc] State saved to cache');
       
-      print('🟡 [ProjectStageBloc] Emitting ProjectStageLoaded state');
+      await _saveStatesToStorage();
+
       emit(ProjectStageLoaded(updatedStageState));
-      print('✅ [ProjectStageBloc] State emitted successfully');
-      print('✅ [ProjectStageBloc] _onCompleteStage completed for stage ${event.stage}');
 
       // GUARANTEE: IMMEDIATE API REFRESH after completion
       // This ensures the UI shows the most current state from server
-      print('🔄 [ProjectStageBloc] TRIGGERING IMMEDIATE API REFRESH to guarantee data consistency');
+      
       add(LoadProjectStage(event.projectId, forceRefresh: true));
       
     } catch (e, stackTrace) {
-      print('🔴 [ProjectStageBloc] Exception in _onCompleteStage');
-      print('🔴 [ProjectStageBloc] Error type: ${e.runtimeType}');
-      print('🔴 [ProjectStageBloc] Error: $e');
-      print('🔴 [ProjectStageBloc] Stack trace: $stackTrace');
+
       emit(ProjectStageError('Failed to complete stage: ${e.toString()}'));
     }
   }
@@ -1293,7 +1241,7 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
             break;
           // Add more stage-specific reset APIs as needed
           default:
-            print('[ProjectStageBloc] Reset API not implemented for stage ${event.stage}');
+            
             // For stages without reset API, we'll still update local state
             // but this should be logged as a warning
             apiUpdateSuccessful = true; // Allow local reset for stages without API
@@ -1305,7 +1253,7 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
         }
         
       } catch (apiError) {
-        print('[ProjectStageBloc] API error resetting stage: $apiError');
+        
         emit(ProjectStageError('API error: ${apiError.toString()}. Stage may not be synced with server.'));
         return;
       }
@@ -1352,7 +1300,7 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
       emit(ProjectStageLoaded(updatedStageState));
       
     } catch (e) {
-      print('[ProjectStageBloc] Error in _onResetStage: $e');
+      
       emit(ProjectStageError('Failed to reset stage: ${e.toString()}'));
     }
   }
@@ -1369,12 +1317,8 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
     final Map<String, DateTime?> completionDates = {};
     final Map<String, String> apiErrors = {}; // Track API errors per stage
 
-    print('[ProjectStageBloc] 🚀 STARTING _fetchAllStageCompletionStatus for projectId: $projectId');
-    print('[ProjectStageBloc] 📅 Timestamp: ${DateTime.now()}');
-
     try {
-      print('[ProjectStageBloc] Fetching all stage completion statuses from API for project: $projectId');
-      
+
       // Fetch site measurement status
       try {
         final siteMeasurementResponse = await ApiService.getSiteMeasurement(projectId: projectId);
@@ -1403,7 +1347,7 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
           status['siteMeasurementCompleted'] = false;
         }
       } catch (e) {
-        print('[ProjectStageBloc] Error fetching site measurement status: $e');
+        
         status['siteMeasurementCompleted'] = false;
         apiErrors['siteMeasurement'] = e.toString();
       }
@@ -1426,7 +1370,7 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
           status['prerequisitesCompleted'] = false;
         }
       } catch (e) {
-        print('[ProjectStageBloc] Error fetching prerequisites status: $e');
+        
         status['prerequisitesCompleted'] = false;
         apiErrors['prerequisites'] = e.toString();
       }
@@ -1451,7 +1395,7 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
           status['clientRequirementsCompleted'] = false;
         }
       } catch (e) {
-        print('[ProjectStageBloc] Error fetching client requirements status: $e');
+        
         status['clientRequirementsCompleted'] = false;
         apiErrors['clientRequirements'] = e.toString();
       }
@@ -1488,7 +1432,7 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
           status['materialArrivalCompleted'] = false;
         }
       } catch (e) {
-        print('[ProjectStageBloc] Error fetching material arrival status: $e');
+        
         status['materialArrivalCompleted'] = false;
         apiErrors['materialArrival'] = e.toString();
       }
@@ -1522,7 +1466,7 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
           status['orderingMaterialCompleted'] = false;
         }
       } catch (e) {
-        print('[ProjectStageBloc] Error fetching ordering material status: $e');
+        
         status['orderingMaterialCompleted'] = false;
         apiErrors['orderingMaterial'] = e.toString();
       }
@@ -1551,7 +1495,7 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
           status['sampleDesignCompleted'] = false;
         }
       } catch (e) {
-        print('[ProjectStageBloc] Error fetching sample design status: $e');
+        
         status['sampleDesignCompleted'] = false;
       }
       
@@ -1579,7 +1523,7 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
           status['workScheduleCompleted'] = false;
         }
       } catch (e) {
-        print('[ProjectStageBloc] Error fetching work schedule status: $e');
+        
         status['workScheduleCompleted'] = false;
       }
       
@@ -1607,7 +1551,7 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
           status['techConsultationCompleted'] = false;
         }
       } catch (e) {
-        print('[ProjectStageBloc] Error fetching tech consultation status: $e');
+        
         status['techConsultationCompleted'] = false;
       }
       
@@ -1635,7 +1579,7 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
           status['installationCompleted'] = false;
         }
       } catch (e) {
-        print('[ProjectStageBloc] Error fetching installation status: $e');
+        
         status['installationCompleted'] = false;
       }
       
@@ -1663,7 +1607,7 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
           status['QualityCheckCompleted'] = false;
         }
       } catch (e) {
-        print('[ProjectStageBloc] Error fetching quality check status: $e');
+        
         status['QualityCheckCompleted'] = false;
       }
       
@@ -1691,14 +1635,12 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
           status['CleaningCompleted'] = false;
         }
       } catch (e) {
-        print('[ProjectStageBloc] Error fetching cleaning status: $e');
+        
         status['CleaningCompleted'] = false;
       }
-      
-      print('[ProjectStageBloc] Fetched stage statuses from API: $status');
-      
+
     } catch (e) {
-      print('[ProjectStageBloc] Error fetching stage completion status: $e');
+      
       // Return empty map on error - will fall back to cache
     }
     
@@ -1749,9 +1691,9 @@ class ProjectStageBloc extends Bloc<ProjectStageEvent, ProjectStageBlocState> {
       await prefs.remove('project_stage_cache_timestamps');
       await prefs.remove('project_stage_persistent_cache');
       await prefs.remove('project_stage_cache_metadata');
-      print('[ProjectStageBloc] All cache and states cleared on logout');
+      
     } catch (e) {
-      print('[ProjectStageBloc] Error clearing cache on logout: $e');
+      
     }
   }
 

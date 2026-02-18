@@ -3,9 +3,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:vertical_living/views/installation_page.dart';
 
 import 'package:vertical_living/views/invite_workers.dart';
-import 'package:vertical_living/views/material_check.dart';
+import 'package:vertical_living/views/project/material_check.dart';
 
-import 'package:vertical_living/views/order_material.dart';
+import 'package:vertical_living/views/project/order_material.dart';
 
 import 'package:vertical_living/views/project/project_delivery.dart';
 import 'package:vertical_living/views/project/projects_page.dart';
@@ -20,19 +20,28 @@ import 'package:vertical_living/models/user_role.dart';
 import 'package:vertical_living/utils/responsive_helper.dart';
 import 'package:vertical_living/utils/toast_helper.dart';
 import 'package:vertical_living/views/client/invite_clients.dart';
-import 'package:vertical_living/views/client_requirments.dart';
+// import 'package:vertical_living/views/client_requirments.dart';
 import 'package:vertical_living/views/project/Quality_check_page.dart';
 import 'package:vertical_living/views/project/cleaning_sanitation.dart';
 import 'package:vertical_living/views/project/modular_units_page.dart';
 import 'package:vertical_living/views/project/payment_page.dart';
 import 'package:vertical_living/views/project/prerequisites_page.dart';
-import 'package:vertical_living/views/sample_design_file_page.dart';
-import 'package:vertical_living/views/schedule/work_schedule_overview_page.dart';
-import 'package:vertical_living/views/site_measurement_page.dart';
-import 'package:vertical_living/views/technical_consultation_page.dart';
+
+// import 'package:vertical_living/views/site_measurement_page.dart';
+// import 'package:vertical_living/views/technical_consultation_page.dart';
+import 'package:vertical_living/views/project/reference_designs_page.dart';
 import 'package:vertical_living/widgets/logout_widget.dart';
 import 'package:vertical_living/widgets/stage_timing_widget.dart';
 import 'package:vertical_living/widgets/ticket_icon_widget.dart';
+
+import '../views/profile/account_data_deletion_page.dart';
+import '../views/profile/privacy_policy_page.dart';
+import '../views/project/client_requirments.dart';
+import '../views/project/sample_design_file_page.dart';
+import '../views/project/site_measurement_page.dart';
+import '../views/project/technical_consultation_page.dart';
+import '../views/schedule/work_schedule_overview_page.dart';
+import 'notification_icon_widget.dart';
 
 class ProjectDetailPageDrawer extends StatefulWidget {
   final Project project;
@@ -61,8 +70,6 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
     context.read<ProjectStageBloc>().add(LoadProjectStage(widget.project.id));
   }
 
-
-
   @override
   Widget build(BuildContext context) {
     final responsive = ResponsiveHelper(context);
@@ -70,6 +77,7 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
     return BlocListener<ProjectStageBloc, ProjectStageBlocState>(
       listener: (context, state) {
         if (state is ProjectStageLoaded) {
+          //DEBUG
           setState(() {
             _stageState = state.stageState;
           });
@@ -89,6 +97,24 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
               child: ListView(
                 padding: EdgeInsets.zero,
                 children: [
+                  // _buildNavItem(
+                  //   context,
+                  //   responsive,
+                  //   'Reference Designs',
+                  //   Icons.photo_library,
+                  //       () {
+                  //     Navigator.pop(context);
+                  //     Navigator.push(
+                  //       context,
+                  //       MaterialPageRoute(
+                  //         builder: (_) => ReferenceDesignsPage(
+                  //           projectId: widget.project.id,
+                  //           organizationId: widget.organization.id,
+                  //         ),
+                  //       ),
+                  //     );
+                  //   },
+                  // ),
                   _buildNavItem(
                     context,
                     responsive,
@@ -149,7 +175,7 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
                     true,
                         () {
                       Navigator.pop(context);
-                      Navigator.pushReplacement(
+                      Navigator.push(
                         context,
                         MaterialPageRoute(
                           builder: (_) => ProjectPrerequisitesPage(
@@ -172,7 +198,7 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
                     true,
                         () {
                       Navigator.pop(context);
-                      Navigator.pushReplacement(
+                      Navigator.push(
                         context,
                         MaterialPageRoute(
                           builder: (_) => ClientRequirementPage(
@@ -196,7 +222,7 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
                         () {
 
                       Navigator.pop(context);
-                      Navigator.pushReplacement(
+                      Navigator.push(
                         context,
                         MaterialPageRoute(
                           builder: (_) => SiteMeasurementPage(
@@ -224,7 +250,7 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
                       //   return;
                       // }
                       Navigator.pop(context);
-                      Navigator.pushReplacement(
+                      Navigator.push(
                         context,
                         MaterialPageRoute(
                           builder: (_) => SampleDesignFilesPage(
@@ -247,13 +273,8 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
                     _stageState?.sampleDesignCompleted ?? false,
                         () {
                       final currentState = ProjectStageBloc.getCurrentState(widget.project.id);
-                      // if (currentState?. sampleDesignCompleted!= true) {
-                      //   Navigator.pop(context);
-                      //   ToastHelper.showError('Work Stage Not Found, Please Complete Previous Stage First');
-                      //   return;
-                      // }
                       Navigator.pop(context);
-                      Navigator.pushReplacement(
+                      Navigator.push(
                         context,
                         MaterialPageRoute(
                           builder: (_) => WorkScheduleOverviewPage(
@@ -277,7 +298,7 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
                         () {
 
                       Navigator.pop(context);
-                      Navigator.pushReplacement(
+                      Navigator.push(
                         context,
                         MaterialPageRoute(
                           builder: (_) => TechnicalConsultationPage(
@@ -306,7 +327,7 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
                       //   return;
                       // }
                       Navigator.pop(context);
-                      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_)=>
+                      Navigator.push(context, MaterialPageRoute(builder: (_)=>
                       PaymentPage(project: widget.project,
                           organization: widget.organization,
                           userRole: widget.userRole)
@@ -324,7 +345,7 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
                         () {
 
                       Navigator.pop(context);
-                      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_)=>
+                      Navigator.push(context, MaterialPageRoute(builder: (_)=>
                           ModularUnitsPage(project: widget.project,
                               organization: widget.organization,
                               userRole: widget.userRole)
@@ -341,7 +362,7 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
                     true,
                         () {
                       Navigator.pop(context);
-                      Navigator.pushReplacement(
+                      Navigator.push(
                         context,
                         MaterialPageRoute(
                           builder: (_) => OrderMaterialPage(
@@ -355,7 +376,6 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
                     },
                   ),
 
-
                   _buildStageNavItem(
                     context,
                     responsive,
@@ -366,7 +386,7 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
                     true,
                         () {
                       Navigator.pop(context);
-                      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_)=>
+                      Navigator.push(context, MaterialPageRoute(builder: (_)=>
                           MaterialCheckPage(project: widget.project,
                               organization: widget.organization,
                               userRole: widget.userRole,ordermaterailCompleted: true)
@@ -383,7 +403,7 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
                     true,
                         () {
                       Navigator.pop(context);
-                      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_)=>
+                      Navigator.push(context, MaterialPageRoute(builder: (_)=>
                           InstallationPage(project: widget.project,
                               organization: widget.organization,
                               userRole: widget.userRole)
@@ -394,14 +414,14 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
                     context,
                     responsive,
                     'Quality Check',
-                    Icons.view_module,
+                    Icons.check_circle,
                     'qualityCheck',
                     true,
                     true,
                         () {
 
                       Navigator.pop(context);
-                      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_)=>
+                      Navigator.push(context, MaterialPageRoute(builder: (_)=>
                           QualityCheckOverviewPage(project: widget.project,
                               organization: widget.organization,
                               userRole: widget.userRole)
@@ -412,7 +432,7 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
                     context,
                     responsive,
                     'Cleaning And Sanitation',
-                    Icons.view_module,
+                    Icons.cleaning_services_outlined,
                     'cleaning',
                     _stageState?.CleaningCompleted ?? false,
                     _stageState?.QualityCheckCompleted ?? false,
@@ -420,7 +440,7 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
                       final currentState = ProjectStageBloc.getCurrentState(widget.project.id);
 
                       Navigator.pop(context);
-                      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_)=>
+                      Navigator.push(context, MaterialPageRoute(builder: (_)=>
                           CleaningOverviewPage(project: widget.project,
                               organization: widget.organization,
                               userRole: widget.userRole)
@@ -431,7 +451,7 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
                     context,
                     responsive,
                     'Project Delivery',
-                    Icons.view_module,
+                    Icons.production_quantity_limits_sharp,
                     'project',
                     _stageState?.productDeliveryCompleted ?? false,
                     _stageState?.CleaningCompleted ?? false,
@@ -439,7 +459,7 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
                       final currentState = ProjectStageBloc.getCurrentState(widget.project.id);
 
                       Navigator.pop(context);
-                      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_)=>
+                      Navigator.push(context, MaterialPageRoute(builder: (_)=>
                           ProjectDeliveryPage(project: widget.project,
 
                               userRole: widget.userRole, organizationId: widget.organization,)
@@ -453,22 +473,73 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
             const Divider(height: 1),
 
             // Ticket Icon Button - Available for all user roles
-            TicketIconWidget(
-              organizationId: widget.organization.id,
-              organization: widget.organization,
-              userRole: widget.userRole,
-              project: widget.project,
+            // TicketIconWidget(
+            //   organizationId: widget.organization.id,
+            //   organization: widget.organization,
+            //   userRole: widget.userRole,
+            //   project: widget.project,
+            // ),
+            Row(
+              children: [
+                Expanded(
+                  child: TicketIconWidget(
+                      organizationId: widget.organization.id,
+                      organization: widget.organization,
+                      userRole: widget.userRole,
+                      project: widget.project,
+                    //
+                  ),
+                ),
+                Expanded(
+                    child: TextButton(
+                      onPressed: (){
+                        Navigator.pop(context);
+                        Navigator.push(context, MaterialPageRoute(builder: (_)=> PrivacyPolicyPage()));
+                      },
+                      child:const Text('Privacy Policy',style: TextStyle(color: Colors.blue)),
+                    )
+                ),
+
+              ],
             ),
             const Divider(height: 1),
+            
+            // Notification Button
+
+            // const Expanded(
+            //   child: NotificationIconWidget(),
+            // ),
+            // const Divider(height: 1),
 
             // Logout Button
-            const LogoutButtonWidget(
-              showAsListTile: true,
-              label: 'Logout',
-              icon: Icons.logout,
-              iconColor: Colors.red,
-              textColor: Colors.red,
-              title: '',
+            Row(
+              children: [
+                Expanded(
+                  child:   LogoutButtonWidget(
+                    showAsListTile: true,
+                    label: 'Logout',
+                    icon: Icons.logout,
+                    iconColor: Colors.red,
+                    textColor: Colors.red,
+                    title: '',
+                  ),
+                ),
+                Expanded(
+                  child: TextButton(
+                    onPressed: (){
+                      Navigator.push(context, MaterialPageRoute(builder: (_)=>AccountDataDeletionPage(
+                        organization: widget.organization,
+                        project: widget.project,
+                        userRole: widget.userRole,
+                        drawerType: 'project_detail',
+                      )));
+                    },
+                    child:Text('Delete Account',style: TextStyle(color: Colors.red)),
+                  ),
+                )
+
+
+              ],
             ),
           ],
         ),
@@ -508,7 +579,7 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
 
                     TextButton(
                       onPressed: () {
-                        Navigator.pushReplacement(context, MaterialPageRoute(builder: (_)=>ProjectsPage(organization: widget.organization, userRole: widget.userRole)));
+                        Navigator.push(context, MaterialPageRoute(builder: (_)=>ProjectsPage(organization: widget.organization, userRole: widget.userRole)));
                       },
                       child: Text(
                         widget.project.name,
@@ -520,8 +591,13 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
                       ),
                     ),
 
+
                   ],
                 ),
+              ),
+              SizedBox(width: responsive.getSpacing(16)),
+              const Expanded(
+                child: NotificationIconWidget(),
               ),
             ],
           ),
@@ -627,6 +703,5 @@ class _ProjectDetailPageDrawerState extends State<ProjectDetailPageDrawer> {
       ),
     );
   }
-
 
 }

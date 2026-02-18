@@ -16,6 +16,7 @@ import 'package:vertical_living/utils/stage_completion_helper.dart';
 import 'package:vertical_living/views/project/Quality_check_page.dart';
 import 'package:vertical_living/widgets/project_detail_page_drawer.dart';
 import 'package:vertical_living/widgets/image_gallery_viewer.dart';
+import 'package:vertical_living/widgets/stage_guideline_widget.dart';
 
 class InstallationPage extends StatefulWidget {
   final Project project;
@@ -52,7 +53,7 @@ class _InstallationPageState extends State<InstallationPage> {
   }
 
   Future<void> _loadDetails() async {
-    print('[InstallationPage] Loading details for project: ${widget.project.id}');
+    
     setState(() => {
       loading = true,
       error = null,
@@ -60,20 +61,18 @@ class _InstallationPageState extends State<InstallationPage> {
     
     try {
       final response = await ApiService.getInstallationDetails(projectId: widget.project.id);
-      print('[InstallationPage] Installation API response success: ${response.success}');
-      print('[InstallationPage] Installation API response message: ${response.message}');
-      
+
       if (response.success && response.data != null) {
         details = response.data;
         error = null;
-        print('[InstallationPage] ✅ Installation details loaded successfully');
+        
       } else {
         details = null;
         error = 'Installation API Error: ${response.message}';
-        print('[InstallationPage] ❌ Installation API Error: ${response.message}');
+        
       }
     } catch (e) {
-      print('[InstallationPage] ❌ Installation Exception: $e');
+      
       details = null;
       error = 'Installation Exception: ${e.toString()}';
     }
@@ -90,7 +89,7 @@ class _InstallationPageState extends State<InstallationPage> {
       context.read<ProjectStageBloc>().add(CompleteStage(widget.project.id, 11));
       ToastHelper.showSuccess('Installation stage completed');
 
-      Navigator.pushReplacement(
+      Navigator.push(
         context,
         MaterialPageRoute(
           builder: (context) => QualityCheckOverviewPage(
@@ -101,7 +100,7 @@ class _InstallationPageState extends State<InstallationPage> {
         ),
       );
     } catch (e) {
-      print(await InstallationApiService.markCompleted(widget.project.id));
+      
       ToastHelper.showError('Failed to complete stage');
     } finally {
       setState(() => updating = false);
@@ -386,89 +385,104 @@ class _InstallationPageState extends State<InstallationPage> {
 
     return Column(
       children: [
-        SizedBox(
-          width: double.infinity,
-          height: r.getButtonHeight(),
-          child: ElevatedButton.icon(
-            onPressed: !_hasAccess() ? null : _markStageComplete,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: !_hasAccess()
-                  ? const Color(0xFFD1D5DB)
-                  : const Color(0xFF10B981),
-              shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              elevation: 0,
-            ),
-            icon: Icon(
-              isCompleted ? Icons.check_circle : Icons.check_circle_outline,
-              size: r.getIconSize(20),
-            ),
-            label: Text(
-              isCompleted ? 'Completed ✓' : 'Mark Complete',
-              style: TextStyle(
-                fontSize: r.getFontSize(16),
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
+        Row(
+          children: [
+            Expanded(
+              child: SizedBox(
+                height: r.getButtonHeight(),
+                child: ElevatedButton.icon(
+                  onPressed: !_hasAccess() ? null : _markStageComplete,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: !_hasAccess() ? const Color(0xFFD1D5DB) : const Color(0xFF10B981),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    elevation: 0,
+                  ),
+                  icon: Icon(isCompleted ? Icons.check_circle : Icons.check_circle_outline, size: r.getIconSize(20)),
+                  label: Text(isCompleted ? 'Completed' : 'Mark Complete', style: TextStyle(fontSize: r.getFontSize(14), fontWeight: FontWeight.w600, color: Colors.white)),
+                ),
               ),
             ),
-          ),
+            SizedBox(width: r.getSpacing(12)),
+            Expanded(
+              child: SizedBox(
+                height: r.getButtonHeight(),
+                child: ElevatedButton.icon(
+                  onPressed: _hasAccess() ? () {
+                    context.read<ProjectStageBloc>().add(ResetStage(widget.project.id, 11));
+                    ToastHelper.showSuccess('Installation stage reset');
+                  } : null,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _hasAccess() ? const Color(0xFFDC2626) : const Color(0xFFD1D5DB),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    elevation: 0,
+                  ),
+                  icon: Icon(Icons.restart_alt, size: r.getIconSize(20)),
+                  label: Text('Reset Stage', style: TextStyle(fontSize: r.getFontSize(14), fontWeight: FontWeight.w600, color: Colors.white)),
+                ),
+              ),
+            ),
+          ],
         ),
         SizedBox(height: r.getSpacing(12)),
-        SizedBox(
-          width: double.infinity,
-          height: r.getButtonHeight(),
-          child: ElevatedButton.icon(
-            onPressed: _hasAccess()
-                ? () {
-              context
-                  .read<ProjectStageBloc>()
-                  .add(ResetStage(widget.project.id, 11));
-              ToastHelper.showSuccess('Installation stage reset');
-            }
-                : null,
-            style: ElevatedButton.styleFrom(
-              backgroundColor:
-              _hasAccess() ? const Color(0xFFDC2626) : const Color(0xFFD1D5DB),
-              shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              elevation: 0,
+        Row(
+          children: [
+            Expanded(
+              child: SizedBox(
+                height: r.getButtonHeight(),
+                child: ElevatedButton.icon(
+                  onPressed: _hasAccess() ? () => ToastHelper.showSuccess('Will be Update soon...') : null,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _hasAccess() ? const Color(0xFF10B981) : const Color(0xFFD1D5DB),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    elevation: 0,
+                  ),
+                  icon: Icon(Icons.share, size: r.getIconSize(20)),
+                  label: Text('Share Doc', style: TextStyle(fontSize: r.getFontSize(14), fontWeight: FontWeight.w600, color: Colors.white)),
+                ),
+              ),
             ),
-            icon: Icon(Icons.restart_alt, size: r.getIconSize(20)),
-            label: Text(
-              'Reset Stage',
-              style: TextStyle(
-                  fontSize: r.getFontSize(16),
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white),
+            SizedBox(width: r.getSpacing(12)),
+            Expanded(
+              child: SizedBox(
+                height: r.getButtonHeight(),
+                child: ElevatedButton.icon(
+                  onPressed: _hasAccess() ? () => _showGuidelinesDialog() : null,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _hasAccess() ? const Color(0xFF7C3AED) : const Color(0xFFD1D5DB),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    elevation: 0,
+                  ),
+                  icon: Icon(Icons.help_outline, size: r.getIconSize(20)),
+                  label: Text('Guidelines', style: TextStyle(fontSize: r.getFontSize(14), fontWeight: FontWeight.w600, color: Colors.white)),
+                ),
+              ),
             ),
-          ),
-        ),
-        SizedBox(height: r.getSpacing(12)),
-        SizedBox(
-          width: double.infinity,
-          height: r.getButtonHeight(),
-          child: ElevatedButton.icon(
-            onPressed: _hasAccess()
-                ? () => ToastHelper.showSuccess('Document shared')
-                : null,
-            style: ElevatedButton.styleFrom(
-              backgroundColor:
-              _hasAccess() ? const Color(0xFF10B981) : const Color(0xFFD1D5DB),
-              shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              elevation: 0,
-            ),
-            icon: Icon(Icons.share, size: r.getIconSize(20)),
-            label: Text(
-              'Share Doc',
-              style: TextStyle(
-                  fontSize: r.getFontSize(16),
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white),
-            ),
-          ),
+          ],
         ),
       ],
+    );
+  }
+
+  void _showGuidelinesDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Stage Guidelines'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: StageGuidelineWidget(
+            organizationId: widget.organization.id,
+            stageName: 'installation',
+            onGuidelinesUpdated: () {},
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -515,10 +529,10 @@ class _InstallationPageState extends State<InstallationPage> {
           ),
           SizedBox(height: 16),
           _stageRow(
-              Icons.play_circle, 'Started On', startedAt != null ? fmt(startedAt) : 'Not Started', Colors.blue),
+              Icons.play_circle, 'Started On', startedAt != null ? fmt(startedAt) : 'In Progress', Colors.blue),
           SizedBox(height: 12),
           _stageRow(
-              Icons.check_circle, 'Completed On', completedAt != null ? fmt(completedAt) : 'Not Completed', Colors.green),
+              Icons.check_circle, 'Completed On', completedAt != null ? fmt(completedAt) : 'In Progress', Colors.green),
           SizedBox(height: 12),
           _stageRow(Icons.calendar_today, 'Deadline', fmt(deadline), Colors.purple,
               onEdit: _hasAccess() ? _editDeadline : null),

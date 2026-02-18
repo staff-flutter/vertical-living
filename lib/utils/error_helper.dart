@@ -257,6 +257,106 @@ class ErrorHelper {
 
     return cleanMessage;
   }
-}
 
+  /// Get user-friendly error for client requirements operations
+  static String getClientRequirementsError(String errorMessage, int? statusCode) {
+    final lowerError = errorMessage.toLowerCase();
+
+    // Handle specific client requirements errors
+    if (lowerError.contains('token') && (lowerError.contains('invalid') || lowerError.contains('expired'))) {
+      return 'Session expired. Please refresh the page and try again.';
+    }
+
+    if (lowerError.contains('client data') && lowerError.contains('not found')) {
+      return 'Client information not found. Please fill in the client details.';
+    }
+
+    if (lowerError.contains('form') && lowerError.contains('not found')) {
+      return 'Requirement form not found. The form may not be created yet.';
+    }
+
+    if (lowerError.contains('already completed')) {
+      return 'This requirement form has already been completed.';
+    }
+
+    if (lowerError.contains('room') && lowerError.contains('already exists')) {
+      return 'A room with this name already exists. Please use a different name.';
+    }
+
+    if (lowerError.contains('room') && lowerError.contains('not found')) {
+      return 'Room not found. It may have been deleted or doesn\'t exist.';
+    }
+
+    if (lowerError.contains('item') && lowerError.contains('not found')) {
+      return 'Item not found. It may have been deleted or doesn\'t exist.';
+    }
+
+    if (lowerError.contains('file upload') && lowerError.contains('failed')) {
+      return 'File upload failed. Please check your file format and try again.';
+    }
+
+    if (lowerError.contains('file too large') || lowerError.contains('size limit')) {
+      return 'File is too large. Please select a smaller file (max 10MB).';
+    }
+
+    if (lowerError.contains('invalid file type') || lowerError.contains('unsupported format')) {
+      return 'Invalid file type. Please upload only supported formats (PDF, JPG, PNG, MP4, MOV).';
+    }
+
+    if (lowerError.contains('deadline') && lowerError.contains('past')) {
+      return 'Cannot set deadline in the past. Please select a future date.';
+    }
+
+    if (lowerError.contains('validation') && lowerError.contains('failed')) {
+      return 'Please check all required fields and try again.';
+    }
+
+    if (lowerError.contains('email') && lowerError.contains('invalid')) {
+      return 'Please enter a valid email address.';
+    }
+
+    if (lowerError.contains('phone') && lowerError.contains('invalid')) {
+      return 'Please enter a valid phone number with country code.';
+    }
+
+    if (lowerError.contains('required field') || lowerError.contains('missing')) {
+      return 'Please fill in all required fields.';
+    }
+
+    // Handle status codes for client requirements
+    if (statusCode != null) {
+      switch (statusCode) {
+        case 400:
+          if (lowerError.contains('room')) {
+            return 'Invalid room data. Please check the room name and try again.';
+          }
+          if (lowerError.contains('client')) {
+            return 'Invalid client information. Please check all fields and try again.';
+          }
+          return 'Invalid request. Please check your information and try again.';
+        case 401:
+          return 'Authentication failed. Please log in again.';
+        case 403:
+          return 'Access denied. You don\'t have permission to perform this action.';
+        case 404:
+          return 'Resource not found. Please refresh the page and try again.';
+        case 409:
+          return 'Conflict occurred. This action may have already been completed.';
+        case 422:
+          return 'Validation failed. Please check all required fields.';
+        case 429:
+          return 'Too many requests. Please wait a moment and try again.';
+        case 500:
+        case 502:
+        case 503:
+          return 'Server is temporarily unavailable. Please try again later.';
+        case 504:
+          return 'Request timed out. Please try again.';
+      }
+    }
+
+    // Fall back to general error handling
+    return getUserFriendlyError(errorMessage, statusCode);
+  }
+}
 

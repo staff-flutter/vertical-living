@@ -34,7 +34,6 @@ class _ReferenceDesignsPageState extends State<ReferenceDesignsPage> {
     super.initState();
     _service = ReferenceDesignService(ApiService.dio);
     _loadImages();
-    
 
   }
 
@@ -42,49 +41,42 @@ class _ReferenceDesignsPageState extends State<ReferenceDesignsPage> {
     setState(() => _loading = true);
     try {
       final response = await _service.getReferenceImages(organizationId: widget.organizationId);
-      print('=== Load Images Response ===');
-      print('Full Response: ${response.data}');
-      print('Response Type: ${response.data.runtimeType}');
-      
+
       if (response.data['ok'] == true) {
         final data = response.data['data'];
-        print('Data field: $data');
-        print('Data type: ${data.runtimeType}');
-        
+
         List<Map<String, dynamic>> loadedImages = [];
         List<Map<String, dynamic>> loadedPdfs = [];
         
         if (data is Map) {
-          print('Data is Map, checking for referenceImages field');
+          
           if (data['referenceImages'] is List) {
-            print('Found referenceImages list with ${(data['referenceImages'] as List).length} items');
+            
             final allFiles = List<Map<String, dynamic>>.from(data['referenceImages']);
             loadedImages = allFiles.where((file) => _isImageFile(file['url'] ?? '')).toList();
             loadedPdfs = allFiles.where((file) => _isPdfFile(file['url'] ?? '')).toList();
           } else if (data['uploads'] is List) {
-            print('Found uploads list with ${(data['uploads'] as List).length} items');
+            
             final allFiles = List<Map<String, dynamic>>.from(data['uploads']);
             loadedImages = allFiles.where((file) => _isImageFile(file['url'] ?? '')).toList();
             loadedPdfs = allFiles.where((file) => _isPdfFile(file['url'] ?? '')).toList();
           }
         } else if (data is List) {
-          print('Data is List with ${data.length} items');
+          
           final allFiles = List<Map<String, dynamic>>.from(data);
           loadedImages = allFiles.where((file) => _isImageFile(file['url'] ?? '')).toList();
           loadedPdfs = allFiles.where((file) => _isPdfFile(file['url'] ?? '')).toList();
         }
-        
-        print('Setting ${loadedImages.length} images and ${loadedPdfs.length} PDFs to state');
+
         setState(() {
           images = loadedImages;
           pdfs = loadedPdfs;
         });
       } else {
-        print('Response ok is not true');
+        
       }
     } catch (e, stackTrace) {
-      print('Load Images Error: $e');
-      print('Stack trace: $stackTrace');
+
       ToastHelper.showError('Failed to load images');
     } finally {
       setState(() => _loading = false);
@@ -120,13 +112,13 @@ class _ReferenceDesignsPageState extends State<ReferenceDesignsPage> {
     setState(() => _uploading = true);
     try {
       final multipartFiles = await Future.wait(files.map((f) => MultipartFile.fromFile(f.path!, filename: f.name)));
-      print('Uploading ${multipartFiles.length} ${isPdf ? 'PDFs' : 'images'} with tags: $categories');
+      
       final response = await _service.uploadReferenceImages(
         organizationId: widget.organizationId,
         files: multipartFiles,
         tags: categories.isEmpty ? ['general'] : categories,
       );
-      print('Upload Response: ${response.data}');
+      
       if (response.data['ok'] == true) {
         ToastHelper.showSuccess('${isPdf ? 'PDFs' : 'Images'} uploaded successfully');
         setState(() => categories.clear());
@@ -137,7 +129,7 @@ class _ReferenceDesignsPageState extends State<ReferenceDesignsPage> {
         ToastHelper.showError(response.data['message'] ?? 'Upload failed');
       }
     } catch (e) {
-      print('Upload Error: $e');
+      
       ToastHelper.showError('Failed to upload images');
     } finally {
       setState(() => _uploading = false);
@@ -166,7 +158,7 @@ class _ReferenceDesignsPageState extends State<ReferenceDesignsPage> {
 
   Future<void> _downloadPdf(String url, [String? fileName]) async {
     try {
-      print('Attempting to download PDF: $url');
+      
       ToastHelper.showSuccess('Starting download...');
       
       final dio = Dio();
@@ -183,26 +175,25 @@ class _ReferenceDesignsPageState extends State<ReferenceDesignsPage> {
       }
       
       final filePath = '${dir!.path}/$finalFileName';
-      print('Downloading to: $filePath');
-      
+
       await dio.download(url, filePath);
       ToastHelper.showSuccess('PDF downloaded successfully');
       
       // Try to open the downloaded file
       final result = await OpenFilex.open(filePath);
       if (result.type != ResultType.done) {
-        print('OpenFilex result: ${result.type} - ${result.message}');
+        
         ToastHelper.showError('PDF downloaded but cannot open: ${result.message}');
       }
     } catch (e) {
-      print('Download PDF Error: $e');
+      
       ToastHelper.showError('Failed to download PDF: ${e.toString()}');
     }
   }
 
   Future<void> _openPdf(String url) async {
     try {
-      print('Attempting to open PDF: $url');
+      
       final uri = Uri.parse(url);
       
       if (await canLaunchUrl(uri)) {
@@ -216,24 +207,18 @@ class _ReferenceDesignsPageState extends State<ReferenceDesignsPage> {
         ToastHelper.showError('Cannot open PDF - no app available');
       }
     } catch (e) {
-      print('Open PDF Error: $e');
+      
       ToastHelper.showError('Failed to open PDF: ${e.toString()}');
     }
   }
 
   void _openImageGallery(int initialIndex) {
-    print('🖼️ IMAGE GALLERY DEBUG:');
-    print('  - Initial index: $initialIndex');
-    print('  - Total images: ${images.length}');
-    
+
     final imageUrls = images.map((img) => img['url']?.toString() ?? '').where((url) => url.isNotEmpty).toList();
     final imageTitles = images.map((img) => img['name']?.toString() ?? 'Reference Image ${images.indexOf(img) + 1}').toList();
-    
-    print('  - Valid image URLs: ${imageUrls.length}');
-    print('  - Image URLs: $imageUrls');
-    
+
     if (imageUrls.isNotEmpty) {
-      print('  - Opening gallery modal...');
+      
       ToastHelper.showSuccess('Opening image gallery');
       showModalBottomSheet(
         context: context,
@@ -435,8 +420,7 @@ class _ReferenceDesignsPageState extends State<ReferenceDesignsPage> {
                                       image['url'] ?? '',
                                       fit: BoxFit.cover,
                                       errorBuilder: (context, error, stackTrace) {
-                                        print('Image load error: $error');
-                                        print('Image URL: ${image['url']}');
+
                                         return Container(
                                           color: Colors.grey[300],
                                           child: Column(

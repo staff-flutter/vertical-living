@@ -332,7 +332,7 @@ class _ProcurementDetailPageState extends State<ProcurementDetailPage> {
     if (res.success) {
       ToastHelper.showSuccess('PDF generated');
       _fetchDetail();
-      print(res);
+      
     } else {
       ToastHelper.showError(res.message ?? 'Failed to generate PDF');
     }
@@ -770,7 +770,7 @@ class _ProcurementDetailPageState extends State<ProcurementDetailPage> {
 
                 children: _pdfs.map<Widget>((pdf) {
                   final name =
-                      pdf['fileName']?.toString() ?? 'Procurement PDF';
+                      pdf['pdfName']?.toString() ?? 'Procurement PDF';
                   final url = pdf['url']?.toString() ?? '';
                   final id = pdf['_id']?.toString() ?? '';
 
@@ -843,20 +843,20 @@ class _ProcurementDetailPageState extends State<ProcurementDetailPage> {
   }
 
   Future<void> _openPdf(String url) async {
-    final uri = Uri.parse(url);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } else {
+    try {
+      final uri = Uri.parse(url);
+      await launchUrl(uri);
+    } catch (e) {
       ToastHelper.showError('Cannot open PDF');
     }
   }
 
   Future<void> _downloadPdf(String url) async {
-    final uri = Uri.parse(url);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-      ToastHelper.showSuccess('Opening PDF for download');
-    } else {
+    try {
+      final uri = Uri.parse(url);
+      await launchUrl(uri);
+      ToastHelper.showSuccess('Opening PDF');
+    } catch (e) {
       ToastHelper.showError('Cannot download PDF');
     }
   }
