@@ -91,6 +91,7 @@ class _CreateModularProductPageState extends State<CreateModularProductPage> {
   }
 
   Future<void> _submit() async {
+    if (_isSubmitting) return;
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isSubmitting = true);
@@ -130,20 +131,24 @@ class _CreateModularProductPageState extends State<CreateModularProductPage> {
       formData.files.add(MapEntry('3dImages', await MultipartFile.fromFile(image.path)));
     }
 
-    final res = await ModularUnitsApiService.createProductWithImages(
-      organizationId: widget.organizationId,
-      formData: formData,
-    );
+    try {
+      final res = await ModularUnitsApiService.createProductWithImages(
+        organizationId: widget.organizationId,
+        formData: formData,
+      );
 
-    setState(() => _isSubmitting = false);
+      if (!res.success) {
+        ToastHelper.showError(res.message ?? 'Failed to create product');
+        return;
+      }
 
-    if (!res.success) {
-      ToastHelper.showError(res.message ?? 'Failed to create product');
-      return;
+      ToastHelper.showSuccess('Product created successfully');
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      ToastHelper.showError('Error: $e');
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
     }
-
-    ToastHelper.showSuccess('Product created successfully');
-    Navigator.pop(context, true);
   }
 
   @override
@@ -355,9 +360,12 @@ class _CreateModularProductPageState extends State<CreateModularProductPage> {
                       onPressed: _isSubmitting ? null : _submit,
                       child: _isSubmitting
                           ? const SizedBox(
-                        height: 18,
-                        width: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
                       )
                           : const Text('Create Product'),
                     ),

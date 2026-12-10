@@ -50,97 +50,172 @@ class ApiResponse<T> {
 
 class ApiService {
   static late Dio _dio;
+  static final Dio externalDio = Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 20),
+      sendTimeout: const Duration(seconds: 20),
+    ),
+  );
   static late PersistCookieJar _cookieJar;
+  static bool _isClearingSession = false;
 
   static Dio get dio => _dio;
   // import 'dart:convert';
 
   static Future<void> initialize() async {
     Directory appDocDir = await getApplicationDocumentsDirectory();
-    _cookieJar = PersistCookieJar(storage: FileStorage('${appDocDir.path}/.cookies/'));
-
-    _dio = Dio(BaseOptions(
-      baseUrl: 'https://houseofram.in',
-      connectTimeout: const Duration(minutes: 5),
-      receiveTimeout: const Duration(minutes: 5),
-      sendTimeout: const Duration(minutes: 5),
-    ));
+    _cookieJar = PersistCookieJar(
+      storage: FileStorage('${appDocDir.path}/.cookies/'),
+    );
+    _dio = Dio(
+      BaseOptions(
+        baseUrl: 'https://houseofram.in',
+        connectTimeout: const Duration(seconds: 15),
+        receiveTimeout: const Duration(seconds: 20),
+        sendTimeout: const Duration(seconds: 20),
+      ),
+    );
 
     _dio.interceptors.add(CookieManager(_cookieJar));
-    
+
     // Clear cache on fresh install
     await _clearCacheOnFreshInstall();
 
     // Add loading interceptor
-    _dio.interceptors.add(InterceptorsWrapper(
-      onRequest: (options, handler) {
-        // Show loading for all requests except specific ones that shouldn't show loading
-        final url = options.uri.toString();
-        // Skip loading for authentication checks, file uploads, and other background requests
-        // Also skip if LoadingManager is not initialized yet (during app startup)
-        if (LoadingManager.loadingBloc != null &&
-            !url.contains('/isauthenticated') &&
-            !url.contains('/refreshtoken') &&
-            !options.uri.path.contains('/upload') &&
-            !options.uri.path.contains('/download')) {
-          LoadingManager.showLoading(message: 'Loading...');
-        }
-        return handler.next(options);
-      },
-      onResponse: (response, handler) {
-        // Hide loading for successful responses
-        final url = response.requestOptions.uri.toString();
-        if (LoadingManager.loadingBloc != null &&
-            !url.contains('/isauthenticated') &&
-            !url.contains('/refreshtoken') &&
-            !response.requestOptions.uri.path.contains('/upload') &&
-            !response.requestOptions.uri.path.contains('/download')) {
-          LoadingManager.hideLoading();
-        }
-        return handler.next(response);
-      },
-      onError: (error, handler) async {
-        // Hide loading for error responses
-        final url = error.requestOptions.uri.toString();
-        if (LoadingManager.loadingBloc != null &&
-            !url.contains('/isauthenticated') &&
-            !url.contains('/refreshtoken') &&
-            !error.requestOptions.uri.path.contains('/upload') &&
-            !error.requestOptions.uri.path.contains('/download')) {
-          LoadingManager.hideLoading();
-        }
-
-        // Handle timeout errors globally
-        if (error.type == DioExceptionType.receiveTimeout ||
-            error.type == DioExceptionType.sendTimeout ||
-            error.type == DioExceptionType.connectionTimeout) {
-          return handler.reject(DioException(
-            requestOptions: error.requestOptions,
-            error: 'Operation is taking longer than expected. Please check your internet connection and try again.',
-            type: error.type,
-          ));
-        }
-
-        // Handle 401 - session expired
-        if (error.response?.statusCode == 401) {
-          print('🔐 ApiService: 401 Unauthorized detected - session expired');
-          // Clear only session data, not login credentials for auto-login
-          await clearSessionOnly();
+    _dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          if (options.extra['isRetry'] == true) {
+            return handler.next(options);
+          }
+          final url = options.uri.toString();
+          final shouldSkipLoading = url.contains('/isauthenticated') ||
+              url.contains('/refreshtoken') ||
+              options.uri.path.contains('/upload') ||
+              options.uri.path.contains('/download');
           
-          return handler.reject(DioException(
-            requestOptions: error.requestOptions,
-            error: 'Session expired. Please login again.',
-            type: DioExceptionType.badResponse,
-            response: error.response,
-          ));
-        }
+          options.extra['showLoading'] = !shouldSkipLoading;
 
-        // For 400 and other client errors, ensure the error message is preserved
-        // The error will be handled by the catch blocks in individual API methods
-        // which will use getDetailedErrorMessage to extract user-friendly messages
-        return handler.next(error);
-      },
-    ));
+          if (LoadingManager.loadingBloc != null && !shouldSkipLoading) {
+            LoadingManager.showLoading(message: 'Loading...');
+          }
+          return handler.next(options);
+        },
+        onResponse: (response, handler) {
+          if (response.requestOptions.extra['isRetry'] == true) {
+            return handler.next(response);
+          }
+          final shouldShowLoading = response.requestOptions.extra['showLoading'] == true;
+          if (LoadingManager.loadingBloc != null && shouldShowLoading) {
+            LoadingManager.hideLoading();
+          }
+          return handler.next(response);
+        },
+        onError: (error, handler) async {
+          if (error.requestOptions.extra['isRetry'] == true) {
+            return handler.next(error);
+          }
+
+          // --- RETRY LOGIC ---
+          final extra = error.requestOptions.extra;
+          final bool noRetry = extra['noRetry'] == true;
+          final bool isGet = error.requestOptions.method.toUpperCase() == 'GET';
+
+          bool isRetryable(DioException err) {
+            return err.type == DioExceptionType.connectionTimeout ||
+                   err.type == DioExceptionType.receiveTimeout ||
+                   err.type == DioExceptionType.sendTimeout ||
+                   err.type == DioExceptionType.connectionError ||
+                   (err.response?.statusCode != null && [502, 503, 504].contains(err.response!.statusCode));
+          }
+
+          int retryCount = 0;
+          DioException currentError = error;
+
+          while (isGet && !noRetry && retryCount < 2 && isRetryable(currentError)) {
+            final delay = retryCount == 0 ? const Duration(seconds: 1) : const Duration(seconds: 2);
+            await Future.delayed(delay);
+
+            try {
+              final newExtra = Map<String, dynamic>.from(extra);
+              newExtra['isRetry'] = true;
+              
+              final newOptions = currentError.requestOptions.copyWith(extra: newExtra);
+
+              final response = await _dio.fetch(newOptions);
+              // Success!
+              final shouldShowLoading = extra['showLoading'] == true;
+              if (LoadingManager.loadingBloc != null && shouldShowLoading) {
+                LoadingManager.hideLoading();
+              }
+              response.requestOptions.extra.remove('isRetry');
+              return handler.resolve(response);
+            } on DioException catch (e) {
+              retryCount++;
+              currentError = e; // Check if the new error is retryable in the next loop
+            }
+          }
+          // --- END RETRY LOGIC ---
+
+          // Final failure or no retry happened. Proceed with normal path.
+          final shouldShowLoading = extra['showLoading'] == true;
+          if (LoadingManager.loadingBloc != null && shouldShowLoading) {
+            LoadingManager.hideLoading();
+          }
+
+          void logErrorDetail(DioException e) {
+            final pathOnly = e.requestOptions.uri.path;
+            final responseBody = e.response?.data?.toString() ?? '';
+            final truncatedBody = responseBody.length > 200 ? '${responseBody.substring(0, 200)}...' : responseBody;
+            final logMessage = '${e.type} | ${e.requestOptions.method} $pathOnly | Status: ${e.response?.statusCode} | Body: $truncatedBody';
+            ApiLogger.logError('ApiService.onError', logMessage, e.stackTrace);
+          }
+
+          // Handle 401 - session expired
+          if (currentError.response?.statusCode == 401) {
+            final pathLower = currentError.requestOptions.path.toLowerCase();
+            final isAuthEndpoint = pathLower.contains('login') || pathLower.contains('otp') || pathLower.contains('register');
+
+            if (!isAuthEndpoint) {
+              logErrorDetail(currentError);
+              
+              if (!_isClearingSession) {
+                _isClearingSession = true;
+                try {
+                  await clearSessionOnly();
+                } finally {
+                  _isClearingSession = false;
+                }
+              }
+
+              return handler.reject(
+                DioException(
+                  requestOptions: currentError.requestOptions,
+                  error: 'Session expired. Please login again.',
+                  type: DioExceptionType.badResponse,
+                  response: currentError.response,
+                  stackTrace: currentError.stackTrace,
+                ),
+              );
+            }
+          }
+
+          // Map other errors to friendly messages directly in the interceptor
+          logErrorDetail(currentError);
+          final friendlyMessage = getDetailedErrorMessage(currentError);
+          return handler.reject(
+            DioException(
+              requestOptions: currentError.requestOptions,
+              error: friendlyMessage,
+              type: currentError.type,
+              response: currentError.response,
+              stackTrace: currentError.stackTrace,
+            ),
+          );
+        },
+      ),
+    );
   }
 
   static Future<UserRole?> getCurrentUserRole() async {
@@ -151,7 +226,8 @@ class ApiService {
         return _parseRole(userRoleString);
       }
       return null;
-    } catch (e) {
+    } catch (e, stackTrace) {
+      ApiLogger.logError('getCurrentUserRole', e.toString(), stackTrace);
       return null;
     }
   }
@@ -164,12 +240,12 @@ class ApiService {
     }
     return UserRole.owner;
   }
-  
+
   static Future<void> _clearCacheOnFreshInstall() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final isFirstRun = prefs.getBool('is_first_run') ?? true;
-      
+
       if (isFirstRun) {
         // Clear all SharedPreferences except login state
         final keys = prefs.getKeys();
@@ -178,26 +254,26 @@ class ApiService {
             await prefs.remove(key);
           }
         }
-        
+
         // Clear all cookies
         await _cookieJar.deleteAll();
-        
+
         // Mark as not first run
         await prefs.setBool('is_first_run', false);
       }
-    } catch (e) {
-      // Handle error silently
+    } catch (e, stackTrace) {
+      ApiLogger.logError('_clearCacheOnFreshInstall', e.toString(), stackTrace);
     }
   }
-  
+
   static Future<void> clearAllAppData() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       // Only clear when explicitly logging out, not on session validation failure
       await prefs.clear();
       await _cookieJar.deleteAll();
-    } catch (e) {
-      // Handle error silently
+    } catch (e, stackTrace) {
+      ApiLogger.logError('clearAllAppData', e.toString(), stackTrace);
     }
   }
 
@@ -205,8 +281,8 @@ class ApiService {
     try {
       // Clear only session-related data, preserve login state for auto-login
       await _cookieJar.deleteAll();
-    } catch (e) {
-      // Handle error silently
+    } catch (e, stackTrace) {
+      ApiLogger.logError('clearSessionOnly', e.toString(), stackTrace);
     }
   }
 
@@ -238,16 +314,24 @@ class ApiService {
     } on DioError catch (e) {
       // Handle 404 errors gracefully - endpoint might not exist
       if (e.response?.statusCode == 404) {
-        return ApiResponse(success: false, statusCode: 404, message: 'Refresh token endpoint not implemented');
+        return ApiResponse(
+          success: false,
+          statusCode: 404,
+          message: 'Refresh token endpoint not implemented',
+        );
       }
-      return ApiResponse(success: false, statusCode: e.response?.statusCode ?? 0, message: e.message.toString());
+      return ApiResponse(
+        success: false,
+        statusCode: e.response?.statusCode ?? 0,
+        message: e.message.toString(),
+      );
     }
   }
 
   static Future<bool> validateSession(UserRole role) async {
     try {
       ApiResponse<Map<String, dynamic>> response;
-      
+
       switch (role) {
         case UserRole.owner:
           response = await isAuthenticated();
@@ -267,7 +351,7 @@ class ApiService {
         default:
           response = await isAuthenticated();
       }
-      
+
       return response.success;
     } catch (e) {
       print('🔐 ApiService: Session validation failed - $e');
@@ -278,42 +362,83 @@ class ApiService {
   static Future<ApiResponse<Map<String, dynamic>>> isAuthenticated() async {
     try {
       final response = await _dio.get('/api/auth/isauthenticated');
-      return ApiResponse<Map<String, dynamic>>.fromJson(response.data, response.statusCode!);
+      return ApiResponse<Map<String, dynamic>>.fromJson(
+        response.data,
+        response.statusCode!,
+      );
     } on DioError catch (e) {
-      return ApiResponse(success: false, statusCode: e.response?.statusCode ?? 0, message: e.message.toString());
-    }
-  }
-  static Future<ApiResponse<Map<String, dynamic>>> isAuthenticatedCTO() async {
-    try {
-      final response = await _dio.get('/api/auth/CTO/isauthenticated');
-      return ApiResponse<Map<String, dynamic>>.fromJson(response.data, response.statusCode!);
-    } on DioError catch (e) {
-      return ApiResponse(success: false, statusCode: e.response?.statusCode ?? 0, message: e.message.toString());
-    }
-  }
-  static Future<ApiResponse<Map<String, dynamic>>> isAuthenticatedStaff() async {
-    try {
-      final response = await _dio.get('/api/auth/staff/isauthenticated');
-      return ApiResponse<Map<String, dynamic>>.fromJson(response.data, response.statusCode!);
-    } on DioError catch (e) {
-      return ApiResponse(success: false, statusCode: e.response?.statusCode ?? 0, message: e.message.toString());
-    }
-  }
-  static Future<ApiResponse<Map<String, dynamic>>> isAuthenticatedWorker() async {
-    try {
-      final response = await _dio.get('/api/auth/worker/isauthenticated');
-      return ApiResponse<Map<String, dynamic>>.fromJson(response.data, response.statusCode!);
-    } on DioError catch (e) {
-      return ApiResponse(success: false, statusCode: e.response?.statusCode ?? 0, message: e.message.toString());
+      return ApiResponse(
+        success: false,
+        statusCode: e.response?.statusCode ?? 0,
+        message: e.message.toString(),
+      );
     }
   }
 
-  static Future<ApiResponse<Map<String, dynamic>>> isAuthenticatedClient() async {
+  static Future<ApiResponse<Map<String, dynamic>>> isAuthenticatedCTO() async {
+    try {
+      final response = await _dio.get('/api/auth/CTO/isauthenticated');
+      return ApiResponse<Map<String, dynamic>>.fromJson(
+        response.data,
+        response.statusCode!,
+      );
+    } on DioError catch (e) {
+      return ApiResponse(
+        success: false,
+        statusCode: e.response?.statusCode ?? 0,
+        message: e.message.toString(),
+      );
+    }
+  }
+
+  static Future<ApiResponse<Map<String, dynamic>>>
+  isAuthenticatedStaff() async {
+    try {
+      final response = await _dio.get('/api/auth/staff/isauthenticated');
+      return ApiResponse<Map<String, dynamic>>.fromJson(
+        response.data,
+        response.statusCode!,
+      );
+    } on DioError catch (e) {
+      return ApiResponse(
+        success: false,
+        statusCode: e.response?.statusCode ?? 0,
+        message: e.message.toString(),
+      );
+    }
+  }
+
+  static Future<ApiResponse<Map<String, dynamic>>>
+  isAuthenticatedWorker() async {
+    try {
+      final response = await _dio.get('/api/auth/worker/isauthenticated');
+      return ApiResponse<Map<String, dynamic>>.fromJson(
+        response.data,
+        response.statusCode!,
+      );
+    } on DioError catch (e) {
+      return ApiResponse(
+        success: false,
+        statusCode: e.response?.statusCode ?? 0,
+        message: e.message.toString(),
+      );
+    }
+  }
+
+  static Future<ApiResponse<Map<String, dynamic>>>
+  isAuthenticatedClient() async {
     try {
       final response = await _dio.get('/api/auth/client/isauthenticated');
-      return ApiResponse<Map<String, dynamic>>.fromJson(response.data, response.statusCode!);
+      return ApiResponse<Map<String, dynamic>>.fromJson(
+        response.data,
+        response.statusCode!,
+      );
     } on DioError catch (e) {
-      return ApiResponse(success: false, statusCode: e.response?.statusCode ?? 0, message: e.message.toString());
+      return ApiResponse(
+        success: false,
+        statusCode: e.response?.statusCode ?? 0,
+        message: e.message.toString(),
+      );
     }
   }
 
@@ -325,18 +450,44 @@ class ApiService {
       if (response.statusCode == 200 && response.data['ok'] == true) {
         final data = response.data['data'];
         if (data is List) {
-          return ApiResponse(success: true, statusCode: 200, message: 'Success', data: data);
+          return ApiResponse(
+            success: true,
+            statusCode: 200,
+            message: 'Success',
+            data: data,
+          );
         } else if (data is Map) {
-          return ApiResponse(success: true, statusCode: 200, message: 'Success', data: [data]);
+          return ApiResponse(
+            success: true,
+            statusCode: 200,
+            message: 'Success',
+            data: [data],
+          );
         } else {
-          return ApiResponse(success: false, statusCode: 200, message: 'Unexpected data format', data: []);
+          return ApiResponse(
+            success: false,
+            statusCode: 200,
+            message: 'Unexpected data format',
+            data: [],
+          );
         }
       }
-      return ApiResponse(success: false, statusCode: response.statusCode ?? 400, message: response.data['message'] ?? 'Failed to get organizations', data: []);
+      return ApiResponse(
+        success: false,
+        statusCode: response.statusCode ?? 400,
+        message: response.data['message'] ?? 'Failed to get organizations',
+        data: [],
+      );
     } catch (e) {
-      return ApiResponse(success: false, statusCode: 0, message: e.toString(), data: []);
+      return ApiResponse(
+        success: false,
+        statusCode: 0,
+        message: e.toString(),
+        data: [],
+      );
     }
   }
+
   static Future<ApiResponse<Map<String, dynamic>>> getSingleOrganization({
     required String orgId,
   }) async {
@@ -344,23 +495,10 @@ class ApiService {
     try {
       final res = await _dio.get(endpoint);
 
-      // Expected response:
-      // {
-      //   "message": "fetched successfully",
-      //   "ok": true,
-      //   "data": {
-      //      "type": "startup",
-      //      "organizationName": "dummy org",
-      //      "_id": "jldsfl;sjlk;",
-      //      "address": "5th stre...",
-      //      "logoUrl": "https://example.com",
-      //      "userId": "363292738",
-      //      "organizationPhoneNo": 708709709,
-      //      "planType": null,
-      //      "planStatus": "inactive",
-      //      "planValidTill": null
-      //   }
-      // }
+      // ── TEMP DEBUG ──────────────────────────────
+      print('=== getSingleOrganization raw response ===');
+      print(res.data);
+      // ─────────────────────────────────────────────
 
       return ApiResponse<Map<String, dynamic>>.fromJson(
         res.data as Map<String, dynamic>,
@@ -375,42 +513,92 @@ class ApiService {
     }
   }
 
+  // static Future<ApiResponse<Map<String, dynamic>>> getSingleOrganization({
+  //   required String orgId,
+  // }) async {
+  //   final endpoint = '/api/orgs/getsingleorganization/$orgId';
+  //   try {
+  //     final res = await _dio.get(endpoint);
+
+  //     // Expected response:
+  //     // {
+  //     //   "message": "fetched successfully",
+  //     //   "ok": true,
+  //     //   "data": {
+  //     //      "type": "startup",
+  //     //      "organizationName": "dummy org",
+  //     //      "_id": "jldsfl;sjlk;",
+  //     //      "address": "5th stre...",
+  //     //      "logoUrl": "https://example.com",
+  //     //      "userId": "363292738",
+  //     //      "organizationPhoneNo": 708709709,
+  //     //      "planType": null,
+  //     //      "planStatus": "inactive",
+  //     //      "planValidTill": null
+  //     //   }
+  //     // }
+
+  //     return ApiResponse<Map<String, dynamic>>.fromJson(
+  //       res.data as Map<String, dynamic>,
+  //       res.statusCode ?? 200,
+  //     );
+  //   } on DioException catch (e) {
+  //     return ApiResponse(
+  //       success: false,
+  //       statusCode: e.response?.statusCode ?? 0,
+  //       message: e.message ?? 'Failed to fetch organization',
+  //     );
+  //   }
+  // }
+
   /// Public method to extract user-friendly error messages from API errors
   /// This should be used by all services to ensure consistent error message handling
   static String getDetailedErrorMessage(dynamic error) {
     // Handle DioException with response data
     if (error is DioException) {
       // First, try to extract message from API response
-      if (error.response != null && error.response!.data != null) {
-        final responseData = error.response!.data;
+      if (error.response != null) {
+        final statusCode = error.response!.statusCode;
         
+        // Only parse server message if it's a 4xx error. For 5xx, use generic error.
+        if (statusCode != null && statusCode >= 400 && statusCode < 500 && error.response!.data != null) {
+          final responseData = error.response!.data;
+
         // Handle Map response (most common format)
         if (responseData is Map<String, dynamic>) {
+          // Razorpay specific error shape
+          if (responseData['error'] is Map<String, dynamic>) {
+            final nestedError = responseData['error'] as Map<String, dynamic>;
+            if (nestedError['description'] is String && nestedError['description'].toString().isNotEmpty) {
+              return nestedError['description'] as String;
+            }
+          }
+
           // Try different possible message fields
           String? message = responseData['message'] as String?;
           if (message != null && message.isNotEmpty) {
             return message;
           }
-          
+
           // Try 'error' field
           message = responseData['error'] as String?;
           if (message != null && message.isNotEmpty) {
             return message;
           }
-          
+
           // Try 'msg' field
           message = responseData['msg'] as String?;
           if (message != null && message.isNotEmpty) {
             return message;
           }
-          
+
           // Try 'errorMessage' field
           message = responseData['errorMessage'] as String?;
           if (message != null && message.isNotEmpty) {
             return message;
           }
         }
-        
+
         // Handle String response
         if (responseData is String) {
           // Try to parse as JSON if it looks like JSON
@@ -423,27 +611,30 @@ class ApiService {
               }
             }
           } catch (_) {
-            // If not JSON, return the string itself if it's meaningful
-            if (responseData.trim().isNotEmpty && 
-                !responseData.contains('DioException') &&
-                !responseData.contains('bad response')) {
-              return responseData;
+            // If not JSON, return the string itself if it's meaningful and not HTML/XML
+            final str = responseData.trim();
+            if (str.isNotEmpty &&
+                !str.startsWith('<') &&
+                !str.contains('DioException') &&
+                !str.contains('bad response')) {
+              return str;
             }
           }
         }
+        }
       }
-      
+
       // Handle specific DioException types
       if (error.type == DioExceptionType.connectionTimeout ||
           error.type == DioExceptionType.receiveTimeout ||
           error.type == DioExceptionType.sendTimeout) {
         return 'Request timeout. Please check your internet connection and try again.';
       }
-      
+
       if (error.type == DioExceptionType.connectionError) {
         return 'Unable to connect to server. Please check your internet connection.';
       }
-      
+
       // For status code errors, provide generic message if no specific message found
       if (error.response != null) {
         final statusCode = error.response!.statusCode;
@@ -460,7 +651,7 @@ class ApiService {
         }
       }
     }
-    
+
     // Handle other error types
     final errorString = error.toString();
     if (errorString.contains('Failed host lookup')) {
@@ -471,14 +662,9 @@ class ApiService {
     } else if (errorString.contains('SocketException')) {
       return 'Network error. Please check your internet connection.';
     }
-    
-    // Last resort: return a clean error message
-    // Remove technical details like "DioException [bad response]"
-    if (errorString.contains('DioException')) {
-      return 'An error occurred while processing your request. Please try again.';
-    }
-    
-    return errorString;
+
+    // Last resort: return a generic friendly message
+    return 'An unexpected error occurred. Please try again.';
   }
 
   // ============================================
@@ -512,7 +698,7 @@ class ApiService {
             // Accept any status code to handle manually
             return status != null && status < 500;
           },
-          receiveTimeout: const Duration(seconds: 60)
+          receiveTimeout: const Duration(seconds: 60),
         ),
       );
 
@@ -540,7 +726,6 @@ class ApiService {
         response.statusCode!,
       );
     } on DioException catch (e) {
-
       if (e.type == DioExceptionType.connectionTimeout ||
           e.type == DioExceptionType.receiveTimeout) {
         return ApiResponse(
@@ -572,7 +757,8 @@ class ApiService {
   }
 
   Future<ApiResponse<Map<String, dynamic>>> deleteOrganization(
-      String orgId) async {
+    String orgId,
+  ) async {
     const endpoint = 'deleteOrganization';
     final url = '/api/orgs/deleteorganization/$orgId';
 
@@ -582,7 +768,8 @@ class ApiService {
       final response = await _dio.delete(
         url,
         options: Options(
-            validateStatus: (status) => status != null && status < 500),
+          validateStatus: (status) => status != null && status < 500,
+        ),
       );
 
       if (response.statusCode == 404) {
@@ -613,443 +800,14 @@ class ApiService {
   // ============================================
   // AUTHENTICATION APIs
   // ============================================
+  // ─── LOGIN (Unified) ───────────────────────────────────────────────────────
 
-  Future<ApiResponse<Map<String, dynamic>>> registerOwner({
-    required String email,
-    required String password,
-    required String username,
-    required String phoneNo,
-  }) async {
-    const endpoint = 'registerOwner';
-    const url = '/api/auth/registeruser';
-    final body = {
-      'email': email,
-      'password': password,
-      'username': username,
-      'phoneNo': phoneNo,
-    };
-
-    try {
-      ApiLogger.logRequest('POST', 'https://houseofram.in$url', body);
-
-      final response = await _dio.post(
-        url,
-        data: body,
-        options: Options(
-            validateStatus: (status) => status != null && status < 500),
-      );
-
-      if (response.statusCode == 404) {
-        return ApiResponse(
-          success: false,
-          statusCode: 404,
-          message: 'Registration endpoint not found',
-          errorCode: 'ENDPOINT_NOT_FOUND',
-        );
-      }
-
-      return ApiResponse<Map<String, dynamic>>.fromJson(
-        response.data,
-        response.statusCode!,
-      );
-    } catch (e, stackTrace) {
-      final errorMessage = getDetailedErrorMessage(e);
-      ApiLogger.logError(endpoint, e.toString(), stackTrace);
-      return ApiResponse(
-        success: false,
-        statusCode: 0,
-        message: errorMessage,
-        errorCode: 'NETWORK_ERROR',
-      );
-    }
-  }
-  static String _encodeInvitePayload(Map<String, dynamic> payload) {
-    // Encodes JSON as Base64 (standard) for body or query usage
-    final jsonStr = jsonEncode(payload);
-    return base64.encode(utf8.encode(jsonStr));
-  }
-
-  static Future<ApiResponse<Map<String, dynamic>>> registerCTO({
-    required String inviteToken,
-    required String email,
-    required String password,
-    required String ctoName,
-    required String phoneNo,
-  }) async {
-    const endpoint = '/api/auth/CTO/registerCTO';
-    try {
-      final payload = _encodeInvitePayload({
-        'invite': inviteToken,
-        'email': email,
-        'password': password,
-        'CTOName': ctoName,
-        'phoneNo': phoneNo,
-      });
-
-      final response = await _dio.post(
-        endpoint,
-        data: {'invite': payload},
-        options: Options(contentType: Headers.jsonContentType),
-      );
-
-      return ApiResponse<Map<String, dynamic>>.fromJson(
-        response.data as Map<String, dynamic>,
-        response.statusCode ?? 200,
-      );
-    } on DioException catch (e) {
-      return ApiResponse(
-        success: false,
-        statusCode: e.response?.statusCode ?? 0,
-        message: e.message ?? 'CTO registration failed',
-      );
-    }
-  }
-
-  static Future<ApiResponse<Map<String, dynamic>>> registerStaff({
-    required String inviteToken,
-    required String email,
-    required String password,
-    required String staffName,
-    required String phoneNo,
-  }) async {
-    const endpoint = '/api/auth/staff/registerstaff';
-    try {
-      final payload = _encodeInvitePayload({
-        'invite': inviteToken,
-        'email': email,
-        'password': password,
-        'staffName': staffName,
-        'phoneNo': phoneNo,
-      });
-
-      final response = await _dio.post(
-        endpoint,
-        data: {'invite': payload},
-        options: Options(contentType: Headers.jsonContentType),
-      );
-
-      return ApiResponse<Map<String, dynamic>>.fromJson(
-        response.data as Map<String, dynamic>,
-        response.statusCode ?? 200,
-      );
-    } on DioException catch (e) {
-      return ApiResponse(
-        success: false,
-        statusCode: e.response?.statusCode ?? 0,
-        message: e.message ?? 'Staff registration failed',
-      );
-    }
-  }
-
-  static Future<ApiResponse<Map<String, dynamic>>> registerWorker({
-    required String inviteToken,
-    required String email,
-    required String password,
-    required String workerName,
-    required String phoneNo,
-  }) async {
-    const endpoint = '/api/auth/worker/registerworker';
-    try {
-      final payload = _encodeInvitePayload({
-        'email': email,
-        'password': password,
-        'workerName': workerName,
-        'phoneNo': phoneNo,
-      });
-
-      final url = '$endpoint?invite=${Uri.encodeQueryComponent(payload)}';
-
-      final response = await _dio.post(url);
-
-      return ApiResponse<Map<String, dynamic>>.fromJson(
-        response.data as Map<String, dynamic>,
-        response.statusCode ?? 200,
-      );
-    } on DioException catch (e) {
-      return ApiResponse(
-        success: false,
-        statusCode: e.response?.statusCode ?? 0,
-        message: e.message ?? 'Worker registration failed',
-      );
-    }
-  }
-
-  static Future<ApiResponse<Map<String, dynamic>>> registerClient({
-    required String inviteToken,
-    required String email,
-    required String password,
-    required String clientName,
-    required String phoneNo,
-  }) async {
-    const endpoint = '/api/auth/client/registerclient';
-    try {
-      final payload = _encodeInvitePayload({
-        'email': email,
-        'password': password,
-        'clientName': clientName,
-        'phoneNo': phoneNo,
-      });
-
-      final url = '$endpoint?invite=${Uri.encodeQueryComponent(payload)}';
-
-      final response = await _dio.post(url);
-
-      return ApiResponse<Map<String, dynamic>>.fromJson(
-        response.data as Map<String, dynamic>,
-        response.statusCode ?? 200,
-      );
-    } on DioException catch (e) {
-      return ApiResponse(
-        success: false,
-        statusCode: e.response?.statusCode ?? 0,
-        message: e.message ?? 'Client registration failed',
-      );
-    }
-  }
-
-  static Future<ApiResponse<Map<String, dynamic>>> forgotPasswordOwner({
-    required String email,
-  }) async {
-    const endpoint = '/api/auth/forgotpassword';
-    try {
-      final res = await _dio.post(
-        endpoint,
-        data: {'email': email},
-        options: Options(contentType: Headers.jsonContentType),
-      );
-      return ApiResponse<Map<String, dynamic>>.fromJson(
-        res.data as Map<String, dynamic>,
-        res.statusCode ?? 200,
-      );
-    } on DioException catch (e) {
-      return ApiResponse(
-        success: false,
-        statusCode: e.response?.statusCode ?? 0,
-        message: e.message ?? 'Failed to send reset email',
-      );
-    }
-  }
-
-  static Future<ApiResponse<Map<String, dynamic>>> forgotPasswordCTO({
-    required String email,
-  }) async {
-    const endpoint = '/api/auth/CTO/forgotpassword';
-    try {
-      final res = await _dio.post(
-        endpoint,
-        data: {'email': email},
-        options: Options(contentType: Headers.jsonContentType),
-      );
-      return ApiResponse<Map<String, dynamic>>.fromJson(
-        res.data as Map<String, dynamic>,
-        res.statusCode ?? 200,
-      );
-    } on DioException catch (e) {
-      return ApiResponse(
-        success: false,
-        statusCode: e.response?.statusCode ?? 0,
-        message: e.message ?? 'Failed to send reset email',
-      );
-    }
-  }
-
-  static Future<ApiResponse<Map<String, dynamic>>> forgotPasswordStaff({
-    required String email,
-  }) async {
-    const endpoint = '/api/auth/staff/forgotpassword';
-    try {
-      final res = await _dio.post(
-        endpoint,
-        data: {'email': email},
-        options: Options(contentType: Headers.jsonContentType),
-      );
-      return ApiResponse<Map<String, dynamic>>.fromJson(
-        res.data as Map<String, dynamic>,
-        res.statusCode ?? 200,
-      );
-    } on DioException catch (e) {
-      return ApiResponse(
-        success: false,
-        statusCode: e.response?.statusCode ?? 0,
-        message: e.message ?? 'Failed to send reset email',
-      );
-    }
-  }
-
-  static Future<ApiResponse<Map<String, dynamic>>> forgotPasswordWorker({
-    required String email,
-  }) async {
-    const endpoint = '/api/auth/worker/forgotpassword';
-    try {
-      final res = await _dio.post(
-        endpoint,
-        data: {'email': email},
-        options: Options(contentType: Headers.jsonContentType),
-      );
-      return ApiResponse<Map<String, dynamic>>.fromJson(
-        res.data as Map<String, dynamic>,
-        res.statusCode ?? 200,
-      );
-    } on DioException catch (e) {
-      return ApiResponse(
-        success: false,
-        statusCode: e.response?.statusCode ?? 0,
-        message: e.message ?? 'Failed to send reset email',
-      );
-    }
-  }
-
-  static Future<ApiResponse<Map<String, dynamic>>> forgotPasswordClient({
-    required String email,
-  }) async {
-    const endpoint = '/api/auth/client/forgotpassword';
-    try {
-      final res = await _dio.post(
-        endpoint,
-        data: {'email': email},
-        options: Options(contentType: Headers.jsonContentType),
-      );
-      return ApiResponse<Map<String, dynamic>>.fromJson(
-        res.data as Map<String, dynamic>,
-        res.statusCode ?? 200,
-      );
-    } on DioException catch (e) {
-      return ApiResponse(
-        success: false,
-        statusCode: e.response?.statusCode ?? 0,
-        message: e.message ?? 'Failed to send reset email',
-      );
-    }
-  }
-
-  // -------Reset Passwords--------
-  static Future<ApiResponse<Map<String, dynamic>>> resetPasswordOwner({
-    required String token,
-    required String password,
-  }) async {
-    const endpoint = '/api/auth/resetpassword';
-    try {
-      final res = await _dio.post(
-        endpoint,
-        data: {'token': token, 'password': password},
-        options: Options(contentType: Headers.jsonContentType),
-      );
-      return ApiResponse<Map<String, dynamic>>.fromJson(
-        res.data as Map<String, dynamic>,
-        res.statusCode ?? 200,
-      );
-    } on DioException catch (e) {
-      return ApiResponse(
-        success: false,
-        statusCode: e.response?.statusCode ?? 0,
-        message: e.message ?? 'Password reset failed',
-      );
-    }
-  }
-
-  static Future<ApiResponse<Map<String, dynamic>>> resetPasswordCTO({
-    required String token,
-    required String password,
-  }) async {
-    const endpoint = '/api/auth/CTO/resetpassword';
-    try {
-      final res = await _dio.post(
-        endpoint,
-        data: {'token': token, 'password': password},
-        options: Options(contentType: Headers.jsonContentType),
-      );
-      return ApiResponse<Map<String, dynamic>>.fromJson(
-        res.data as Map<String, dynamic>,
-        res.statusCode ?? 200,
-      );
-    } on DioException catch (e) {
-      return ApiResponse(
-        success: false,
-        statusCode: e.response?.statusCode ?? 0,
-        message: e.message ?? 'Password reset failed',
-      );
-    }
-  }
-  static Future<ApiResponse<Map<String, dynamic>>> resetPasswordStaff({
-    required String token,
-    required String password,
-  }) async {
-    const endpoint = '/api/auth/staff/resetpassword';
-    try {
-      final res = await _dio.post(
-        endpoint,
-        data: {'token': token, 'password': password},
-        options: Options(contentType: Headers.jsonContentType),
-      );
-      return ApiResponse<Map<String, dynamic>>.fromJson(
-        res.data as Map<String, dynamic>,
-        res.statusCode ?? 200,
-      );
-    } on DioException catch (e) {
-      return ApiResponse(
-        success: false,
-        statusCode: e.response?.statusCode ?? 0,
-        message: e.message ?? 'Password reset failed',
-      );
-    }
-  }
-
-  static Future<ApiResponse<Map<String, dynamic>>> resetPasswordWorker({
-    required String token,
-    required String password,
-  }) async {
-    const endpoint = '/api/auth/worker/resetpassword';
-    try {
-      final res = await _dio.post(
-        endpoint,
-        data: {'token': token, 'password': password},
-        options: Options(contentType: Headers.jsonContentType),
-      );
-      return ApiResponse<Map<String, dynamic>>.fromJson(
-        res.data as Map<String, dynamic>,
-        res.statusCode ?? 200,
-      );
-    } on DioException catch (e) {
-      return ApiResponse(
-        success: false,
-        statusCode: e.response?.statusCode ?? 0,
-        message: e.message ?? 'Password reset failed',
-      );
-    }
-  }
-
-  static Future<ApiResponse<Map<String, dynamic>>> resetPasswordClient({
-    required String token,
-    required String password,
-  }) async {
-    const endpoint = '/api/auth/client/resetpassword';
-    try {
-      final res = await _dio.post(
-        endpoint,
-        data: {'token': token, 'password': password},
-        options: Options(contentType: Headers.jsonContentType),
-      );
-      return ApiResponse<Map<String, dynamic>>.fromJson(
-        res.data as Map<String, dynamic>,
-        res.statusCode ?? 200,
-      );
-    } on DioException catch (e) {
-      return ApiResponse(
-        success: false,
-        statusCode: e.response?.statusCode ?? 0,
-        message: e.message ?? 'Password reset failed',
-      );
-    }
-  }
-
-  //-----login------
-
-  Future<ApiResponse<Map<String, dynamic>>> loginOwner({
+  Future<ApiResponse<Map<String, dynamic>>> login({
     required String email,
     required String password,
   }) async {
-    const endpoint = 'loginOwner';
-    const url = '/api/auth/login';
+    const endpoint = 'login';
+    const url = '/api/auth/v1/login';
     final body = {'email': email, 'password': password};
 
     try {
@@ -1060,8 +818,9 @@ class ApiService {
         data: body,
         options: Options(
           validateStatus: (status) => status != null && status < 500,
+          receiveTimeout: const Duration(seconds: 60),
         ),
-      ).timeout(const Duration(seconds: 60));
+      );
 
       if (response.statusCode == 404) {
         return ApiResponse(
@@ -1088,13 +847,27 @@ class ApiService {
     }
   }
 
-  Future<ApiResponse<Map<String, dynamic>>> loginCTO({
+  // ─── REGISTER (Unified — all roles except owner) ──────────────────────────
+  // For owner registration, pass invite token from the owner invite link.
+  // invite is always sent in the request body (never as query param).
+
+  Future<ApiResponse<Map<String, dynamic>>> registerUser({
     required String email,
     required String password,
+    required String
+    name, // maps to username / staffName / workerName etc. on backend
+    required String phoneNo,
+    String? invite, // required for all roles; owner invite also goes here
   }) async {
-    const endpoint = 'loginCTO';
-    const url = '/api/auth/CTO/login';
-    final body = {'email': email, 'password': password};
+    const endpoint = 'registerUser';
+    const url = '/api/auth/v1/registeruser';
+    final body = <String, dynamic>{
+      'email': email,
+      'password': password,
+      'name': name,
+      'phoneNo': phoneNo,
+      if (invite != null) 'invite': invite,
+    };
 
     try {
       ApiLogger.logRequest('POST', 'https://houseofram.in$url', body);
@@ -1103,14 +876,15 @@ class ApiService {
         url,
         data: body,
         options: Options(
-            validateStatus: (status) => status != null && status < 500),
+          validateStatus: (status) => status != null && status < 500,
+        ),
       );
 
       if (response.statusCode == 404) {
         return ApiResponse(
           success: false,
           statusCode: 404,
-          message: 'CTO login endpoint not found',
+          message: 'Registration endpoint not found',
           errorCode: 'ENDPOINT_NOT_FOUND',
         );
       }
@@ -1131,13 +905,41 @@ class ApiService {
     }
   }
 
-  Future<ApiResponse<Map<String, dynamic>>> loginStaff({
+  // ─── REGISTER ORG + OWNER (110A) ──────────────────────────────────────────
+
+  Future<ApiResponse<Map<String, dynamic>>> registerOrgAndOwner({
     required String email,
     required String password,
+    required String username,
+    required String phoneNo,
+    required String organizationName,
+    required String type,
+    required String address,
+    required String registeredEntity,
+    String? logoUrl,
+    String? organizationPhoneNo,
+    String? secondaryPhoneNo,
+    String? website,
+    String? gstin,
   }) async {
-    const endpoint = 'loginStaff';
-    const url = '/api/auth/staff/login';
-    final body = {'email': email, 'password': password};
+    const endpoint = 'registerOrgAndOwner';
+    const url = '/api/auth/v1/register/org-and-owner';
+    final body = <String, dynamic>{
+      'email': email,
+      'password': password,
+      'username': username,
+      'phoneNo': phoneNo,
+      'organizationName': organizationName,
+      'type': type,
+      'address': address,
+      'registeredEntity': registeredEntity,
+      if (logoUrl != null) 'logoUrl': logoUrl,
+      if (organizationPhoneNo != null)
+        'organizationPhoneNo': organizationPhoneNo,
+      if (secondaryPhoneNo != null) 'secondaryPhoneNo': secondaryPhoneNo,
+      if (website != null) 'website': website,
+      if (gstin != null) 'gstin': gstin,
+    };
 
     try {
       ApiLogger.logRequest('POST', 'https://houseofram.in$url', body);
@@ -1146,14 +948,15 @@ class ApiService {
         url,
         data: body,
         options: Options(
-            validateStatus: (status) => status != null && status < 500),
+          validateStatus: (status) => status != null && status < 500,
+        ),
       );
 
       if (response.statusCode == 404) {
         return ApiResponse(
           success: false,
           statusCode: 404,
-          message: 'Staff login endpoint not found',
+          message: 'Org+Owner registration endpoint not found',
           errorCode: 'ENDPOINT_NOT_FOUND',
         );
       }
@@ -1174,95 +977,63 @@ class ApiService {
     }
   }
 
-  Future<ApiResponse<Map<String, dynamic>>> loginWorker({
+  // ─── FORGOT PASSWORD (Unified) ────────────────────────────────────────────
+
+  static Future<ApiResponse<Map<String, dynamic>>> forgotPassword({
     required String email,
-    required String password,
   }) async {
-    const endpoint = 'loginWorker';
-    const url = '/api/auth/worker/login';
-    final body = {'email': email, 'password': password};
-
+    const endpoint = '/api/auth/v1/forgotpassword';
     try {
-      ApiLogger.logRequest('POST', 'https://houseofram.in$url', body);
-
-      final response = await _dio.post(
-        url,
-        data: body,
-        options: Options(
-            validateStatus: (status) => status != null && status < 500),
+      final res = await _dio.post(
+        endpoint,
+        data: {'email': email},
+        options: Options(contentType: Headers.jsonContentType),
       );
-
-      if (response.statusCode == 404) {
-        return ApiResponse(
-          success: false,
-          statusCode: 404,
-          message: 'Worker login endpoint not found',
-          errorCode: 'ENDPOINT_NOT_FOUND',
-        );
-      }
-
       return ApiResponse<Map<String, dynamic>>.fromJson(
-        response.data,
-        response.statusCode!,
+        res.data as Map<String, dynamic>,
+        res.statusCode ?? 200,
       );
-    } catch (e, stackTrace) {
-      final errorMessage = getDetailedErrorMessage(e);
-      ApiLogger.logError(endpoint, e.toString(), stackTrace);
+    } on DioException catch (e) {
       return ApiResponse(
         success: false,
-        statusCode: 0,
-        message: errorMessage,
-        errorCode: 'NETWORK_ERROR',
+        statusCode: e.response?.statusCode ?? 0,
+        message: e.message ?? 'Failed to send reset email',
       );
     }
   }
 
-  Future<ApiResponse<Map<String, dynamic>>> loginClient({
-    required String email,
+  // ─── RESET PASSWORD (Unified) ─────────────────────────────────────────────
+
+  static Future<ApiResponse<Map<String, dynamic>>> resetPassword({
+    required String token,
     required String password,
   }) async {
-    const endpoint = 'loginClient';
-    const url = '/api/auth/client/login';
-    final body = {'email': email, 'password': password};
-
+    const endpoint = '/api/auth/v1/resetpassword';
     try {
-      ApiLogger.logRequest('POST', 'https://houseofram.in$url', body);
-
-      final response = await _dio.post(
-        url,
-        data: body,
-        options: Options(
-            validateStatus: (status) => status != null && status < 500),
+      final res = await _dio.post(
+        endpoint,
+        data: {'token': token, 'password': password},
+        options: Options(contentType: Headers.jsonContentType),
       );
-
-      if (response.statusCode == 404) {
-        return ApiResponse(
-          success: false,
-          statusCode: 404,
-          message: 'Client login endpoint not found',
-          errorCode: 'ENDPOINT_NOT_FOUND',
-        );
-      }
-
       return ApiResponse<Map<String, dynamic>>.fromJson(
-        response.data,
-        response.statusCode!,
+        res.data as Map<String, dynamic>,
+        res.statusCode ?? 200,
       );
-    } catch (e, stackTrace) {
-      final errorMessage = getDetailedErrorMessage(e);
-      ApiLogger.logError(endpoint, e.toString(), stackTrace);
+    } on DioException catch (e) {
       return ApiResponse(
         success: false,
-        statusCode: 0,
-        message: errorMessage,
-        errorCode: 'NETWORK_ERROR',
+        statusCode: e.response?.statusCode ?? 0,
+        message: e.message ?? 'Password reset failed',
       );
     }
   }
+
+  // ─── LOGOUT (Unified) ─────────────────────────────────────────────────────
+  // Backend knows which role to log out from the JWT cookie it reads.
 
   Future<ApiResponse<Map<String, dynamic>>> logout() async {
     const endpoint = 'logout';
-    const url = '/api/auth/logout';
+    const url = '/api/auth/v1/logout'; // single unified logout
 
     try {
       ApiLogger.logRequest('POST', 'https://houseofram.in$url', null);
@@ -1270,127 +1041,8 @@ class ApiService {
       final response = await _dio.post(
         url,
         options: Options(
-            validateStatus: (status) => status != null && status < 500),
-      );
-
-      _cookieJar.deleteAll();
-
-      return ApiResponse<Map<String, dynamic>>.fromJson(
-        response.data,
-        response.statusCode!,
-      );
-    } catch (e, stackTrace) {
-      final errorMessage = getDetailedErrorMessage(e);
-      ApiLogger.logError(endpoint, e.toString(), stackTrace);
-      return ApiResponse(
-        success: false,
-        statusCode: 0,
-        message: errorMessage,
-        errorCode: 'NETWORK_ERROR',
-      );
-    }
-  }
-  Future<ApiResponse<Map<String, dynamic>>> logoutCTO() async {
-    const endpoint = 'logout';
-    const url = '/api/auth/CTO/logout';
-
-    try {
-      ApiLogger.logRequest('POST', 'https://houseofram.in$url', null);
-
-      final response = await _dio.post(
-        url,
-        options: Options(
-            validateStatus: (status) => status != null && status < 500),
-      );
-
-      _cookieJar.deleteAll();
-
-      return ApiResponse<Map<String, dynamic>>.fromJson(
-        response.data,
-        response.statusCode!,
-      );
-    } catch (e, stackTrace) {
-      final errorMessage = getDetailedErrorMessage(e);
-      ApiLogger.logError(endpoint, e.toString(), stackTrace);
-      return ApiResponse(
-        success: false,
-        statusCode: 0,
-        message: errorMessage,
-        errorCode: 'NETWORK_ERROR',
-      );
-    }
-  }
-  Future<ApiResponse<Map<String, dynamic>>> logoutStaff() async {
-    const endpoint = 'logout';
-    const url = '/api/auth/staff/logout';
-
-    try {
-      ApiLogger.logRequest('POST', 'https://houseofram.in$url', null);
-
-      final response = await _dio.post(
-        url,
-        options: Options(
-            validateStatus: (status) => status != null && status < 500),
-      );
-
-      _cookieJar.deleteAll();
-
-      return ApiResponse<Map<String, dynamic>>.fromJson(
-        response.data,
-        response.statusCode!,
-      );
-    } catch (e, stackTrace) {
-      final errorMessage = getDetailedErrorMessage(e);
-      ApiLogger.logError(endpoint, e.toString(), stackTrace);
-      return ApiResponse(
-        success: false,
-        statusCode: 0,
-        message: errorMessage,
-        errorCode: 'NETWORK_ERROR',
-      );
-    }
-  }
-  Future<ApiResponse<Map<String, dynamic>>> logoutWorker() async {
-    const endpoint = 'logout';
-    const url = '/api/auth/worker/logout';
-
-    try {
-      ApiLogger.logRequest('POST', 'https://houseofram.in$url', null);
-
-      final response = await _dio.post(
-        url,
-        options: Options(
-            validateStatus: (status) => status != null && status < 500),
-      );
-
-      _cookieJar.deleteAll();
-
-      return ApiResponse<Map<String, dynamic>>.fromJson(
-        response.data,
-        response.statusCode!,
-      );
-    } catch (e, stackTrace) {
-      final errorMessage = getDetailedErrorMessage(e);
-      ApiLogger.logError(endpoint, e.toString(), stackTrace);
-      return ApiResponse(
-        success: false,
-        statusCode: 0,
-        message: errorMessage,
-        errorCode: 'NETWORK_ERROR',
-      );
-    }
-  }
-  Future<ApiResponse<Map<String, dynamic>>> logoutClient() async {
-    const endpoint = 'logout';
-    const url = '/api/auth/client/logout';
-
-    try {
-      ApiLogger.logRequest('POST', 'https://houseofram.in$url', null);
-
-      final response = await _dio.post(
-        url,
-        options: Options(
-            validateStatus: (status) => status != null && status < 500),
+          validateStatus: (status) => status != null && status < 500,
+        ),
       );
 
       _cookieJar.deleteAll();
@@ -1450,7 +1102,7 @@ class ApiService {
       );
     } catch (e, stackTrace) {
       final errorMessage = getDetailedErrorMessage(e);
-      
+
       ApiLogger.logError(endpoint, e.toString(), stackTrace);
       return ApiResponse(
         success: false,
@@ -1501,7 +1153,7 @@ class ApiService {
       );
     } catch (e, stackTrace) {
       final errorMessage = getDetailedErrorMessage(e);
-      
+
       ApiLogger.logError(endpoint, e.toString(), stackTrace);
       return ApiResponse(
         success: false,
@@ -1570,7 +1222,7 @@ class ApiService {
       );
     } catch (e, stackTrace) {
       final errorMessage = getDetailedErrorMessage(e);
-      
+
       ApiLogger.logError(endpoint, e.toString(), stackTrace);
       return ApiResponse(
         success: false,
@@ -1623,21 +1275,20 @@ class ApiService {
           success: true,
           statusCode: response.statusCode ?? 200,
           message: data['message'] ?? 'Invitation link generated successfully',
-          data: {
-            'inviteLink': inviteLink,
-          },
+          data: {'inviteLink': inviteLink},
         );
       }
 
       return ApiResponse(
         success: false,
         statusCode: response.statusCode ?? 0,
-        message: response.data['message'] ?? 'Failed to generate invitation link',
+        message:
+            response.data['message'] ?? 'Failed to generate invitation link',
         errorCode: 'INVITE_ERROR',
       );
     } catch (e, stackTrace) {
       final errorMessage = getDetailedErrorMessage(e);
-      
+
       ApiLogger.logError(endpoint, e.toString(), stackTrace);
       return ApiResponse(
         success: false,
@@ -1654,7 +1305,8 @@ class ApiService {
     required String orgId,
   }) async {
     const endpoint = 'removeStaffFromOrganization';
-    final url = '/api/orgs/removestafffromorganziation?staffId=$staffId&orgId=$orgId';
+    final url =
+        '/api/orgs/removestafffromorganziation?staffId=$staffId&orgId=$orgId';
 
     try {
       ApiLogger.logRequest('PATCH', 'https://houseofram.in$url', null);
@@ -1705,7 +1357,7 @@ class ApiService {
       );
     } catch (e, stackTrace) {
       final errorMessage = getDetailedErrorMessage(e);
-      
+
       ApiLogger.logError(endpoint, e.toString(), stackTrace);
       return ApiResponse(
         success: false,
@@ -1716,7 +1368,7 @@ class ApiService {
     }
   }
 
-// ===================== CTO APIS =====================
+  // ===================== CTO APIS =====================
 
   /// GET: Fetch all CTOs of organization
   /// GET: Fetch all CTOs of organization
@@ -1774,7 +1426,7 @@ class ApiService {
       );
     } catch (e, stackTrace) {
       final errorMessage = getDetailedErrorMessage(e);
-      
+
       ApiLogger.logError(endpoint, e.toString(), stackTrace);
       return ApiResponse(
         success: false,
@@ -1791,9 +1443,7 @@ class ApiService {
   }) async {
     const endpoint = 'inviteCTOToOrganization';
     final url = '/api/orgs/invitectotoorganization';
-    final body = {
-      'organizationId': organizationId,
-    };
+    final body = {'organizationId': organizationId};
 
     try {
       ApiLogger.logRequest('POST', 'https://houseofram.in$url', body);
@@ -1822,21 +1472,20 @@ class ApiService {
           success: true,
           statusCode: response.statusCode ?? 200,
           message: data['message'] ?? 'Invitation link generated successfully',
-          data: {
-            'inviteLink': inviteLink,
-          },
+          data: {'inviteLink': inviteLink},
         );
       }
 
       return ApiResponse(
         success: false,
         statusCode: response.statusCode ?? 0,
-        message: response.data['message'] ?? 'Failed to generate invitation link',
+        message:
+            response.data['message'] ?? 'Failed to generate invitation link',
         errorCode: 'INVITE_ERROR',
       );
     } catch (e, stackTrace) {
       final errorMessage = getDetailedErrorMessage(e);
-      
+
       ApiLogger.logError(endpoint, e.toString(), stackTrace);
       return ApiResponse(
         success: false,
@@ -1884,7 +1533,7 @@ class ApiService {
       );
     } catch (e, stackTrace) {
       final errorMessage = getDetailedErrorMessage(e);
-      
+
       ApiLogger.logError(endpoint, e.toString(), stackTrace);
       return ApiResponse(
         success: false,
@@ -1933,7 +1582,7 @@ class ApiService {
       );
     } catch (e, stackTrace) {
       final errorMessage = getDetailedErrorMessage(e);
-      
+
       ApiLogger.logError(endpoint, e.toString(), stackTrace);
       return ApiResponse(
         success: false,
@@ -1981,8 +1630,8 @@ class ApiService {
   //       ),
   //     );
   //
-  //     
-  //     
+  //
+  //
   //
   //     if (response.statusCode == 404) {
   //       return ApiResponse(
@@ -2023,7 +1672,7 @@ class ApiService {
   //     );
   //   } catch (e, stackTrace) {
   //     final errorMessage = getDetailedErrorMessage(e);
-  //     
+  //
   //     ApiLogger.logError(endpoint, e.toString(), stackTrace);
   //     return ApiResponse(
   //       success: false,
@@ -2086,7 +1735,7 @@ class ApiService {
       );
     } catch (e, stackTrace) {
       final errorMessage = getDetailedErrorMessage(e);
-      
+
       ApiLogger.logError(endpoint, e.toString(), stackTrace);
       return ApiResponse(
         success: false,
@@ -2104,10 +1753,7 @@ class ApiService {
   }) async {
     const endpoint = 'inviteWorkerToProject';
     final url = '/api/orgs/inviteworker/';
-    final body = {
-      'organizationId': organizationId,
-      'projectId': projectId,
-    };
+    final body = {'organizationId': organizationId, 'projectId': projectId};
 
     try {
       ApiLogger.logRequest('POST', 'https://houseofram.in$url', body);
@@ -2120,7 +1766,8 @@ class ApiService {
         ),
       );
 
-      if ((response.statusCode == 200 || response.statusCode == 201) && response.data['ok'] == true) {
+      if ((response.statusCode == 200 || response.statusCode == 201) &&
+          response.data['ok'] == true) {
         final data = response.data as Map<String, dynamic>;
 
         String inviteLink = '';
@@ -2142,12 +1789,13 @@ class ApiService {
       return ApiResponse(
         success: false,
         statusCode: response.statusCode ?? 0,
-        message: response.data['message'] ?? 'Failed to generate invitation link',
+        message:
+            response.data['message'] ?? 'Failed to generate invitation link',
         errorCode: 'INVITE_ERROR',
       );
     } catch (e, stackTrace) {
       final errorMessage = getDetailedErrorMessage(e);
-      
+
       ApiLogger.logError(endpoint, e.toString(), stackTrace);
       return ApiResponse(
         success: false,
@@ -2183,7 +1831,8 @@ class ApiService {
         return ApiResponse<Map<String, dynamic>>(
           success: true,
           statusCode: 200,
-          message: data['message'] ?? 'Worker removed from project successfully',
+          message:
+              data['message'] ?? 'Worker removed from project successfully',
           data: data['data'] ?? {},
         );
       }
@@ -2196,7 +1845,7 @@ class ApiService {
       );
     } catch (e, stackTrace) {
       final errorMessage = getDetailedErrorMessage(e);
-      
+
       ApiLogger.logError(endpoint, e.toString(), stackTrace);
       return ApiResponse(
         success: false,
@@ -2260,7 +1909,7 @@ class ApiService {
       );
     } catch (e, stackTrace) {
       final errorMessage = getDetailedErrorMessage(e);
-      
+
       ApiLogger.logError(endpoint, e.toString(), stackTrace);
       return ApiResponse(
         success: false,
@@ -2278,10 +1927,7 @@ class ApiService {
   }) async {
     const endpoint = 'inviteClientToProject';
     final url = '/api/orgs/inviteclienttoproject';
-    final body = {
-      'projectId': projectId,
-      'organizationId': organizationId,
-    };
+    final body = {'projectId': projectId, 'organizationId': organizationId};
 
     try {
       ApiLogger.logRequest('POST', 'https://houseofram.in$url', body);
@@ -2294,7 +1940,8 @@ class ApiService {
         ),
       );
 
-      if ((response.statusCode == 200 || response.statusCode == 201) && response.data['ok'] == true) {
+      if ((response.statusCode == 200 || response.statusCode == 201) &&
+          response.data['ok'] == true) {
         final data = response.data as Map<String, dynamic>;
 
         String inviteLink = '';
@@ -2308,7 +1955,8 @@ class ApiService {
         return ApiResponse<Map<String, dynamic>>(
           success: true,
           statusCode: response.statusCode ?? 200,
-          message: data['message'] ?? 'Client invite link generated successfully',
+          message:
+              data['message'] ?? 'Client invite link generated successfully',
           data: {'inviteLink': inviteLink},
         );
       }
@@ -2316,12 +1964,13 @@ class ApiService {
       return ApiResponse(
         success: false,
         statusCode: response.statusCode ?? 0,
-        message: response.data['message'] ?? 'Failed to generate invitation link',
+        message:
+            response.data['message'] ?? 'Failed to generate invitation link',
         errorCode: 'INVITE_ERROR',
       );
     } catch (e, stackTrace) {
       final errorMessage = getDetailedErrorMessage(e);
-      
+
       ApiLogger.logError(endpoint, e.toString(), stackTrace);
       return ApiResponse(
         success: false,
@@ -2350,7 +1999,8 @@ class ApiService {
         return ApiResponse<List<dynamic>>(
           success: true,
           statusCode: res.statusCode ?? 200,
-          message: (res.data['message'] ?? res.data['Message'] ?? 'Success').toString(),
+          message: (res.data['message'] ?? res.data['Message'] ?? 'Success')
+              .toString(),
           data: data,
         );
       } else {
@@ -2358,7 +2008,8 @@ class ApiService {
         return ApiResponse<List<dynamic>>(
           success: true,
           statusCode: res.statusCode ?? 200,
-          message: (res.data['message'] ?? res.data['Message'] ?? 'Success').toString(),
+          message: (res.data['message'] ?? res.data['Message'] ?? 'Success')
+              .toString(),
           data: data == null ? <dynamic>[] : <dynamic>[data],
         );
       }
@@ -2392,9 +2043,12 @@ class ApiService {
       // Expected response:
       // { data: userdata, ok: true, Message: "profile updated successfully" }
       return ApiResponse<Map<String, dynamic>>(
-        success: (res.data['ok'] == true) || (res.statusCode == 200 || res.statusCode == 201),
+        success:
+            (res.data['ok'] == true) ||
+            (res.statusCode == 200 || res.statusCode == 201),
         statusCode: res.statusCode ?? 200,
-        message: (res.data['Message'] ?? res.data['message'] ?? 'Success').toString(),
+        message: (res.data['Message'] ?? res.data['message'] ?? 'Success')
+            .toString(),
         data: (res.data['data'] as Map<String, dynamic>?),
       );
     } on DioException catch (e) {
@@ -2413,17 +2067,17 @@ class ApiService {
   //   required String formId,
   // }) async {
   //   try {
-  //     
+  //
   //     final response = await _dio.patch(
   //       '/api/requirementform/formcompleted/$projectId/$formId',
   //       options: Options(validateStatus: (status) => status != null && status < 500),
   //     );
-  //     
+  //
   //     return ApiResponse.fromJson(response.data, response.statusCode!);
   //   } on DioException catch (e) {
-  //     
-  //     
-  //     
+  //
+  //
+  //
   //     return ApiResponse(success: false, statusCode: e.response?.statusCode ?? 0, message: e.response?.data?['message'] ?? e.message ?? 'Failed to complete requirement form');
   //   }
   // }
@@ -2463,7 +2117,7 @@ class ApiService {
     }
   }
 
-// ===================== PROJECT APIs =====================
+  // ===================== PROJECT APIs =====================
 
   /// POST: Create project - Updated to match API spec exactly
   Future<ApiResponse<Map<String, dynamic>>> createProject({
@@ -2476,7 +2130,8 @@ class ApiService {
     required DateTime dueDate,
     required int durationInDays,
     required String priority, // "low" | "none" | "medium" | "high"
-    required String status, // "Active" | "Delayed" | "In Progress" | "In Testing" | "On Track" | "On Hold" | "Approved" | "Cancelled" | "Planning" | "Invoice"
+    required String
+    status, // "Active" | "Delayed" | "In Progress" | "In Testing" | "On Track" | "On Hold" | "Approved" | "Cancelled" | "Planning" | "Invoice"
   }) async {
     const endpoint = 'createProject';
     final url = '/api/project/createproject/$organizationId';
@@ -2519,13 +2174,9 @@ class ApiService {
       );
     } catch (e, stackTrace) {
       final errorMessage = getDetailedErrorMessage(e);
-      
+
       ApiLogger.logError(endpoint, e.toString(), stackTrace);
-      return ApiResponse(
-        success: false,
-        statusCode: 0,
-        message: errorMessage,
-      );
+      return ApiResponse(success: false, statusCode: 0, message: errorMessage);
     }
   }
 
@@ -2583,7 +2234,7 @@ class ApiService {
       );
     } catch (e, stackTrace) {
       final errorMessage = getDetailedErrorMessage(e);
-      
+
       ApiLogger.logError(endpoint, e.toString(), stackTrace);
       return ApiResponse(
         success: false,
@@ -2648,13 +2299,9 @@ class ApiService {
       );
     } catch (e, stackTrace) {
       final errorMessage = getDetailedErrorMessage(e);
-      
+
       ApiLogger.logError(endpoint, e.toString(), stackTrace);
-      return ApiResponse(
-        success: false,
-        statusCode: 0,
-        message: errorMessage,
-      );
+      return ApiResponse(success: false, statusCode: 0, message: errorMessage);
     }
   }
 
@@ -2688,17 +2335,13 @@ class ApiService {
       );
     } catch (e, stackTrace) {
       final errorMessage = getDetailedErrorMessage(e);
-      
+
       ApiLogger.logError(endpoint, e.toString(), stackTrace);
-      return ApiResponse(
-        success: false,
-        statusCode: 0,
-        message: errorMessage,
-      );
+      return ApiResponse(success: false, statusCode: 0, message: errorMessage);
     }
   }
 
-// ===================== PREREQUISITES APIs =====================
+  // ===================== PREREQUISITES APIs =====================
 
   /// GET: Get all prerequisites details
 
@@ -2745,7 +2388,7 @@ class ApiService {
       );
     } catch (e, stackTrace) {
       final errorMessage = getDetailedErrorMessage(e);
-      
+
       ApiLogger.logError(endpoint, e.toString(), stackTrace);
       return ApiResponse(
         success: false,
@@ -2795,7 +2438,7 @@ class ApiService {
       );
     } catch (e, stackTrace) {
       final errorMessage = getDetailedErrorMessage(e);
-      
+
       ApiLogger.logError(endpoint, e.toString(), stackTrace);
       return ApiResponse(
         success: false,
@@ -2845,7 +2488,7 @@ class ApiService {
       );
     } catch (e, stackTrace) {
       final errorMessage = getDetailedErrorMessage(e);
-      
+
       ApiLogger.logError(endpoint, e.toString(), stackTrace);
       return ApiResponse(
         success: false,
@@ -2891,13 +2534,18 @@ class ApiService {
       return ApiResponse(
         success: false,
         statusCode: response.statusCode ?? 400,
-        message: response.data['message'] ?? 'Failed to fetch ordering material details',
+        message:
+            response.data['message'] ??
+            'Failed to fetch ordering material details',
       );
     } on DioException catch (e) {
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.response?.data?['message'] ?? e.message ?? 'Failed to fetch ordering material details',
+        message:
+            e.response?.data?['message'] ??
+            e.message ??
+            'Failed to fetch ordering material details',
       );
     }
   }
@@ -2936,13 +2584,18 @@ class ApiService {
       return ApiResponse(
         success: false,
         statusCode: response.statusCode ?? 400,
-        message: response.data['message'] ?? 'Failed to fetch material arrival details',
+        message:
+            response.data['message'] ??
+            'Failed to fetch material arrival details',
       );
     } on DioException catch (e) {
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.response?.data?['message'] ?? e.message ?? 'Failed to fetch material arrival details',
+        message:
+            e.response?.data?['message'] ??
+            e.message ??
+            'Failed to fetch material arrival details',
       );
     }
   }
@@ -2972,7 +2625,8 @@ class ApiService {
           return ApiResponse<Map<String, dynamic>>(
             success: false,
             statusCode: 200,
-            message: response.data['message'] ?? 'Installation record not found.',
+            message:
+                response.data['message'] ?? 'Installation record not found.',
             data: {},
           );
         }
@@ -2981,13 +2635,17 @@ class ApiService {
       return ApiResponse(
         success: false,
         statusCode: response.statusCode ?? 400,
-        message: response.data['message'] ?? 'Failed to fetch installation details',
+        message:
+            response.data['message'] ?? 'Failed to fetch installation details',
       );
     } on DioException catch (e) {
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.response?.data?['message'] ?? e.message ?? 'Failed to fetch installation details',
+        message:
+            e.response?.data?['message'] ??
+            e.message ??
+            'Failed to fetch installation details',
       );
     }
   }
@@ -3026,13 +2684,17 @@ class ApiService {
       return ApiResponse(
         success: false,
         statusCode: response.statusCode ?? 400,
-        message: response.data['message'] ?? 'Failed to fetch quality check details',
+        message:
+            response.data['message'] ?? 'Failed to fetch quality check details',
       );
     } on DioException catch (e) {
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.response?.data?['message'] ?? e.message ?? 'Failed to fetch quality check details',
+        message:
+            e.response?.data?['message'] ??
+            e.message ??
+            'Failed to fetch quality check details',
       );
     }
   }
@@ -3061,48 +2723,71 @@ class ApiService {
       );
 
       if (response.statusCode == 404) {
-        return ApiResponse(success: false, statusCode: 404, message: 'Site measurement endpoint not found');
+        return ApiResponse(
+          success: false,
+          statusCode: 404,
+          message: 'Site measurement endpoint not found',
+        );
       }
 
       return ApiResponse.fromJson(response.data, response.statusCode!);
     } on DioException catch (e) {
-
       String errorMessage = 'Failed to save site measurement';
       if (e.response?.statusCode == 504) {
         errorMessage = 'Server timeout. Please try again.';
       } else if (e.response?.data is Map) {
         errorMessage = e.response?.data?['message'] ?? errorMessage;
       }
-      
-      return ApiResponse(success: false, statusCode: e.response?.statusCode ?? 0, message: errorMessage);
-    } catch (e, stackTrace) {
 
-      return ApiResponse(success: false, statusCode: 0, message: 'Failed to save site measurement: ${e.toString()}');
+      return ApiResponse(
+        success: false,
+        statusCode: e.response?.statusCode ?? 0,
+        message: errorMessage,
+      );
+    } catch (e, stackTrace) {
+      return ApiResponse(
+        success: false,
+        statusCode: 0,
+        message: 'Failed to save site measurement: ${e.toString()}',
+      );
     }
   }
 
-  static Future<ApiResponse<Map<String, dynamic>>> getSiteMeasurement({required String projectId}) async {
+  static Future<ApiResponse<Map<String, dynamic>>> getSiteMeasurement({
+    required String projectId,
+  }) async {
     try {
-      final response = await _dio.get('/api/sitemeasurement/getmeasurement/$projectId');
+      final response = await _dio.get(
+        '/api/sitemeasurement/getmeasurement/$projectId',
+      );
       return ApiResponse.fromJson(response.data, response.statusCode!);
     } catch (e) {
-      return ApiResponse(success: false, statusCode: 0, message: 'Failed to load site measurement: ${e.toString()}');
+      return ApiResponse(
+        success: false,
+        statusCode: 0,
+        message: 'Failed to load site measurement: ${e.toString()}',
+      );
     }
   }
 
-  static Future<ApiResponse<Map<String, dynamic>>> completeSiteMeasurement({required String projectId}) async {
+  static Future<ApiResponse<Map<String, dynamic>>> completeSiteMeasurement({
+    required String projectId,
+  }) async {
     try {
-      
       final response = await _dio.put(
         '/api/sitemeasurement/completionstatus/$projectId',
-        options: Options(validateStatus: (status) => status != null && status < 500),
+        options: Options(
+          validateStatus: (status) => status != null && status < 500,
+        ),
       );
 
       if (response.statusCode == 200 && response.data['ok'] == true) {
         return ApiResponse<Map<String, dynamic>>(
           success: true,
           statusCode: 200,
-          message: response.data['message'] ?? 'Site measurement marked as completed',
+          message:
+              response.data['message'] ??
+              'Site measurement marked as completed',
           data: response.data['data'] as Map<String, dynamic>? ?? {},
         );
       }
@@ -3110,19 +2795,24 @@ class ApiService {
       return ApiResponse(
         success: false,
         statusCode: response.statusCode ?? 400,
-        message: response.data['message'] ?? 'Failed to complete site measurement',
+        message:
+            response.data['message'] ?? 'Failed to complete site measurement',
       );
     } on DioException catch (e) {
-
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.response?.data?['message'] ?? e.message ?? 'Failed to complete site measurement',
+        message:
+            e.response?.data?['message'] ??
+            e.message ??
+            'Failed to complete site measurement',
       );
     }
   }
 
-  static Future<ApiResponse<Map<String, dynamic>>> resetSiteMeasurement({required String projectId}) async {
+  static Future<ApiResponse<Map<String, dynamic>>> resetSiteMeasurement({
+    required String projectId,
+  }) async {
     const endpoint = 'resetSiteMeasurement';
     final url = '/api/sitemeasurement/deletesitemeasurement/$projectId';
 
@@ -3140,7 +2830,9 @@ class ApiService {
         return ApiResponse<Map<String, dynamic>>(
           success: true,
           statusCode: 200,
-          message: response.data['message'] ?? 'Site details resetted and timer restarted successfully',
+          message:
+              response.data['message'] ??
+              'Site details resetted and timer restarted successfully',
           data: response.data['data'] as Map<String, dynamic>? ?? {},
         );
       }
@@ -3152,13 +2844,9 @@ class ApiService {
       );
     } catch (e, stackTrace) {
       final errorMessage = getDetailedErrorMessage(e);
-      
+
       ApiLogger.logError(endpoint, e.toString(), stackTrace);
-      return ApiResponse(
-        success: false,
-        statusCode: 0,
-        message: errorMessage,
-      );
+      return ApiResponse(success: false, statusCode: 0, message: errorMessage);
     }
   }
 
@@ -3188,19 +2876,23 @@ class ApiService {
 
   // ===================== SAMPLE DESIGN APIs =====================
 
-  static Future<ApiResponse<Map<String, dynamic>>> completeSampleDesign({required String projectId}) async {
+  static Future<ApiResponse<Map<String, dynamic>>> completeSampleDesign({
+    required String projectId,
+  }) async {
     try {
-      
       final response = await _dio.put(
         '/api/sampledesign/completionstatus/$projectId',
-        options: Options(validateStatus: (status) => status != null && status < 500),
+        options: Options(
+          validateStatus: (status) => status != null && status < 500,
+        ),
       );
 
       if (response.statusCode == 200 && response.data['ok'] == true) {
         return ApiResponse<Map<String, dynamic>>(
           success: true,
           statusCode: 200,
-          message: response.data['message'] ?? 'Sample design marked as completed',
+          message:
+              response.data['message'] ?? 'Sample design marked as completed',
           data: response.data['data'] as Map<String, dynamic>? ?? {},
         );
       }
@@ -3211,7 +2903,6 @@ class ApiService {
         message: response.data['message'] ?? 'Failed to complete sample design',
       );
     } on DioException catch (e) {
-
       final errorMessage = getDetailedErrorMessage(e);
       return ApiResponse(
         success: false,
@@ -3258,7 +2949,10 @@ class ApiService {
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.response?.data?['message'] ?? e.message ?? 'Failed to start timer',
+        message:
+            e.response?.data?['message'] ??
+            e.message ??
+            'Failed to start timer',
       );
     }
   }
@@ -3293,7 +2987,10 @@ class ApiService {
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.response?.data?['message'] ?? e.message ?? 'Failed to fetch timers',
+        message:
+            e.response?.data?['message'] ??
+            e.message ??
+            'Failed to fetch timers',
       );
     }
   }
@@ -3307,12 +3004,11 @@ class ApiService {
   }) async {
     try {
       final formData = FormData();
-      
+
       for (String filePath in filePaths) {
-        formData.files.add(MapEntry(
-          'files',
-          await MultipartFile.fromFile(filePath),
-        ));
+        formData.files.add(
+          MapEntry('files', await MultipartFile.fromFile(filePath)),
+        );
       }
 
       final response = await _dio.post(
@@ -3341,7 +3037,10 @@ class ApiService {
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.response?.data?['message'] ?? e.message ?? 'Failed to upload files',
+        message:
+            e.response?.data?['message'] ??
+            e.message ??
+            'Failed to upload files',
       );
     }
   }
@@ -3377,7 +3076,10 @@ class ApiService {
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.response?.data?['message'] ?? e.message ?? 'Failed to delete image',
+        message:
+            e.response?.data?['message'] ??
+            e.message ??
+            'Failed to delete image',
       );
     }
   }
@@ -3392,11 +3094,7 @@ class ApiService {
     try {
       final response = await _dio.post(
         '/api/commonorder/$orderId/unit/addsubitem',
-        data: {
-          'subItemName': subItemName,
-          'quantity': quantity,
-          'unit': unit,
-        },
+        data: {'subItemName': subItemName, 'quantity': quantity, 'unit': unit},
         options: Options(
           validateStatus: (status) => status != null && status < 500,
         ),
@@ -3410,7 +3108,10 @@ class ApiService {
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.response?.data?['message'] ?? e.message ?? 'Failed to add sub item',
+        message:
+            e.response?.data?['message'] ??
+            e.message ??
+            'Failed to add sub item',
       );
     }
   }
@@ -3426,11 +3127,7 @@ class ApiService {
     try {
       final response = await _dio.put(
         '/api/commonorder/$orderId/unit/updatesubitem/$subItemId',
-        data: {
-          'subItemName': subItemName,
-          'quantity': quantity,
-          'unit': unit,
-        },
+        data: {'subItemName': subItemName, 'quantity': quantity, 'unit': unit},
         options: Options(
           validateStatus: (status) => status != null && status < 500,
         ),
@@ -3444,10 +3141,14 @@ class ApiService {
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.response?.data?['message'] ?? e.message ?? 'Failed to update sub item',
+        message:
+            e.response?.data?['message'] ??
+            e.message ??
+            'Failed to update sub item',
       );
     }
   }
+
   /// DELETE: Delete sub-item from common order
   static Future<ApiResponse<Map<String, dynamic>>> deleteCommonOrderSubItem({
     required String orderId,
@@ -3469,15 +3170,17 @@ class ApiService {
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.response?.data?['message'] ?? e.message ?? 'Failed to delete sub item',
+        message:
+            e.response?.data?['message'] ??
+            e.message ??
+            'Failed to delete sub item',
       );
     }
   }
 
   /// DELETE: Delete all sub-items from common order
-  static Future<ApiResponse<Map<String, dynamic>>> deleteAllCommonOrderSubItems({
-    required String orderId,
-  }) async {
+  static Future<ApiResponse<Map<String, dynamic>>>
+  deleteAllCommonOrderSubItems({required String orderId}) async {
     try {
       final response = await _dio.delete(
         '/api/commonorder/deleteallsubunits/$orderId',
@@ -3494,7 +3197,10 @@ class ApiService {
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.response?.data?['message'] ?? e.message ?? 'Failed to delete all sub items',
+        message:
+            e.response?.data?['message'] ??
+            e.message ??
+            'Failed to delete all sub items',
       );
     }
   }
@@ -3519,7 +3225,10 @@ class ApiService {
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.response?.data?['message'] ?? e.message ?? 'Failed to submit order',
+        message:
+            e.response?.data?['message'] ??
+            e.message ??
+            'Failed to submit order',
       );
     }
   }
@@ -3546,7 +3255,10 @@ class ApiService {
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.response?.data?['message'] ?? e.message ?? 'Failed to send to procurement',
+        message:
+            e.response?.data?['message'] ??
+            e.message ??
+            'Failed to send to procurement',
       );
     }
   }
@@ -3572,7 +3284,10 @@ class ApiService {
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.response?.data?['message'] ?? e.message ?? 'Failed to get ordered item',
+        message:
+            e.response?.data?['message'] ??
+            e.message ??
+            'Failed to get ordered item',
       );
     }
   }
@@ -3599,7 +3314,10 @@ class ApiService {
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.response?.data?['message'] ?? e.message ?? 'Failed to generate PDF link',
+        message:
+            e.response?.data?['message'] ??
+            e.message ??
+            'Failed to generate PDF link',
       );
     }
   }
@@ -3613,3 +3331,4 @@ class ApiService {
     }
   }
 }
+

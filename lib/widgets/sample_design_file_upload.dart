@@ -75,7 +75,10 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
           allowMultiple: true,
         );
         if (result != null) {
-          filesToUpload = result.paths.where((path) => path != null).map((path) => File(path!)).toList();
+          filesToUpload = result.paths
+              .where((path) => path != null)
+              .map((path) => File(path!))
+              .toList();
         }
       } else if (choice == 'videos') {
         final result = await FilePicker.platform.pickFiles(
@@ -84,29 +87,35 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
           allowMultiple: true,
         );
         if (result != null) {
-          filesToUpload = result.paths.where((path) => path != null).map((path) => File(path!)).toList();
+          filesToUpload = result.paths
+              .where((path) => path != null)
+              .map((path) => File(path!))
+              .toList();
         }
       }
 
       if (filesToUpload.isNotEmpty) {
         setState(() => _isUploading = true);
-        
+
         try {
           // Upload files one by one to avoid timeout
           for (final file in filesToUpload) {
             if (!mounted) return;
-            
+
             final response = await SampleDesignService.uploadFiles(
               projectId: widget.projectId,
               roomName: widget.roomName,
               files: [file], // Upload one file at a time
             );
-            
+
             if (!response.success) {
-              if (mounted) ToastHelper.showError('Failed to upload ${file.path.split('/').last}: ${response.message}');
+              if (mounted)
+                ToastHelper.showError(
+                  'Failed to upload ${file.path.split('/').last}: ${response.message}',
+                );
               break;
             }
-            
+
             // Update files after each successful upload
             if (response.data != null && mounted) {
               final roomData = response.data!;
@@ -119,15 +128,15 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
               }
             }
           }
-          
+
           if (mounted) ToastHelper.showSuccess('Files uploaded successfully');
         } catch (e) {
           if (mounted) {
-            final errorMessage = e is DioException 
+            final errorMessage = e is DioException
                 ? ApiService.getDetailedErrorMessage(e)
-                : (e.toString().contains('Exception: ') 
-                    ? e.toString().replaceFirst('Exception: ', '') 
-                    : 'Upload error. Please try again.');
+                : (e.toString().contains('Exception: ')
+                      ? e.toString().replaceFirst('Exception: ', '')
+                      : 'Upload error. Please try again.');
             ToastHelper.showError(errorMessage);
           }
         } finally {
@@ -137,11 +146,11 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
     } catch (e) {
       if (mounted) {
         setState(() => _isUploading = false);
-        final errorMessage = e is DioException 
+        final errorMessage = e is DioException
             ? ApiService.getDetailedErrorMessage(e)
-            : (e.toString().contains('Exception: ') 
-                ? e.toString().replaceFirst('Exception: ', '') 
-                : 'Error uploading files. Please try again.');
+            : (e.toString().contains('Exception: ')
+                  ? e.toString().replaceFirst('Exception: ', '')
+                  : 'Error uploading files. Please try again.');
         ToastHelper.showError(errorMessage);
       }
     }
@@ -199,7 +208,13 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
             Flexible(
               child: InteractiveViewer(
                 child: file.fileName.toLowerCase().endsWith('.pdf')
-                    ? Center(child: Icon(Icons.picture_as_pdf, size: 100, color: Colors.red))
+                    ? Center(
+                        child: Icon(
+                          Icons.picture_as_pdf,
+                          size: 100,
+                          color: Colors.red,
+                        ),
+                      )
                     : Image.network(file.fileUrl, fit: BoxFit.contain),
               ),
             ),
@@ -215,7 +230,7 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
       setState(() => _files.removeWhere((f) => f.id == file.id));
       widget.onFilesUpdated(_files);
     }
-    
+
     final response = await SampleDesignService.deleteFile(
       projectId: widget.projectId,
       roomName: widget.roomName,
@@ -235,20 +250,30 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
   }
 
   List<Widget> _buildFilesSections(ResponsiveHelper responsive) {
-    final pdfs = _files.where((f) => f.fileType == 'pdf' || f.fileName.toLowerCase().endsWith('.pdf')).toList();
-    final videos = _files.where((f) => 
-        f.fileType == 'video' || 
-        f.fileName.toLowerCase().endsWith('.mp4') || 
-        f.fileName.toLowerCase().endsWith('.mov') || 
-        f.fileName.toLowerCase().endsWith('.avi') ||
-        f.fileName.toLowerCase().endsWith('.mkv') ||
-        f.fileName.toLowerCase().endsWith('.wmv') ||
-        f.fileName.toLowerCase().endsWith('.flv')
-    ).toList();
-    final images = _files.where((f) => !pdfs.contains(f) && !videos.contains(f)).toList();
-    
+    final pdfs = _files
+        .where(
+          (f) =>
+              f.fileType == 'pdf' || f.fileName.toLowerCase().endsWith('.pdf'),
+        )
+        .toList();
+    final videos = _files
+        .where(
+          (f) =>
+              f.fileType == 'video' ||
+              f.fileName.toLowerCase().endsWith('.mp4') ||
+              f.fileName.toLowerCase().endsWith('.mov') ||
+              f.fileName.toLowerCase().endsWith('.avi') ||
+              f.fileName.toLowerCase().endsWith('.mkv') ||
+              f.fileName.toLowerCase().endsWith('.wmv') ||
+              f.fileName.toLowerCase().endsWith('.flv'),
+        )
+        .toList();
+    final images = _files
+        .where((f) => !pdfs.contains(f) && !videos.contains(f))
+        .toList();
+
     List<Widget> sections = [];
-    
+
     // Images Section
     if (images.isNotEmpty) {
       sections.addAll([
@@ -271,12 +296,13 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
             childAspectRatio: 1,
           ),
           itemCount: images.length,
-          itemBuilder: (context, index) => _buildImageTile(images[index], responsive),
+          itemBuilder: (context, index) =>
+              _buildImageTile(images[index], responsive),
         ),
         SizedBox(height: responsive.getSpacing(16)),
       ]);
     }
-    
+
     // PDFs Section
     if (pdfs.isNotEmpty) {
       sections.addAll([
@@ -293,7 +319,7 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
         SizedBox(height: responsive.getSpacing(16)),
       ]);
     }
-    
+
     // Videos Section
     if (videos.isNotEmpty) {
       sections.addAll([
@@ -310,10 +336,10 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
         SizedBox(height: responsive.getSpacing(16)),
       ]);
     }
-    
+
     return sections;
   }
-  
+
   Widget _buildImageTile(UploadedFile file, ResponsiveHelper responsive) {
     return GestureDetector(
       onTap: () => _showFullImage(file),
@@ -332,7 +358,11 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stackTrace) => Container(
                   color: const Color(0xFFF3F4F6),
-                  child: Icon(Icons.image, color: Colors.blue, size: responsive.getIconSize(32)),
+                  child: Icon(
+                    Icons.image,
+                    color: Colors.blue,
+                    size: responsive.getIconSize(32),
+                  ),
                 ),
               ),
             ),
@@ -348,7 +378,11 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
                   color: Colors.red,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(Icons.close, color: Colors.white, size: responsive.getIconSize(16)),
+                child: Icon(
+                  Icons.close,
+                  color: Colors.white,
+                  size: responsive.getIconSize(16),
+                ),
               ),
             ),
           ),
@@ -356,7 +390,7 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
       ),
     );
   }
-  
+
   Widget _buildPdfTile(UploadedFile file, ResponsiveHelper responsive) {
     return Container(
       margin: EdgeInsets.only(bottom: responsive.getSpacing(8)),
@@ -368,7 +402,11 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
       ),
       child: Row(
         children: [
-          Icon(Icons.picture_as_pdf, color: Colors.red, size: responsive.getIconSize(24)),
+          Icon(
+            Icons.picture_as_pdf,
+            color: Colors.red,
+            size: responsive.getIconSize(24),
+          ),
           SizedBox(width: responsive.getSpacing(12)),
           Expanded(
             child: Text(
@@ -383,24 +421,36 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
           ),
           IconButton(
             onPressed: () => _openPdf(file.fileUrl),
-            icon: Icon(Icons.open_in_new, color: Colors.blue, size: responsive.getIconSize(20)),
+            icon: Icon(
+              Icons.open_in_new,
+              color: Colors.blue,
+              size: responsive.getIconSize(20),
+            ),
             tooltip: 'Open PDF',
           ),
           IconButton(
             onPressed: () => _downloadFile(file.fileUrl, file.fileName),
-            icon: Icon(Icons.download, color: Colors.green, size: responsive.getIconSize(20)),
+            icon: Icon(
+              Icons.download,
+              color: Colors.green,
+              size: responsive.getIconSize(20),
+            ),
             tooltip: 'Download',
           ),
           IconButton(
             onPressed: () => _deleteFile(file),
-            icon: Icon(Icons.delete, color: Colors.red, size: responsive.getIconSize(20)),
+            icon: Icon(
+              Icons.delete,
+              color: Colors.red,
+              size: responsive.getIconSize(20),
+            ),
             tooltip: 'Delete',
           ),
         ],
       ),
     );
   }
-  
+
   Widget _buildVideoTile(UploadedFile file, ResponsiveHelper responsive) {
     return Container(
       margin: EdgeInsets.only(bottom: responsive.getSpacing(8)),
@@ -412,7 +462,11 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
       ),
       child: Row(
         children: [
-          Icon(Icons.video_file, color: Colors.purple, size: responsive.getIconSize(24)),
+          Icon(
+            Icons.video_file,
+            color: Colors.purple,
+            size: responsive.getIconSize(24),
+          ),
           SizedBox(width: responsive.getSpacing(12)),
           Expanded(
             child: Text(
@@ -427,17 +481,29 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
           ),
           IconButton(
             onPressed: () => _openVideo(file.fileUrl),
-            icon: Icon(Icons.play_circle, color: Colors.blue, size: responsive.getIconSize(20)),
+            icon: Icon(
+              Icons.play_circle,
+              color: Colors.blue,
+              size: responsive.getIconSize(20),
+            ),
             tooltip: 'Play Video',
           ),
           IconButton(
             onPressed: () => _downloadFile(file.fileUrl, file.fileName),
-            icon: Icon(Icons.download, color: Colors.green, size: responsive.getIconSize(20)),
+            icon: Icon(
+              Icons.download,
+              color: Colors.green,
+              size: responsive.getIconSize(20),
+            ),
             tooltip: 'Download',
           ),
           IconButton(
             onPressed: () => _deleteFile(file),
-            icon: Icon(Icons.delete, color: Colors.red, size: responsive.getIconSize(20)),
+            icon: Icon(
+              Icons.delete,
+              color: Colors.red,
+              size: responsive.getIconSize(20),
+            ),
             tooltip: 'Delete',
           ),
         ],
@@ -484,6 +550,7 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
       ToastHelper.showError('Failed to open video');
     }
   }
+
   @override
   Widget build(BuildContext context) {
     final responsive = ResponsiveHelper(context);
@@ -495,40 +562,67 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
         SizedBox(
           width: double.infinity,
           height: responsive.getButtonHeight(),
-          child: ElevatedButton.icon(
-            onPressed: _isUploading ? null : _pickAndUploadFiles,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF2563EB),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-            icon: _isUploading 
-                ? SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+          child: // Upload Button
+          GestureDetector(
+            onTap: _isUploading ? null : _pickAndUploadFiles,
+            child: Container(
+              width: double.infinity,
+              height: responsive.getButtonHeight(),
+              decoration: BoxDecoration(
+                gradient: _isUploading
+                    ? const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xFF9CB3FF), Color(0xFFC8D5FF)],
+                      )
+                    : const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xFF5B89FF), Color(0xFFA4B9FF)],
+                      ),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _isUploading
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              Colors.white,
+                            ),
+                          ),
+                        )
+                      : Icon(
+                          Icons.upload_file,
+                          size: responsive.getIconSize(18),
+                          color: Colors.white,
+                        ),
+                  const SizedBox(width: 8),
+                  Text(
+                    _isUploading ? 'Uploading...' : 'Upload Files',
+                    style: TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: responsive.getFontSize(14),
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
                     ),
-                  )
-                : Icon(Icons.upload_file, size: responsive.getIconSize(18)),
-            label: Text(
-              _isUploading ? 'Uploading...' : 'Upload Files',
-              style: TextStyle(
-                fontSize: responsive.getFontSize(14),
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
+                  ),
+                ],
               ),
             ),
           ),
         ),
-        
         if (_files.isNotEmpty) ...[
           SizedBox(height: responsive.getSpacing(16)),
-          
+
           // Separate Images and PDFs
           ..._buildFilesSections(responsive),
         ],
-        
+
         if (_files.isEmpty)
           Container(
             width: double.infinity,
@@ -551,13 +645,20 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
       ],
     );
   }
+
   Widget _buildStageTimings(ResponsiveHelper responsive) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: const Color(0xFF2563EB), width: 2),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 4, offset: const Offset(0, 2))],
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 4,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       padding: EdgeInsets.all(responsive.getSpacing(16)),
       child: Column(
@@ -565,9 +666,20 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
         children: [
           Row(
             children: [
-              Icon(Icons.schedule, color: const Color(0xFF2563EB), size: responsive.getIconSize(24)),
+              Icon(
+                Icons.schedule,
+                color: const Color(0xFF2563EB),
+                size: responsive.getIconSize(24),
+              ),
               SizedBox(width: responsive.getSpacing(12)),
-              Text('Stage Timings', style: TextStyle(fontSize: responsive.getFontSize(16), fontWeight: FontWeight.w700, color: const Color(0xFF1F2937))),
+              Text(
+                'Stage Timings',
+                style: TextStyle(
+                  fontSize: responsive.getFontSize(16),
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF1F2937),
+                ),
+              ),
             ],
           ),
           SizedBox(height: responsive.getSpacing(12)),
@@ -580,7 +692,7 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
             DateFormat('dd MMM yyyy, hh:mm a').format(_startDate),
             0xFF3B82F6,
             _isEditingStartDate,
-                () => _showDatePicker(true),
+            () => _showDatePicker(true),
           ),
           SizedBox(height: responsive.getSpacing(10)),
 
@@ -588,10 +700,20 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
           BlocBuilder<ProjectStageBloc, ProjectStageBlocState>(
             builder: (context, stageState) {
               String completedOnText = 'Not Available';
-              if (stageState is ProjectStageLoaded && stageState.stageState.siteMeasurementCompletedDate != null) {
-                completedOnText = DateFormat('dd MMM yyyy, hh:mm a').format(stageState.stageState.siteMeasurementCompletedDate!);
+              if (stageState is ProjectStageLoaded &&
+                  stageState.stageState.siteMeasurementCompletedDate != null) {
+                completedOnText = DateFormat(
+                  'dd MMM yyyy, hh:mm a',
+                ).format(stageState.stageState.siteMeasurementCompletedDate!);
               }
-              return _buildTimingItem(responsive, Icons.check_circle, 'Completed On', completedOnText, 0xFF10B981, false);
+              return _buildTimingItem(
+                responsive,
+                Icons.check_circle,
+                'Completed On',
+                completedOnText,
+                0xFF10B981,
+                false,
+              );
             },
           ),
           SizedBox(height: responsive.getSpacing(10)),
@@ -604,25 +726,33 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
             DateFormat('dd MMM yyyy, hh:mm a').format(_deadline),
             0xFFA855F7,
             _isEditingDeadline,
-                () => _showDatePicker(false),
+            () => _showDatePicker(false),
           ),
           SizedBox(height: responsive.getSpacing(10)),
 
           // Remaining Time
-          _buildTimingItem(responsive, Icons.access_time, 'Remaining', 'N/A', 0xFFF59E0B, false),
+          _buildTimingItem(
+            responsive,
+            Icons.access_time,
+            'Remaining',
+            'N/A',
+            0xFFF59E0B,
+            false,
+          ),
         ],
       ),
     );
   }
+
   Widget _buildEditableTimingItem(
-      ResponsiveHelper responsive,
-      IconData icon,
-      String label,
-      String value,
-      int colorValue,
-      bool isEditing,
-      VoidCallback onEdit,
-      ) {
+    ResponsiveHelper responsive,
+    IconData icon,
+    String label,
+    String value,
+    int colorValue,
+    bool isEditing,
+    VoidCallback onEdit,
+  ) {
     Color color = Color(colorValue);
     return Row(
       children: [
@@ -632,20 +762,46 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: TextStyle(fontSize: responsive.getFontSize(12), fontWeight: FontWeight.w600, color: const Color(0xFF1F2937))),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: responsive.getFontSize(12),
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF1F2937),
+                ),
+              ),
               SizedBox(height: responsive.getSpacing(2)),
-              Text(value, style: TextStyle(fontSize: responsive.getFontSize(12), fontWeight: FontWeight.w500, color: const Color(0xFF6B7280))),
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: responsive.getFontSize(12),
+                  fontWeight: FontWeight.w500,
+                  color: const Color(0xFF6B7280),
+                ),
+              ),
             ],
           ),
         ),
         GestureDetector(
           onTap: onEdit,
-          child: Icon(Icons.edit, size: responsive.getIconSize(18), color: const Color(0xFF2563EB)),
+          child: Icon(
+            Icons.edit,
+            size: responsive.getIconSize(18),
+            color: const Color(0xFF2563EB),
+          ),
         ),
       ],
     );
   }
-  Widget _buildTimingItem(ResponsiveHelper responsive, IconData icon, String label, String value, int colorValue, bool hasEdit) {
+
+  Widget _buildTimingItem(
+    ResponsiveHelper responsive,
+    IconData icon,
+    String label,
+    String value,
+    int colorValue,
+    bool hasEdit,
+  ) {
     Color color = Color(colorValue);
     return Row(
       children: [
@@ -655,9 +811,23 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: TextStyle(fontSize: responsive.getFontSize(12), fontWeight: FontWeight.w600, color: const Color(0xFF1F2937))),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: responsive.getFontSize(12),
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF1F2937),
+                ),
+              ),
               SizedBox(height: responsive.getSpacing(2)),
-              Text(value, style: TextStyle(fontSize: responsive.getFontSize(12), fontWeight: FontWeight.w500, color: const Color(0xFF6B7280))),
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: responsive.getFontSize(12),
+                  fontWeight: FontWeight.w500,
+                  color: const Color(0xFF6B7280),
+                ),
+              ),
             ],
           ),
         ),
@@ -677,7 +847,9 @@ class _SampleDesignFileUploadState extends State<SampleDesignFileUpload> {
     if (pickedDate != null) {
       final TimeOfDay? pickedTime = await showTimePicker(
         context: context,
-        initialTime: TimeOfDay.fromDateTime(isStartDate ? _startDate : _deadline),
+        initialTime: TimeOfDay.fromDateTime(
+          isStartDate ? _startDate : _deadline,
+        ),
       );
 
       if (pickedTime != null) {

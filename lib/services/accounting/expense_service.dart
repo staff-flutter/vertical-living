@@ -16,6 +16,7 @@ class ExpenseService {
     required double amount,
     required String paidThrough,
     String? notes,
+    String? projectId,
   }) async {
     try {
       final body = {
@@ -31,7 +32,9 @@ class ExpenseService {
       final response = await _dio.post(
         '/api/department/accounting/expense/create',
         data: body,
-        options: Options(validateStatus: (status) => status != null && status < 500),
+        options: Options(
+          validateStatus: (status) => status != null && status < 500,
+        ),
       );
 
       if (response.statusCode == 200 && response.data['success'] == true) {
@@ -52,7 +55,10 @@ class ExpenseService {
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.response?.data?['message'] ?? e.message ?? 'Failed to create expense',
+        message:
+            e.response?.data?['message'] ??
+            e.message ??
+            'Failed to create expense',
       );
     }
   }
@@ -63,7 +69,8 @@ class ExpenseService {
     String? vendorId,
     String? vendorName,
     String? invoiceNumber,
-    String? dateOfPayment, // This usually maps to expenseDate or dueDate depending on backend
+    String?
+    dateOfPayment, // This usually maps to expenseDate or dueDate depending on backend
     String? expenseDate,
     String? dueDate,
     double? amount,
@@ -85,10 +92,13 @@ class ExpenseService {
       final response = await _dio.put(
         '/api/department/accounting/expense/update/$id',
         data: body,
-        options: Options(validateStatus: (status) => status != null && status < 500),
+        options: Options(
+          validateStatus: (status) => status != null && status < 500,
+        ),
       );
 
-      if (response.statusCode == 200 && (response.data['success'] == true || response.data['ok'] == true)) {
+      if (response.statusCode == 200 &&
+          (response.data['success'] == true || response.data['ok'] == true)) {
         return ApiResponse<Map<String, dynamic>>(
           success: true,
           statusCode: 200,
@@ -106,17 +116,24 @@ class ExpenseService {
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.response?.data?['message'] ?? e.message ?? 'Failed to update expense',
+        message:
+            e.response?.data?['message'] ??
+            e.message ??
+            'Failed to update expense',
       );
     }
   }
 
   /// DELETE: Delete expense
-  static Future<ApiResponse<dynamic>> deleteExpense({required String id}) async {
+  static Future<ApiResponse<dynamic>> deleteExpense({
+    required String id,
+  }) async {
     try {
       final response = await _dio.delete(
         '/api/department/accounting/expense/delete/$id',
-        options: Options(validateStatus: (status) => status != null && status < 500),
+        options: Options(
+          validateStatus: (status) => status != null && status < 500,
+        ),
       );
 
       if (response.statusCode == 200 && response.data['success'] == true) {
@@ -136,19 +153,27 @@ class ExpenseService {
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.response?.data?['message'] ?? e.message ?? 'Failed to delete expense',
+        message:
+            e.response?.data?['message'] ??
+            e.message ??
+            'Failed to delete expense',
       );
     }
   }
 
   /// GET: Get single expense by ID
-  static Future<ApiResponse<Map<String, dynamic>>> getSingleExpense({required String id}) async {
+  static Future<ApiResponse<Map<String, dynamic>>> getSingleExpense({
+    required String id,
+  }) async {
     try {
       final response = await _dio.get(
         '/api/department/accounting/expense/getsingle/$id',
-        options: Options(validateStatus: (status) => status != null && status < 500),
+        options: Options(
+          validateStatus: (status) => status != null && status < 500,
+        ),
       );
-      if (response.statusCode == 200 && (response.data['ok'] == true || response.data['success'] == true)) {
+      if (response.statusCode == 200 &&
+          (response.data['ok'] == true || response.data['success'] == true)) {
         return ApiResponse<Map<String, dynamic>>(
           success: true,
           statusCode: 200,
@@ -166,7 +191,10 @@ class ExpenseService {
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.response?.data?['message'] ?? e.message ?? 'Failed to retrieve expense',
+        message:
+            e.response?.data?['message'] ??
+            e.message ??
+            'Failed to retrieve expense',
       );
     }
   }
@@ -203,13 +231,18 @@ class ExpenseService {
       final response = await _dio.get(
         '/api/department/accounting/expense/getall',
         queryParameters: queryParams,
-        options: Options(validateStatus: (status) => status != null && status < 500),
+        options: Options(
+          validateStatus: (status) => status != null && status < 500,
+        ),
       );
 
       if (response.statusCode == 200) {
-        final message = response.data['message'] ?? 'Expenses retrieved successfully';
-        final isSuccess = response.data['success'] == true || message.contains('successfully');
-        
+        final message =
+            response.data['message'] ?? 'Expenses retrieved successfully';
+        final isSuccess =
+            response.data['success'] == true ||
+            message.contains('successfully');
+
         return ApiResponse<Map<String, dynamic>>(
           success: isSuccess,
           statusCode: 200,
@@ -230,7 +263,10 @@ class ExpenseService {
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.response?.data?['message'] ?? e.message ?? 'Failed to retrieve expenses',
+        message:
+            e.response?.data?['message'] ??
+            e.message ??
+            'Failed to retrieve expenses',
       );
     }
   }
@@ -251,14 +287,17 @@ class ExpenseService {
       final response = await _dio.get(
         '/api/department/accounting/expense/getstatistics',
         queryParameters: queryParams,
-        options: Options(validateStatus: (status) => status != null && status < 500),
+        options: Options(
+          validateStatus: (status) => status != null && status < 500,
+        ),
       );
 
       if (response.statusCode == 200 && response.data['success'] == true) {
         return ApiResponse<Map<String, dynamic>>(
           success: true,
           statusCode: 200,
-          message: response.data['message'] ?? 'Statistics retrieved successfully',
+          message:
+              response.data['message'] ?? 'Statistics retrieved successfully',
           data: response.data['data'] ?? {},
         );
       }
@@ -272,10 +311,14 @@ class ExpenseService {
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.response?.data?['message'] ?? e.message ?? 'Failed to retrieve statistics',
+        message:
+            e.response?.data?['message'] ??
+            e.message ??
+            'Failed to retrieve statistics',
       );
     }
   }
+
   /// POST: Sync expense to payments department
   static Future<ApiResponse<Map<String, dynamic>>> syncToPayments({
     required String expenseId,
@@ -283,10 +326,13 @@ class ExpenseService {
     try {
       final response = await _dio.post(
         '/api/department/accounting/expense/synctopayments/$expenseId',
-        options: Options(validateStatus: (status) => status != null && status < 500),
+        options: Options(
+          validateStatus: (status) => status != null && status < 500,
+        ),
       );
 
-      if (response.statusCode == 200 && (response.data['ok'] == true || response.data['success'] == true)) {
+      if (response.statusCode == 200 &&
+          (response.data['ok'] == true || response.data['success'] == true)) {
         return ApiResponse<Map<String, dynamic>>(
           success: true,
           statusCode: 200,
@@ -304,9 +350,11 @@ class ExpenseService {
       return ApiResponse(
         success: false,
         statusCode: e.response?.statusCode ?? 0,
-        message: e.response?.data?['message'] ?? e.message ?? 'Failed to sync expense',
+        message:
+            e.response?.data?['message'] ??
+            e.message ??
+            'Failed to sync expense',
       );
     }
   }
 }
-

@@ -18,7 +18,8 @@ class ShortlistedDesignService {
   // POST /api/shortlisteddesign/upload/:projectId
   Future<Response> uploadSelections({
     required String projectId,
-    required List<Map<String, dynamic>> selections, // payload format: see doc in your spec
+    required List<Map<String, dynamic>>
+    selections, // payload format: see doc in your spec
   }) async {
     return dio.post(
       '/api/shortlisteddesign/upload/$projectId',
@@ -32,13 +33,18 @@ class ShortlistedDesignService {
     String? tagsCsv,
   }) async {
     final path = '/api/shortlisteddesign/getreferencedesigns/$organizationId';
-    final query = tagsCsv != null && tagsCsv.isNotEmpty ? {'tags': tagsCsv} : null;
+    final query = tagsCsv != null && tagsCsv.isNotEmpty
+        ? {'tags': tagsCsv}
+        : null;
     return dio.get(path, queryParameters: query);
   }
 
   // GET /api/shortlisteddesign/getsuggestedtags?q=
   Future<Response> getSuggestedTags(String q) async {
-    return dio.get('/api/shortlisteddesign/getsuggestedtags', queryParameters: {'q': q});
+    return dio.get(
+      '/api/shortlisteddesign/getsuggestedtags',
+      queryParameters: {'q': q},
+    );
   }
 
   // DELETE /api/shortlisteddesign/deletepdf/:id

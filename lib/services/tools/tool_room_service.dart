@@ -6,7 +6,8 @@ class ToolRoomService {
 
   static Map<String, dynamic> _handleError(Object e) {
     if (e is DioException) {
-      return e.response?.data ?? {'ok': false, 'message': 'An unknown error occurred'};
+      return e.response?.data ??
+          {'ok': false, 'message': 'An unknown error occurred'};
     }
     return {'ok': false, 'message': e.toString()};
   }
@@ -18,11 +19,10 @@ class ToolRoomService {
     required String allowedIssueFrom,
     required String allowedIssueTo,
     required String inchargeUser,
-    required String inchargeRole,
+    required String inchargeModel,
     required String organizationId,
+    required String inchargeRole,
   }) async {
-    print('🔧 ToolRoomService.createToolRoom - START');
-    print('📝 Parameters: toolRoomName=$toolRoomName, location=$location, organizationId=$organizationId');
     try {
       final response = await _dio.post(
         '/api/toolroom/create',
@@ -32,7 +32,7 @@ class ToolRoomService {
           'allowedIssueFrom': allowedIssueFrom,
           'allowedIssueTo': allowedIssueTo,
           'inchargeUser': inchargeUser,
-          'inchargeRole': inchargeRole,
+          'inchargeModel': inchargeModel,
           'organizationId': organizationId,
         },
       );
@@ -52,11 +52,14 @@ class ToolRoomService {
     String? allowedIssueFrom,
     String? allowedIssueTo,
     String? inchargeUser,
+    String? inchargeModel,
     String? inchargeRole,
     bool? isActive,
   }) async {
     print('🔧 ToolRoomService.updateToolRoom - START');
-    print('📝 Parameters: id=$id, toolRoomName=$toolRoomName, location=$location');
+    print(
+      '📝 Parameters: id=$id, toolRoomName=$toolRoomName, location=$location',
+    );
     try {
       final data = <String, dynamic>{};
       if (toolRoomName != null) data['toolRoomName'] = toolRoomName;
@@ -64,6 +67,7 @@ class ToolRoomService {
       if (allowedIssueFrom != null) data['allowedIssueFrom'] = allowedIssueFrom;
       if (allowedIssueTo != null) data['allowedIssueTo'] = allowedIssueTo;
       if (inchargeUser != null) data['inchargeUser'] = inchargeUser;
+      if (inchargeModel != null) data['inchargeModel'] = inchargeModel;
       if (inchargeRole != null) data['inchargeRole'] = inchargeRole;
       if (isActive != null) data['isActive'] = isActive;
 
@@ -87,7 +91,9 @@ class ToolRoomService {
     required String organizationId,
   }) async {
     print('🔧 ToolRoomService.getAllToolRooms - START');
-    print('📝 Parameters: organizationId=$organizationId, page=$page, limit=$limit');
+    print(
+      '📝 Parameters: organizationId=$organizationId, page=$page, limit=$limit',
+    );
     try {
       final queryParams = <String, dynamic>{'organizationId': organizationId};
       if (page != null) queryParams['page'] = page;
@@ -97,8 +103,13 @@ class ToolRoomService {
       if (isActive != null) queryParams['isActive'] = isActive;
 
       print('📝 Query params: $queryParams');
-      final response = await _dio.get('/api/toolroom/getall', queryParameters: queryParams);
-      print('✅ ToolRoomService.getAllToolRooms - SUCCESS: Found ${response.data['data']?.length ?? 0} tool rooms');
+      final response = await _dio.get(
+        '/api/toolroom/getall',
+        queryParameters: queryParams,
+      );
+      print(
+        '✅ ToolRoomService.getAllToolRooms - SUCCESS: Found ${response.data['data']?.length ?? 0} tool rooms',
+      );
       return response.data;
     } catch (e) {
       print('❌ ToolRoomService.getAllToolRooms - ERROR: $e');

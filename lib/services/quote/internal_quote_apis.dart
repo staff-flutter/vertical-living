@@ -5,20 +5,25 @@ import '../core/api_service_auth.dart';
 class InternalQuoteAPIs {
   static final Dio _dio = ApiService.dio;
 
-  static T _processResponse<T>(Response response, {T Function(dynamic)? transform}) {
-    
+  static T _processResponse<T>(
+    Response response, {
+    T Function(dynamic)? transform,
+  }) {
     if (transform != null) return transform(response.data);
     return response.data;
   }
 
   static T _handleError<T>(Object error, [StackTrace? stack]) {
     String errorMessage = 'Unknown error occurred';
-    
+
     if (error is DioException) {
       if (error.response != null) {
         final responseData = error.response?.data;
         if (responseData is Map) {
-          errorMessage = responseData['message'] ?? responseData['error'] ?? 'Server error';
+          errorMessage =
+              responseData['message'] ??
+              responseData['error'] ??
+              'Server error';
         } else {
           errorMessage = responseData?.toString() ?? 'Server error';
         }
@@ -28,7 +33,7 @@ class InternalQuoteAPIs {
     } else {
       errorMessage = error.toString();
     }
-    
+
     throw errorMessage;
   }
 
@@ -55,7 +60,10 @@ class InternalQuoteAPIs {
           if (notes != null) "notes": notes,
         },
       );
-      return _processResponse<Map<String, dynamic>>(res, transform: (data) => data['data'] ?? {});
+      return _processResponse<Map<String, dynamic>>(
+        res,
+        transform: (data) => data['data'] ?? {},
+      );
     } catch (e, stack) {
       _handleError(e, stack);
       return {};
@@ -88,7 +96,10 @@ class InternalQuoteAPIs {
           if (quoteNo != null) "quoteNo": quoteNo,
         },
       );
-      return _processResponse<Map<String, dynamic>>(res, transform: (data) => data['data'] ?? {});
+      return _processResponse<Map<String, dynamic>>(
+        res,
+        transform: (data) => data['data'] ?? {},
+      );
     } catch (e, stack) {
       _handleError(e, stack);
       return {};
@@ -117,7 +128,10 @@ class InternalQuoteAPIs {
           if (quoteNo != null) "quoteNo": quoteNo,
         },
       );
-      return _processResponse<List<dynamic>>(res, transform: (data) => data['data'] ?? []);
+      return _processResponse<List<dynamic>>(
+        res,
+        transform: (data) => data['data'] ?? [],
+      );
     } catch (e, stack) {
       _handleError(e, stack);
       return [];

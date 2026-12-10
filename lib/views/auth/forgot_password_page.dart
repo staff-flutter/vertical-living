@@ -6,9 +6,8 @@ import 'package:vertical_living/utiils/responsive_helper.dart';
 import 'package:vertical_living/utiils/toast_helper.dart';
 
 class ForgotPasswordPage extends StatefulWidget {
-  final String role;
-  
-  const ForgotPasswordPage({Key? key, required this.role}) : super(key: key);
+  // No longer needs a 'role' parameter — the unified API resolves it from email
+  const ForgotPasswordPage({Key? key}) : super(key: key);
 
   @override
   State<ForgotPasswordPage> createState() => _ForgotPasswordPageState();
@@ -33,37 +32,26 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
     setState(() => _isLoading = true);
 
     try {
-      late ApiResponse<Map<String, dynamic>> response;
-      
-      switch (widget.role.toLowerCase()) {
-        case 'owner':
-          response = await ApiService.forgotPasswordOwner(email: _emailController.text.trim());
-          break;
-        case 'cto':
-          response = await ApiService.forgotPasswordCTO(email: _emailController.text.trim());
-          break;
-        case 'staff':
-          response = await ApiService.forgotPasswordStaff(email: _emailController.text.trim());
-          break;
-        case 'worker':
-          response = await ApiService.forgotPasswordWorker(email: _emailController.text.trim());
-          break;
-        case 'client':
-          response = await ApiService.forgotPasswordClient(email: _emailController.text.trim());
-          break;
-        default:
-          response = await ApiService.forgotPasswordOwner(email: _emailController.text.trim());
-      }
+      // ── Unified call — no role switch needed anymore ──
+      final response = await ApiService.forgotPassword(
+        email: _emailController.text.trim(),
+      );
 
       if (response.success) {
         ToastHelper.showSuccess('Password reset email sent successfully');
         Navigator.pop(context);
       } else {
-        final userFriendlyError = ErrorHelper.getUserFriendlyError(response.message, response.statusCode);
+        final userFriendlyError = ErrorHelper.getUserFriendlyError(
+          response.message,
+          response.statusCode,
+        );
         ToastHelper.showError(userFriendlyError);
       }
     } catch (e) {
-      final userFriendlyError = ErrorHelper.getUserFriendlyError(e.toString(), null);
+      final userFriendlyError = ErrorHelper.getUserFriendlyError(
+        e.toString(),
+        null,
+      );
       ToastHelper.showError(userFriendlyError);
     } finally {
       setState(() => _isLoading = false);
@@ -73,7 +61,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   @override
   Widget build(BuildContext context) {
     final responsive = ResponsiveHelper(context);
-    
+
     return Scaffold(
       backgroundColor: const Color(0xFFE8EEF5),
       appBar: AppBar(
@@ -92,7 +80,9 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
               vertical: responsive.getVerticalPadding().vertical / 2,
             ),
             child: Container(
-              constraints: BoxConstraints(maxWidth: responsive.getMaxCardWidth()),
+              constraints: BoxConstraints(
+                maxWidth: responsive.getMaxCardWidth(),
+              ),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(responsive.getSpacing(20)),
@@ -162,11 +152,16 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                           ),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: Color(0xFFE0E7EE)),
+                            borderSide: const BorderSide(
+                              color: Color(0xFFE0E7EE),
+                            ),
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: Color(0xFF1E6FFF), width: 2),
+                            borderSide: const BorderSide(
+                              color: Color(0xFF1E6FFF),
+                              width: 2,
+                            ),
                           ),
                           contentPadding: EdgeInsets.symmetric(
                             horizontal: responsive.getSpacing(20),

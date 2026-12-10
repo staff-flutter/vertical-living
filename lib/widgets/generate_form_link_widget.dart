@@ -4,6 +4,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:vertical_living/services/core/api_service_auth.dart';
 import 'package:vertical_living/utils/responsive_helper.dart';
 import 'package:vertical_living/utils/toast_helper.dart';
+import 'package:vertical_living/theme/app_colors.dart';
 
 class GenerateFormLinkWidget extends StatefulWidget {
   final String projectId;
@@ -24,9 +25,7 @@ class _GenerateFormLinkWidgetState extends State<GenerateFormLinkWidget> {
   String? _generatedLink;
 
   Future<void> _generateFormLink() async {
-    setState(() {
-      _isGenerating = true;
-    });
+    setState(() => _isGenerating = true);
 
     try {
       final response = await ApiService.generateClientRequirementFormLink(
@@ -38,18 +37,15 @@ class _GenerateFormLinkWidgetState extends State<GenerateFormLinkWidget> {
           _generatedLink = response.data!;
           _isGenerating = false;
         });
+
         ToastHelper.showSuccess('Form link generated successfully!');
         widget.onLinkGenerated?.call();
       } else {
-        setState(() {
-          _isGenerating = false;
-        });
+        setState(() => _isGenerating = false);
         ToastHelper.showError(response.message);
       }
     } catch (e) {
-      setState(() {
-        _isGenerating = false;
-      });
+      setState(() => _isGenerating = false);
       ToastHelper.showError('Error generating form link');
     }
   }
@@ -72,38 +68,39 @@ class _GenerateFormLinkWidgetState extends State<GenerateFormLinkWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final responsive = ResponsiveHelper(context);
+    final r = ResponsiveHelper(context);
 
     return Container(
-      margin: EdgeInsets.all(responsive.getSpacing(16)),
-      padding: EdgeInsets.all(responsive.getSpacing(20)),
+      margin: EdgeInsets.all(r.getSpacing(16)),
+      padding: EdgeInsets.all(r.getSpacing(20)),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: const Color(0xFFE5E7EB),
-          width: 1,
-        ),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.borderColor.withOpacity(0.2)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.05),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
+            blurRadius: 6,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header with Icon
+          /// 🔹 HEADER
           Row(
             children: [
-              Icon(
-                Icons.link,
-                color: const Color(0xFF2563EB),
-                size: responsive.getIconSize(28),
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  gradient: AppColors.gradient,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.link, color: Colors.white),
               ),
-              SizedBox(width: responsive.getSpacing(12)),
+              SizedBox(width: r.getSpacing(12)),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -111,17 +108,17 @@ class _GenerateFormLinkWidgetState extends State<GenerateFormLinkWidget> {
                     Text(
                       'Generate Form Link',
                       style: TextStyle(
-                        fontSize: responsive.getFontSize(18),
+                        fontSize: r.getFontSize(16),
                         fontWeight: FontWeight.w700,
-                        color: const Color(0xFF1F2937),
+                        color: AppColors.textPrimary,
                       ),
                     ),
-                    SizedBox(height: responsive.getSpacing(4)),
+                    SizedBox(height: r.getSpacing(4)),
                     Text(
-                      'Request to fill the form by generating a link.',
+                      'Request client to fill requirements via link',
                       style: TextStyle(
-                        fontSize: responsive.getFontSize(13),
-                        color: const Color(0xFF6B7280),
+                        fontSize: r.getFontSize(12),
+                        color: AppColors.textSecond,
                       ),
                     ),
                   ],
@@ -130,17 +127,17 @@ class _GenerateFormLinkWidgetState extends State<GenerateFormLinkWidget> {
             ],
           ),
 
-          SizedBox(height: responsive.getSpacing(20)),
+          SizedBox(height: r.getSpacing(20)),
 
-          // Generated Link Display (if exists)
+          /// 🔹 GENERATED LINK UI
           if (_generatedLink != null) ...[
             Container(
-              padding: EdgeInsets.all(responsive.getSpacing(12)),
+              padding: EdgeInsets.all(r.getSpacing(12)),
               decoration: BoxDecoration(
-                color: const Color(0xFFF3F4F6),
-                borderRadius: BorderRadius.circular(8),
+                color: AppColors.bgItem,
+                borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: const Color(0xFFD1D5DB),
+                  color: AppColors.accentBlue.withOpacity(0.2),
                 ),
               ),
               child: Row(
@@ -149,94 +146,114 @@ class _GenerateFormLinkWidgetState extends State<GenerateFormLinkWidget> {
                     child: Text(
                       _generatedLink!,
                       style: TextStyle(
-                        fontSize: responsive.getFontSize(12),
-                        color: const Color(0xFF374151),
+                        fontSize: r.getFontSize(11),
+                        color: AppColors.accentBlue,
+                        fontWeight: FontWeight.w500,
                       ),
                       overflow: TextOverflow.ellipsis,
                       maxLines: 2,
                     ),
                   ),
-                  SizedBox(width: responsive.getSpacing(8)),
-                  IconButton(
-                    onPressed: _copyToClipboard,
-                    icon: const Icon(
-                      Icons.copy,
-                      color: Color(0xFF2563EB),
+                  SizedBox(width: r.getSpacing(8)),
+                  GestureDetector(
+                    onTap: _copyToClipboard,
+                    child: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        gradient: AppColors.gradient,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(
+                        Icons.copy,
+                        color: Colors.white,
+                        size: 16,
+                      ),
                     ),
-                    iconSize: responsive.getIconSize(20),
-                    tooltip: 'Copy Link',
                   ),
                 ],
               ),
             ),
-            SizedBox(height: responsive.getSpacing(12)),
 
-            // Share Button
-            SizedBox(
-              width: double.infinity,
-              height: responsive.getButtonHeight(),
-              child: OutlinedButton.icon(
-                onPressed: _shareLink,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF2563EB),
-                  side: const BorderSide(
-                    color: Color(0xFF2563EB),
+            SizedBox(height: r.getSpacing(12)),
+
+            /// 🔹 SHARE BUTTON
+            GestureDetector(
+              onTap: _shareLink,
+              child: Container(
+                width: double.infinity,
+                padding: EdgeInsets.symmetric(vertical: r.getSpacing(12)),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: AppColors.accentBlue.withOpacity(0.3),
                   ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
+                  color: AppColors.accentBlue.withOpacity(0.1),
                 ),
-                icon: Icon(
-                  Icons.share,
-                  size: responsive.getIconSize(18),
-                ),
-                label: Text(
-                  'Share Link',
-                  style: TextStyle(
-                    fontSize: responsive.getFontSize(15),
-                    fontWeight: FontWeight.w600,
-                  ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.share, color: AppColors.accentBlue),
+                    SizedBox(width: r.getSpacing(8)),
+                    Text(
+                      'Share Link',
+                      style: TextStyle(
+                        fontSize: r.getFontSize(13),
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.accentBlue,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
           ],
 
-          // Generate Button
+          /// 🔥 GRADIENT BUTTON
           if (_generatedLink == null)
-            SizedBox(
-              width: double.infinity,
-              height: responsive.getButtonHeight(),
-              child: ElevatedButton.icon(
-                onPressed: _isGenerating ? null : _generateFormLink,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2563EB),
-                  disabledBackgroundColor: const Color(0xFF93C5FD),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  elevation: 0,
+            GestureDetector(
+              onTap: _isGenerating ? null : _generateFormLink,
+              child: Container(
+                width: double.infinity,
+                height: r.getButtonHeight(),
+                decoration: BoxDecoration(
+                  gradient: _isGenerating ? null : AppColors.gradient,
+                  color: _isGenerating ? AppColors.bgItem : null,
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: _isGenerating
+                      ? []
+                      : [
+                          BoxShadow(
+                            color: AppColors.accentBlue.withOpacity(0.3),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
                 ),
-                icon: _isGenerating
-                    ? SizedBox(
-                  width: responsive.getIconSize(18),
-                  height: responsive.getIconSize(18),
-                  child: const CircularProgressIndicator(
-                    strokeWidth: 2,
-                    valueColor:
-                    AlwaysStoppedAnimation<Color>(Colors.white),
-                  ),
-                )
-                    : Icon(
-                  Icons.link,
-                  size: responsive.getIconSize(18),
-                ),
-                label: Text(
-                  _isGenerating ? 'Generating...' : 'Generate Form Link',
-                  style: TextStyle(
-                    fontSize: responsive.getFontSize(15),
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    _isGenerating
+                        ? SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.accentBlue,
+                            ),
+                          )
+                        : const Icon(Icons.link, color: Colors.white, size: 18),
+                    SizedBox(width: r.getSpacing(8)),
+                    Text(
+                      _isGenerating ? 'Generating...' : 'Generate Form Link',
+                      style: TextStyle(
+                        fontSize: r.getFontSize(14),
+                        fontWeight: FontWeight.w600,
+                        color: _isGenerating
+                            ? AppColors.textSecond
+                            : Colors.white,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

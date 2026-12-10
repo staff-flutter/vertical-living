@@ -1,51 +1,521 @@
+// import 'dart:async';
+// import 'package:flutter/material.dart';
+// import 'package:flutter_bloc/flutter_bloc.dart';
+
+// import 'package:vertical_living/models/project.dart';
+// import 'package:vertical_living/models/organization.dart';
+// import 'package:vertical_living/models/user_role.dart';
+// import 'package:vertical_living/models/project_stage_state.dart';
+
+// import 'package:vertical_living/bloc/project/project_bloc.dart';
+// import 'package:vertical_living/bloc/project/project_state.dart';
+// import 'package:vertical_living/bloc/project/project_event.dart'
+//     as project_event;
+
+// import 'package:vertical_living/bloc/project_stage/project_stage_bloc.dart';
+// import 'package:vertical_living/bloc/project_stage/project_stage_event.dart'
+//     as stage_event;
+
+// import 'package:vertical_living/widgets/project_detail_page_drawer.dart';
+// import 'client_requirments.dart';
+
+// class ProjectPrerequisitesPage extends StatefulWidget {
+//   final Project project;
+//   final Organization organization;
+//   final UserRole userRole;
+//   final ProjectStageState? stageState;
+
+//   const ProjectPrerequisitesPage({
+//     super.key,
+//     required this.project,
+//     required this.organization,
+//     required this.userRole,
+//     this.stageState,
+//   });
+
+//   @override
+//   State<ProjectPrerequisitesPage> createState() =>
+//       _ProjectPrerequisitesPageState();
+// }
+
+// class _ProjectPrerequisitesPageState extends State<ProjectPrerequisitesPage> {
+//   /// 🎨 THEME
+//   static const bgMain = Color(0xFFF8FAFC);
+//   static const bgSurface = Colors.white;
+//   static const bgAsh = Color(0xFFF1F5FF);
+
+//   static const borderLight = Color(0xFFF5F5F5);
+//   static const borderMedium = Color(0xFFE5E7EB);
+
+//   static const textMain = Color(0xFF343D49);
+//   static const textMuted = Color(0xFF64748B);
+//   static const textAsh = Color(0xFF94A3B8);
+
+//   static const actionPrimary = Color(0xFF4A6CF7);
+//   static const actionSuccess = Color(0xFF10B981);
+//   static const actionDanger = Color(0xFFEF4444);
+
+//   late Map<String, bool> _selectedItems;
+//   String selectedModule = "Modular Work";
+
+//   Map<String, TextEditingController> _notesControllers = {};
+//   Map<String, Timer?> _debounceTimers = {};
+
+//   Map<String, dynamic> _prerequisitesData = {};
+//   String? _prerequisitesId;
+
+//   final Map<String, IconData> moduleIcons = {
+//     'Modular Work': Icons.grid_view,
+//     'Electrical Work': Icons.flash_on,
+//     'Plumbing Work': Icons.plumbing,
+//     'Civil Work': Icons.home,
+//     'Decoration Work': Icons.brush,
+//     'Carpentry Work': Icons.handyman,
+//   };
+
+//   @override
+//   void initState() {
+//     super.initState();
+
+//     _selectedItems = {
+//       'Modular Work': false,
+//       'Electrical Work': false,
+//       'Plumbing Work': false,
+//       'Civil Work': false,
+//       'Decoration Work': false,
+//       'Carpentry Work': false,
+//     };
+
+//     _selectedItems.keys.forEach((key) {
+//       _notesControllers[key] = TextEditingController();
+//     });
+
+//     context.read<ProjectBloc>().add(
+//       project_event.GetPrerequisitesDetails(widget.project.id),
+//     );
+//   }
+
+//   String _getSectionKey(String displayName) {
+//     switch (displayName) {
+//       case 'Modular Work':
+//         return 'modularWork';
+//       case 'Electrical Work':
+//         return 'electricalWork';
+//       case 'Plumbing Work':
+//         return 'plumbingWork';
+//       case 'Civil Work':
+//         return 'civilWork';
+//       case 'Decoration Work':
+//         return 'decorationWork';
+//       case 'Carpentry Work':
+//         return 'carpentryWork';
+//       default:
+//         return displayName.toLowerCase().replaceAll(' ', '');
+//     }
+//   }
+
+//   @override
+//   void dispose() {
+//     _notesControllers.values.forEach((c) => c.dispose());
+//     _debounceTimers.values.forEach((t) => t?.cancel());
+//     super.dispose();
+//   }
+
+//   @override
+//   Widget build(BuildContext context) {
+//     return BlocListener<ProjectBloc, ProjectState>(
+//       listener: (context, state) {
+//         if (state is PrerequisitesLoaded) {
+//           _prerequisitesData = state.prerequisites;
+//           _prerequisitesId = state.prerequisites['_id'];
+
+//           _selectedItems.keys.forEach((key) {
+//             final sectionKey = _getSectionKey(key);
+
+//             if (_prerequisitesData[sectionKey] != null) {
+//               _selectedItems[key] =
+//                   _prerequisitesData[sectionKey]['isRequired'] ?? false;
+
+//               _notesControllers[key]?.text =
+//                   _prerequisitesData[sectionKey]['notes'] ?? '';
+//             }
+//           });
+
+//           setState(() {});
+//         }
+//       },
+//       child: Scaffold(
+//         backgroundColor: bgMain,
+//         drawer: ProjectDetailPageDrawer(
+//           project: widget.project,
+//           organization: widget.organization,
+//           userRole: widget.userRole,
+//         ),
+
+//         /// APPBAR
+//         appBar: AppBar(
+//           backgroundColor: bgSurface,
+//           elevation: 0,
+//           iconTheme: const IconThemeData(color: textMain),
+//           title: const Text(
+//             "Project Prerequisites",
+//             style: TextStyle(
+//               fontFamily: 'Poppins',
+//               fontSize: 16,
+//               fontWeight: FontWeight.w600,
+//               color: textMain,
+//             ),
+//           ),
+//         ),
+
+//         body: Padding(
+//           padding: const EdgeInsets.all(16),
+//           child: Column(
+//             children: [
+//               /// TABS
+//               SizedBox(
+//                 height: 46,
+//                 child: ListView(
+//                   scrollDirection: Axis.horizontal,
+//                   children: _selectedItems.keys.map((key) {
+//                     final isSelected = selectedModule == key;
+
+//                     return GestureDetector(
+//                       onTap: () => setState(() => selectedModule = key),
+//                       child: Container(
+//                         margin: const EdgeInsets.only(right: 10),
+//                         padding: const EdgeInsets.symmetric(
+//                           horizontal: 14,
+//                           vertical: 8,
+//                         ),
+
+//                         decoration: BoxDecoration(
+//                           gradient: isSelected
+//                               ? const LinearGradient(
+//                                   begin: Alignment.topCenter,
+//                                   end: Alignment.bottomCenter,
+//                                   colors: [
+//                                     Color(0xFF5B89FF),
+//                                     Color(0xFFA4B9FF),
+//                                   ],
+//                                 )
+//                               : null,
+//                           color: isSelected ? null : bgAsh,
+//                           borderRadius: BorderRadius.circular(20),
+//                           border: Border.all(color: borderMedium),
+//                         ),
+//                         child: Row(
+//                           children: [
+//                             Icon(
+//                               moduleIcons[key],
+//                               size: 16,
+//                               color: isSelected ? Colors.white : textMuted,
+//                             ),
+//                             const SizedBox(width: 6),
+//                             Text(
+//                               key.split(" ")[0],
+//                               style: TextStyle(
+//                                 fontFamily: 'Poppins',
+//                                 fontSize: 13,
+//                                 fontWeight: FontWeight.w500,
+//                                 color: isSelected ? Colors.white : textMain,
+//                               ),
+//                             ),
+//                           ],
+//                         ),
+//                       ),
+//                     );
+//                   }).toList(),
+//                 ),
+//               ),
+
+//               const SizedBox(height: 20),
+
+//               /// CARD
+//               Expanded(
+//                 child: Column(
+//                   children: [
+//                     Container(
+//                       padding: const EdgeInsets.all(16),
+//                       decoration: BoxDecoration(
+//                         color: bgSurface,
+//                         borderRadius: BorderRadius.circular(20),
+//                         border: Border.all(color: borderLight),
+//                       ),
+//                       child: Column(
+//                         crossAxisAlignment: CrossAxisAlignment.start,
+//                         children: [
+//                           Text(
+//                             "$selectedModule Description",
+//                             style: const TextStyle(
+//                               fontFamily: 'Poppins',
+//                               fontSize: 15,
+//                               fontWeight: FontWeight.w600,
+//                               color: textMain,
+//                             ),
+//                           ),
+//                           const SizedBox(height: 12),
+
+//                           /// TEXTFIELD
+//                           TextField(
+//                             controller: _notesControllers[selectedModule],
+//                             maxLines: 4,
+//                             style: const TextStyle(
+//                               fontFamily: 'Poppins',
+//                               fontSize: 14,
+//                               color: textMain,
+//                             ),
+//                             decoration: InputDecoration(
+//                               filled: true,
+//                               fillColor: bgAsh,
+//                               hintText: "Enter description",
+//                               hintStyle: const TextStyle(
+//                                 fontFamily: 'Poppins',
+//                                 fontSize: 13,
+//                                 color: textAsh,
+//                               ),
+//                               contentPadding: const EdgeInsets.symmetric(
+//                                 horizontal: 14,
+//                                 vertical: 12,
+//                               ),
+//                               border: OutlineInputBorder(
+//                                 borderRadius: BorderRadius.circular(14),
+//                                 borderSide: BorderSide.none,
+//                               ),
+//                             ),
+//                             onChanged: (value) {
+//                               if (_prerequisitesId == null) return;
+
+//                               _debounceTimers[selectedModule]?.cancel();
+
+//                               _debounceTimers[selectedModule] = Timer(
+//                                 const Duration(milliseconds: 500),
+//                                 () {
+//                                   context.read<ProjectBloc>().add(
+//                                     project_event.UpdatePrerequisitesNotes(
+//                                       _prerequisitesId!,
+//                                       _getSectionKey(selectedModule),
+//                                       value,
+//                                     ),
+//                                   );
+//                                 },
+//                               );
+//                             },
+//                           ),
+
+//                           const SizedBox(height: 12),
+
+//                           /// SWITCH
+//                           Row(
+//                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
+//                             children: [
+//                               const Text(
+//                                 "Required for project",
+//                                 style: TextStyle(
+//                                   fontFamily: 'Poppins',
+//                                   fontSize: 13,
+//                                   fontWeight: FontWeight.w500,
+//                                   color: textMuted,
+//                                 ),
+//                               ),
+//                               Switch(
+//                                 value: _selectedItems[selectedModule] ?? false,
+//                                 activeColor: actionPrimary,
+//                                 onChanged: (val) {
+//                                   setState(() {
+//                                     _selectedItems[selectedModule] = val;
+//                                   });
+
+//                                   if (_prerequisitesId != null) {
+//                                     context.read<ProjectBloc>().add(
+//                                       project_event.UpdatePrerequisitesBoolean(
+//                                         _prerequisitesId!,
+//                                         _getSectionKey(selectedModule),
+//                                         val,
+//                                       ),
+//                                     );
+//                                   }
+//                                 },
+//                               ),
+//                             ],
+//                           ),
+//                           const SizedBox(height: 12),
+//                           const Divider(
+//                             color: Color(0xFFE5E7EB),
+//                             thickness: 1,
+//                             height: 1,
+//                           ),
+//                         ],
+//                       ),
+//                     ),
+
+//                     const SizedBox(height: 20),
+
+//                     /// CHIPS
+//                     Wrap(
+//                       spacing: 8,
+//                       runSpacing: 8,
+//                       children: _selectedItems.entries
+//                           .where((e) => e.value)
+//                           .map(
+//                             (e) => Container(
+//                               padding: const EdgeInsets.symmetric(
+//                                 horizontal: 12,
+//                                 vertical: 6,
+//                               ),
+//                               decoration: BoxDecoration(
+//                                 color: const Color(0xFFEAF0FF),
+//                                 borderRadius: BorderRadius.circular(20),
+//                               ),
+//                               child: Text(
+//                                 e.key.split(" ")[0],
+//                                 style: const TextStyle(
+//                                   fontFamily: 'Poppins',
+//                                   fontSize: 12,
+//                                   fontWeight: FontWeight.w500,
+//                                   color: textMain,
+//                                 ),
+//                               ),
+//                             ),
+//                           )
+//                           .toList(),
+//                     ),
+
+//                     const Spacer(),
+
+//                     /// BUTTON
+//                     SizedBox(
+//                       width: double.infinity,
+//                       child: GestureDetector(
+//                         onTap: () {
+//                           context.read<ProjectStageBloc>().add(
+//                             stage_event.CompleteStage(widget.project.id, 0),
+//                           );
+
+//                           Navigator.push(
+//                             context,
+//                             MaterialPageRoute(
+//                               builder: (_) => ClientRequirementPage(
+//                                 project: widget.project,
+//                                 organization: widget.organization,
+//                                 userRole: widget.userRole,
+//                               ),
+//                             ),
+//                           );
+//                         },
+//                         child: Container(
+//                           width: double.infinity,
+//                           padding: const EdgeInsets.symmetric(vertical: 14),
+//                           decoration: BoxDecoration(
+//                             gradient: const LinearGradient(
+//                               begin: Alignment.topCenter,
+//                               end: Alignment.bottomCenter,
+//                               colors: [Color(0xFF5B89FF), Color(0xFFA4B9FF)],
+//                             ),
+//                             borderRadius: BorderRadius.circular(14),
+//                           ),
+//                           child: Center(
+//                             child: Text(
+//                               "Continue (${_selectedItems.values.where((e) => e).length})",
+//                               style: const TextStyle(
+//                                 fontFamily: 'Poppins',
+//                                 fontSize: 14,
+//                                 color: Colors.white,
+//                                 fontWeight: FontWeight.w600,
+//                               ),
+//                             ),
+//                           ),
+//                         ),
+//                       ),
+//                     ),
+//                   ],
+//                 ),
+//               ),
+//             ],
+//           ),
+//         ),
+//       ),
+//     );
+//   }
+// }
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:vertical_living/views/project/projects_page.dart';
-import 'package:vertical_living/utils/responsive_helper.dart';
-import 'package:vertical_living/utils/toast_helper.dart';
-import 'package:vertical_living/models/organization.dart';
+
 import 'package:vertical_living/models/project.dart';
+import 'package:vertical_living/models/organization.dart';
 import 'package:vertical_living/models/user_role.dart';
 import 'package:vertical_living/models/project_stage_state.dart';
+
 import 'package:vertical_living/bloc/project/project_bloc.dart';
-import 'package:vertical_living/bloc/project/project_event.dart';
 import 'package:vertical_living/bloc/project/project_state.dart';
+import 'package:vertical_living/bloc/project/project_event.dart'
+    as project_event;
+
 import 'package:vertical_living/bloc/project_stage/project_stage_bloc.dart';
-import 'package:vertical_living/bloc/project_stage/project_stage_event.dart' hide UpdatePrerequisitesNotes, UpdatePrerequisitesBoolean;
-import 'package:vertical_living/bloc/project_stage/project_stage_state.dart' as stage_state;
+import 'package:vertical_living/bloc/project_stage/project_stage_event.dart'
+    as stage_event;
+
 import 'package:vertical_living/widgets/project_detail_page_drawer.dart';
-import 'package:vertical_living/widgets/back_button_widget.dart';
 import 'client_requirments.dart';
 
 class ProjectPrerequisitesPage extends StatefulWidget {
   final Project project;
   final Organization organization;
   final UserRole userRole;
-  final ProjectStageState? stageState; // ✅ Make it nullable
+  final ProjectStageState? stageState;
 
   const ProjectPrerequisitesPage({
-    Key? key,
+    super.key,
     required this.project,
     required this.organization,
     required this.userRole,
-    this.stageState, // ✅ Optional now
-  }) : super(key: key);
+    this.stageState,
+  });
 
   @override
-  State<ProjectPrerequisitesPage> createState() => _ProjectPrerequisitesPageState();
+  State<ProjectPrerequisitesPage> createState() =>
+      _ProjectPrerequisitesPageState();
 }
 
 class _ProjectPrerequisitesPageState extends State<ProjectPrerequisitesPage> {
+  // ── THEME ──────────────────────────────────────────────────────────────────
+  static const bgMain = Color(0xFFF8FAFC);
+  static const bgSurface = Colors.white;
+  static const bgAsh = Color(0xFFF1F5FF);
+
+  static const borderLight = Color(0xFFF5F5F5);
+  static const borderMedium = Color(0xFFE5E7EB);
+
+  static const textMain = Color(0xFF343D49);
+  static const textMuted = Color(0xFF64748B);
+  static const textAsh = Color(0xFF94A3B8);
+
+  static const actionPrimary = Color(0xFF4A6CF7);
+
+  // ── STATE ──────────────────────────────────────────────────────────────────
   late Map<String, bool> _selectedItems;
-  Map<String, dynamic> _prerequisitesData = {};
-  String? _prerequisitesId;
+  String selectedModule = "Modular Work";
+
   Map<String, TextEditingController> _notesControllers = {};
   Map<String, Timer?> _debounceTimers = {};
+
+  Map<String, dynamic> _prerequisitesData = {};
+  String? _prerequisitesId;
+
+  final Map<String, IconData> moduleIcons = {
+    'Modular Work': Icons.grid_view,
+    'Electrical Work': Icons.flash_on,
+    'Plumbing Work': Icons.plumbing,
+    'Civil Work': Icons.home,
+    'Decoration Work': Icons.brush,
+    'Carpentry Work': Icons.handyman,
+  };
 
   @override
   void initState() {
     super.initState();
+
     _selectedItems = {
       'Modular Work': false,
       'Electrical Work': false,
@@ -54,25 +524,17 @@ class _ProjectPrerequisitesPageState extends State<ProjectPrerequisitesPage> {
       'Decoration Work': false,
       'Carpentry Work': false,
     };
-    
-    // Initialize notes controllers
-    _selectedItems.keys.forEach((key) {
-      _notesControllers[key] = TextEditingController();
-    });
-    
-    context.read<ProjectStageBloc>().add(LoadProjectStage(widget.project.id));
-    context.read<ProjectBloc>().add(GetPrerequisitesDetails(widget.project.id));
-  }
 
-  @override
-  void dispose() {
-    _notesControllers.values.forEach((controller) => controller.dispose());
-    _debounceTimers.values.forEach((timer) => timer?.cancel());
-    super.dispose();
+    for (final key in _selectedItems.keys) {
+      _notesControllers[key] = TextEditingController();
+    }
+
+    context.read<ProjectBloc>().add(
+      project_event.GetPrerequisitesDetails(widget.project.id),
+    );
   }
 
   String _getSectionKey(String displayName) {
-    // Map display names to actual API section names
     switch (displayName) {
       case 'Modular Work':
         return 'modularWork';
@@ -92,374 +554,333 @@ class _ProjectPrerequisitesPageState extends State<ProjectPrerequisitesPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final responsive = ResponsiveHelper(context);
+  void dispose() {
+    for (final c in _notesControllers.values) {
+      c.dispose();
+    }
+    for (final t in _debounceTimers.values) {
+      t?.cancel();
+    }
+    super.dispose();
+  }
 
-    return MultiBlocListener(
-      listeners: [
-        BlocListener<ProjectStageBloc, stage_state.ProjectStageBlocState>(
-          listener: (context, state) {
-            if (state is stage_state.ProjectStageLoaded) {
-              setState(() {
-                _selectedItems = Map.from(_selectedItems)..addAll(state.stageState.selectedPrerequisites);
-                _prerequisitesData = state.stageState.prerequisitesData;
-              });
+  // ── BUILD ──────────────────────────────────────────────────────────────────
+  @override
+  Widget build(BuildContext context) {
+    return BlocListener<ProjectBloc, ProjectState>(
+      listener: (context, state) {
+        if (state is PrerequisitesLoaded) {
+          _prerequisitesData = state.prerequisites;
+          _prerequisitesId = state.prerequisites['_id'];
+
+          for (final key in _selectedItems.keys) {
+            final sectionKey = _getSectionKey(key);
+            if (_prerequisitesData[sectionKey] != null) {
+              _selectedItems[key] =
+                  _prerequisitesData[sectionKey]['isRequired'] ?? false;
+              _notesControllers[key]?.text =
+                  _prerequisitesData[sectionKey]['notes'] ?? '';
             }
-          },
-        ),
-        BlocListener<ProjectBloc, ProjectState>(
-          listener: (context, state) {
-            if (state is PrerequisitesLoaded) {
-              setState(() {
-                _prerequisitesData = state.prerequisites;
-                _prerequisitesId = state.prerequisites['_id'];
-                // Update notes controllers with loaded data
-                _selectedItems.keys.forEach((key) {
-                  final sectionKey = _getSectionKey(key);
-                  if (state.prerequisites[sectionKey] != null) {
-                    _notesControllers[key]?.text = state.prerequisites[sectionKey]['notes'] ?? '';
-                    _selectedItems[key] = state.prerequisites[sectionKey]['isRequired'] ?? false;
-                  }
-                });
-              });
-              context.read<ProjectStageBloc>().add(UpdatePrerequisitesData(widget.project.id, state.prerequisites));
-            } else if (state is PrerequisitesUpdated) {
-              setState(() {
-                _prerequisitesData = state.prerequisites;
-              });
-              context.read<ProjectStageBloc>().add(UpdatePrerequisitesData(widget.project.id, state.prerequisites));
-              ToastHelper.showSuccess('Prerequisites updated successfully');
-            } else if (state is ProjectError) {
-              ToastHelper.showError(state.message);
-            }
-          },
-        ),
-      ],
+          }
+
+          setState(() {});
+        }
+      },
       child: Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 1,
-        leading: Padding(
-          padding: EdgeInsets.only(left: responsive.getSpacing(12)),
-          child: BackButtonWidget(
-            color: const Color(0xFF374151),
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_)=>ProjectsPage(organization: widget.organization, userRole: widget.userRole))),
-          ),
+        backgroundColor: bgMain,
+        // ── FIX: resizes body when keyboard appears ──
+        resizeToAvoidBottomInset: true,
+        drawer: ProjectDetailPageDrawer(
+          project: widget.project,
+          organization: widget.organization,
+          userRole: widget.userRole,
         ),
-        actions: [
-          Builder(
-            builder: (context) => IconButton(
-              icon: Icon(Icons.menu, color: const Color(0xFF374151), size: responsive.getIconSize(24)),
-              onPressed: () => Scaffold.of(context).openDrawer(),
+
+        // ── APP BAR ────────────────────────────────────────────────────────
+        appBar: AppBar(
+          backgroundColor: bgSurface,
+          elevation: 0,
+          iconTheme: const IconThemeData(color: textMain),
+          title: const Text(
+            "Project Prerequisites",
+            style: TextStyle(
+              fontFamily: 'Poppins',
+              fontSize: 15, // uniform: 15 across all page titles
+              fontWeight: FontWeight.w600,
+              color: textMain,
             ),
           ),
-        ],
-        title: Text(
-          'Project Prerequisites',
-          style: TextStyle(
-            fontSize: responsive.getFontSize(18),
-            fontWeight: FontWeight.w700,
-            color: const Color(0xFF1F2937),
-          ),
         ),
-      ),
-      drawer: ProjectDetailPageDrawer(
-        project: widget.project,
-        organization: widget.organization,
-        userRole: widget.userRole,
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.all(responsive.getSpacing(16)),
+
+        // ── BODY ───────────────────────────────────────────────────────────
+        // FIX: SingleChildScrollView + bottom inset padding eliminates
+        // the 88px keyboard overflow entirely.
+        body: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: EdgeInsets.only(
+            left: 16,
+            right: 16,
+            top: 16,
+            // ── FIX: pushes content above keyboard ──
+            bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Prerequisites List (Clickable)
-              ..._selectedItems.entries.map((entry) {
-                bool isSelected = _selectedItems[entry.key] ?? false;
-                return GestureDetector(
-                  onTap: () {
-                    setState(() => _selectedItems[entry.key] = !isSelected);
-                    context.read<ProjectStageBloc>().add(UpdatePrerequisitesData(widget.project.id, _selectedItems));
-                    
-                    // Update API if prerequisites ID is available
-                    if (_prerequisitesId != null) {
-                      final sectionKey = _getSectionKey(entry.key);
-                      context.read<ProjectBloc>().add(UpdatePrerequisitesBoolean(
-                        _prerequisitesId!,
-                        sectionKey,
-                        !isSelected,
-                      ));
-                    }
-                  },
-                  child: Container(
-                    margin: EdgeInsets.only(bottom: responsive.getSpacing(12)),
-                    padding: EdgeInsets.all(responsive.getSpacing(12)),
-                    decoration: BoxDecoration(
-                      color: isSelected ? const Color(0xFFDCFCE7) : Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: isSelected ? const Color(0xFF10B981) : const Color(0xFFE5E7EB),
-                        width: 2,
-                      ),
-                      boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 4, offset: const Offset(0, 2))],
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.chevron_right, color: isSelected ? const Color(0xFF10B981) : const Color(0xFF6B7280)),
-                        SizedBox(width: responsive.getSpacing(12)),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                entry.key,
-                                style: TextStyle(
-                                  fontSize: responsive.getFontSize(16),
-                                  fontWeight: FontWeight.w600,
-                                  color: isSelected ? const Color(0xFF10B981) : const Color(0xFF1F2937),
-                                ),
-                              ),
-                              SizedBox(height: responsive.getSpacing(2)),
-                              Text(
-                                'Status: • ${isSelected ? "Selected" : "Not Required"}',
-                                style: TextStyle(
-                                  fontSize: responsive.getFontSize(12),
-                                  color: isSelected ? const Color(0xFF10B981) : const Color(0xFF6B7280),
-                                ),
-                              ),
-                              if (isSelected) ...[
-                                SizedBox(height: responsive.getSpacing(8)),
-                                TextField(
-                                  controller: _notesControllers[entry.key],
-                                  decoration: InputDecoration(
-                                    hintText: 'Add notes for ${entry.key}',
-                                    border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    contentPadding: EdgeInsets.all(responsive.getSpacing(8)),
-                                  ),
-                                  maxLines: 2,
-                                  onChanged: (value) {
-                                    if (_prerequisitesId != null) {
-                                      // Cancel previous timer
-                                      _debounceTimers[entry.key]?.cancel();
-                                      
-                                      // Set new timer
-                                      _debounceTimers[entry.key] = Timer(Duration(milliseconds: 500), () {
-                                        final sectionKey = _getSectionKey(entry.key);
-                                        context.read<ProjectBloc>().add(UpdatePrerequisitesNotes(
-                                           _prerequisitesId!,
-                                          sectionKey,
-                                          value,
-                                        ) as ProjectEvent);
-                                      });
-                                    }
-                                  },
-                                ),
-                              ],
-                            ],
-                          ),
+              // ── TABS ────────────────────────────────────────────────────
+              SizedBox(
+                height: 46,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: _selectedItems.keys.map((key) {
+                    final isSelected = selectedModule == key;
+                    return GestureDetector(
+                      onTap: () => setState(() => selectedModule = key),
+                      child: Container(
+                        margin: const EdgeInsets.only(right: 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
                         ),
-                        if (isSelected)
-                          Container(
-                            width: responsive.getIconContainerSize(28),
-                            height: responsive.getIconContainerSize(28),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF10B981),
-                              borderRadius: BorderRadius.circular(50),
-                            ),
-                            child: Center(
-                              child: Icon(Icons.check, color: Colors.white, size: responsive.getIconSize(16)),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                );
-              }).toList(),
-
-              SizedBox(height: responsive.getSpacing(24)),
-
-              // Prerequisites Summary
-              Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE5E7EB)),
-                  boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 4, offset: const Offset(0, 2))],
-                ),
-                padding: EdgeInsets.all(responsive.getSpacing(16)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Prerequisites Summary',
-                      style: TextStyle(
-                        fontSize: responsive.getFontSize(16),
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFF1F2937),
-                      ),
-                    ),
-                    SizedBox(height: responsive.getSpacing(12)),
-                    ..._selectedItems.entries
-                        .where((e) => e.value)
-                        .map((entry) {
-                      return Padding(
-                        padding: EdgeInsets.symmetric(vertical: responsive.getSpacing(6)),
+                        decoration: BoxDecoration(
+                          gradient: isSelected
+                              ? const LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    Color(0xFF5B89FF),
+                                    Color(0xFFA4B9FF),
+                                  ],
+                                )
+                              : null,
+                          color: isSelected ? null : bgAsh,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: borderMedium),
+                        ),
                         child: Row(
                           children: [
-                            Container(
-                              width: responsive.getIconContainerSize(28),
-                              height: responsive.getIconContainerSize(28),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF10B981),
-                                borderRadius: BorderRadius.circular(50),
-                              ),
-                              child: Center(
-                                child: Icon(Icons.check, color: Colors.white, size: responsive.getIconSize(14)),
-                              ),
+                            Icon(
+                              moduleIcons[key],
+                              size: 16,
+                              color: isSelected ? Colors.white : textMuted,
                             ),
-                            SizedBox(width: responsive.getSpacing(12)),
+                            const SizedBox(width: 6),
                             Text(
-                              entry.key,
+                              key.split(" ")[0],
                               style: TextStyle(
-                                fontSize: responsive.getFontSize(13),
+                                fontFamily: 'Poppins',
+                                fontSize: 13, // uniform tab label
                                 fontWeight: FontWeight.w500,
-                                color: const Color(0xFF10B981),
+                                color: isSelected ? Colors.white : textMain,
                               ),
                             ),
                           ],
                         ),
-                      );
-                    }).toList(),
-                    if (_selectedItems.values.every((e) => !e))
-                      Text(
-                        'No prerequisites selected yet',
-                        style: TextStyle(
-                          fontSize: responsive.getFontSize(13),
-                          color: const Color(0xFF9CA3AF),
-                          fontStyle: FontStyle.italic,
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+
+              const SizedBox(height: 20),
+
+              // ── CARD ────────────────────────────────────────────────────
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: bgSurface,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: borderLight),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Card title
+                    Text(
+                      "$selectedModule Description",
+                      style: const TextStyle(
+                        fontFamily: 'Poppins',
+                        fontSize: 14, // uniform card title
+                        fontWeight: FontWeight.w600,
+                        color: textMain,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+
+                    // ── TEXTFIELD ──────────────────────────────────────────
+                    TextField(
+                      controller: _notesControllers[selectedModule],
+                      maxLines: 4,
+                      style: const TextStyle(
+                        fontFamily: 'Poppins',
+                        fontSize: 13, // uniform input text
+                        color: textMain,
+                      ),
+                      decoration: InputDecoration(
+                        filled: true,
+                        fillColor: bgAsh,
+                        hintText: "Enter description",
+                        hintStyle: const TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 13, // uniform hint text
+                          color: textAsh,
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide.none,
                         ),
                       ),
+                      onChanged: (value) {
+                        if (_prerequisitesId == null) return;
+                        _debounceTimers[selectedModule]?.cancel();
+                        _debounceTimers[selectedModule] = Timer(
+                          const Duration(milliseconds: 500),
+                          () {
+                            context.read<ProjectBloc>().add(
+                              project_event.UpdatePrerequisitesNotes(
+                                _prerequisitesId!,
+                                _getSectionKey(selectedModule),
+                                value,
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    // ── SWITCH ROW ─────────────────────────────────────────
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          "Required for project",
+                          style: TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 13, // uniform label
+                            fontWeight: FontWeight.w500,
+                            color: textMuted,
+                          ),
+                        ),
+                        Switch(
+                          value: _selectedItems[selectedModule] ?? false,
+                          activeColor: actionPrimary,
+                          onChanged: (val) {
+                            setState(() {
+                              _selectedItems[selectedModule] = val;
+                            });
+                            if (_prerequisitesId != null) {
+                              context.read<ProjectBloc>().add(
+                                project_event.UpdatePrerequisitesBoolean(
+                                  _prerequisitesId!,
+                                  _getSectionKey(selectedModule),
+                                  val,
+                                ),
+                              );
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 12),
+                    const Divider(
+                      color: Color(0xFFE5E7EB),
+                      thickness: 1,
+                      height: 1,
+                    ),
                   ],
                 ),
               ),
 
-              SizedBox(height: responsive.getSpacing(24)),
+              const SizedBox(height: 20),
 
-              // Buttons
-              BlocBuilder<ProjectBloc, ProjectState>(
-                builder: (context, state) {
-                  final isLoading = state is ProjectLoading;
-                  return SizedBox(
-                    width: double.infinity,
-                    height: responsive.getButtonHeight(),
-                    child: ElevatedButton(
-                      onPressed: isLoading ? null : () {
-                        context.read<ProjectBloc>().add(GetPrerequisitesDetails(widget.project.id));
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFF3F4F6),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        elevation: 0,
+              // ── SELECTED CHIPS ───────────────────────────────────────────
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: _selectedItems.entries
+                    .where((e) => e.value)
+                    .map(
+                      (e) => Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEAF0FF),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          e.key.split(" ")[0],
+                          style: const TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 12, // uniform chip label
+                            fontWeight: FontWeight.w500,
+                            color: textMain,
+                          ),
+                        ),
                       ),
-                      child: isLoading
-                          ? SizedBox(
-                              height: responsive.getIconSize(20),
-                              width: responsive.getIconSize(20),
-                              child: const CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : Text(
-                              'Refresh Data',
-                              style: TextStyle(
-                                fontSize: responsive.getFontSize(15),
-                                fontWeight: FontWeight.w600,
-                                color: const Color(0xFF1F2937),
-                              ),
-                            ),
-                    ),
-                  );
-                },
+                    )
+                    .toList(),
               ),
-              SizedBox(height: responsive.getSpacing(12)),
-              Row(
-                children: [
-                  Expanded(
-                    child: SizedBox(
-                      height: responsive.getButtonHeight(),
-                      child: ElevatedButton(
-                        onPressed: () {
-                          context.read<ProjectStageBloc>().add(ResetStage(widget.project.id, 0));
-                          setState(() {
-                            _selectedItems.updateAll((key, value) => false);
-                            _notesControllers.values.forEach((controller) => controller.clear());
-                          });
-                          ToastHelper.showSuccess('Prerequisites reset successfully');
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFDC2626),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          elevation: 0,
-                        ),
-                        child: Text(
-                          'Reset',
-                          style: TextStyle(
-                            fontSize: responsive.getFontSize(15),
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  SizedBox(width: responsive.getSpacing(12)),
-                  Expanded(
-                    flex: 2,
-                    child: SizedBox(
-                      height: responsive.getButtonHeight(),
-                      child: ElevatedButton(
-                        onPressed: () {
-                          // Mark prerequisites as completed
-                          context.read<ProjectStageBloc>().add(CompleteStage(widget.project.id, 0));
-                          ToastHelper.showSuccess('Prerequisites marked as complete');
-                          
-                          // Navigate to Client Requirement Form
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => ClientRequirementPage(
-                                project: widget.project,
-                                organization: widget.organization,
-                                userRole: widget.userRole,
 
-                              ),
-                            ),
-                          );
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF2563EB),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          elevation: 0,
+              const SizedBox(height: 24),
+
+              // ── CONTINUE BUTTON ──────────────────────────────────────────
+              // FIX: no longer inside Spacer — sits naturally after chips
+              SizedBox(
+                width: double.infinity,
+                child: GestureDetector(
+                  onTap: () {
+                    context.read<ProjectStageBloc>().add(
+                      stage_event.CompleteStage(widget.project.id, 0),
+                    );
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => ClientRequirementPage(
+                          project: widget.project,
+                          organization: widget.organization,
+                          userRole: widget.userRole,
                         ),
-                        child: Text(
-                          'Mark Complete & Continue',
-                          style: TextStyle(
-                            fontSize: responsive.getFontSize(15),
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
+                      ),
+                    );
+                  },
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xFF5B89FF), Color(0xFFA4B9FF)],
+                      ),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Center(
+                      child: Text(
+                        "Continue (${_selectedItems.values.where((e) => e).length})",
+                        style: const TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 14, // uniform button text
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
                   ),
-                ],
+                ),
               ),
             ],
           ),
         ),
       ),
-    ));
+    );
   }
 }

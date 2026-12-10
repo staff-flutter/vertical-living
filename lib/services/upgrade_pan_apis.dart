@@ -27,7 +27,7 @@ class SubscriptionService {
       }
       return ApiResponse(success: false, statusCode: response.statusCode ?? 400, message: response.data['message'] ?? 'Failed to initiate plan');
     } catch (e) {
-      return ApiResponse(success: false, statusCode: 500, message: 'Error: $e');
+      return ApiResponse(success: false, statusCode: 500, message: ApiService.getDetailedErrorMessage(e));
     }
   }
 
@@ -51,9 +51,9 @@ class SubscriptionService {
       if (response.statusCode == 200 && response.data['ok'] == true) {
         return ApiResponse(success: true, statusCode: 200, message: response.data['message']);
       }
-      return ApiResponse(success: false, statusCode: response.statusCode ?? 400, message: 'Payment verification failed');
+      return ApiResponse(success: false, statusCode: response.statusCode ?? 400, message: response.data?['message']?.toString() ?? 'Failed to verify payment');
     } catch (e) {
-      return ApiResponse(success: false, statusCode: 500, message: 'Error: $e');
+      return ApiResponse(success: false, statusCode: 500, message: ApiService.getDetailedErrorMessage(e));
     }
   }
 
@@ -66,8 +66,8 @@ class SubscriptionService {
     required String contact,
   }) async {
     try {
-      // Using a separate Dio instance to avoid your app's interceptors/auth headers
-      final rzpDio = Dio();
+      // Using shared external Dio instance as requested
+      final rzpDio = ApiService.externalDio;
       final response = await rzpDio.post(
         'https://api.razorpay.com/v1/customers/eligibility/otp/send',
         queryParameters: {'key_id': keyId},
@@ -85,7 +85,7 @@ class SubscriptionService {
     required String otp,
   }) async {
     try {
-      final rzpDio = Dio();
+      final rzpDio = ApiService.externalDio;
       final response = await rzpDio.post(
         'https://api.razorpay.com/v1/customers/eligibility/otp/verify',
         queryParameters: {'key_id': keyId},
@@ -113,7 +113,7 @@ class SubscriptionService {
     String provider = 'rzpx_postpaid',
   }) async {
     try {
-      final rzpDio = Dio();
+      final rzpDio = ApiService.externalDio;
       // This endpoint usually requires session tokens and complex headers in a real browser environment.
       // We are sending the payload as requested.
       final response = await rzpDio.post(

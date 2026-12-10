@@ -21,7 +21,7 @@ class PaymentConfirmationService {
   static Future<Map<String, dynamic>> getPaymentConfirmation(String projectId) async {
     
     try {
-      final res = await _dio.get('/api/paymentconfirmation/getpaymentconfirmation/$projectId');
+      final res = await _dio.get('/api/paymentconfirmation/getpaymentconfirmation/$projectId', options: Options(extra: {'noRetry': true}));
       
       return _process<Map<String, dynamic>>(res, transform: (data) => data['data']);
     } catch (e) {
@@ -33,7 +33,7 @@ class PaymentConfirmationService {
   // PUT: Toggle Consent Requirement
   static Future<bool> toggleConsent(String projectId) async {
     try {
-      final res = await _dio.put('/api/paymentconfirmation/toggleconsent/$projectId');
+      final res = await _dio.put('/api/paymentconfirmation/toggleconsent/$projectId', options: Options(extra: {'noRetry': true}));
       return _process<bool>(res, transform: (data) => data['data'] as bool);
     } catch (e) {
       return _handleError(e);
@@ -43,7 +43,7 @@ class PaymentConfirmationService {
   // POST: Generate Consent Link
   static Future<String> generatePaymentConsentLink(String projectId) async {
     try {
-      final res = await _dio.post('/api/paymentconfirmation/generatepaymentconsentlink/$projectId');
+      final res = await _dio.post('/api/paymentconfirmation/generatepaymentconsentlink/$projectId', options: Options(extra: {'noRetry': true}));
       return _process<String>(res, transform: (data) => data['data']['link'] as String);
     } catch (e) {
       return _handleError(e);
@@ -53,7 +53,7 @@ class PaymentConfirmationService {
   // POST: Accept Consent
   static Future<bool> acceptConsent(String projectId, String token) async {
     try {
-      final res = await _dio.post('/api/paymentconfirmation/acceptconsent/$projectId/$token');
+      final res = await _dio.post('/api/paymentconfirmation/acceptconsent/$projectId/$token', options: Options(extra: {'noRetry': true}));
       return _process<bool>(res, transform: (data) => data['ok'] == true);
     } catch (e) {
       return _handleError(e);
@@ -63,7 +63,7 @@ class PaymentConfirmationService {
   // GET: Get Payment Schedule
   static Future<Map<String, dynamic>> getPaymentSchedule(String projectId) async {
     try {
-      final res = await _dio.get('/api/paymentconfirmation/getschedule/$projectId');
+      final res = await _dio.get('/api/paymentconfirmation/getschedule/$projectId', options: Options(extra: {'noRetry': true}));
       return _process<Map<String, dynamic>>(res, transform: (data) => data['data']);
     } catch (e) {
       return _handleError(e);
@@ -73,7 +73,7 @@ class PaymentConfirmationService {
   // PUT: Client Approval Status
   static Future<Map<String, dynamic>> updateClientApprovalStatus(String projectId, String status) async {
     try {
-      final res = await _dio.put('/api/paymentconfirmation/clientapprovalstatus/$projectId', data: { "status": status });
+      final res = await _dio.put('/api/paymentconfirmation/clientapprovalstatus/$projectId', data: { "status": status }, options: Options(extra: {'noRetry': true}));
       return _process<Map<String, dynamic>>(res, transform: (data) => data['data']);
     } catch (e) {
       return _handleError(e);
@@ -86,7 +86,7 @@ class PaymentConfirmationService {
     try {
       final requestData = {"dueDate": dueDate};
 
-      final res = await _dio.put('/api/paymentconfirmation/dueDate/$projectId', data: requestData);
+      final res = await _dio.put('/api/paymentconfirmation/dueDate/$projectId', data: requestData, options: Options(extra: {'noRetry': true}));
 
       return _process<Map<String, dynamic>>(res, transform: (data) => data['data']);
     } catch (e) {
@@ -101,7 +101,7 @@ class PaymentConfirmationService {
   // PUT: Client Notes
   static Future<Map<String, dynamic>> updateClientNotes(String projectId, String notes) async {
     try {
-      final res = await _dio.put('/api/paymentconfirmation/clientnotes/$projectId', data: {"notes": notes});
+      final res = await _dio.put('/api/paymentconfirmation/clientnotes/$projectId', data: {"notes": notes}, options: Options(extra: {'noRetry': true}));
       return _process<Map<String, dynamic>>(res, transform: (data) => data['data']);
     } catch (e) {
       return _handleError(e);
@@ -111,7 +111,7 @@ class PaymentConfirmationService {
   // PUT: MD Approval Status
   static Future<Map<String, dynamic>> updateMdApprovalStatus(String projectId, String status) async {
     try {
-      final res = await _dio.put('/api/paymentconfirmation/mdapprovalstatus/$projectId', data: { "status": status });
+      final res = await _dio.put('/api/paymentconfirmation/mdapprovalstatus/$projectId', data: { "status": status }, options: Options(extra: {'noRetry': true}));
       return _process<Map<String, dynamic>>(res, transform: (data) => data['data']);
     } catch (e) {
       return _handleError(e);
@@ -121,7 +121,7 @@ class PaymentConfirmationService {
   // PUT: MD Notes
   static Future<Map<String, dynamic>> updateMdNotes(String projectId, String notes) async {
     try {
-      final res = await _dio.put('/api/paymentconfirmation/mdnotes/$projectId', data: {"notes": notes});
+      final res = await _dio.put('/api/paymentconfirmation/mdnotes/$projectId', data: {"notes": notes}, options: Options(extra: {'noRetry': true}));
       return _process<Map<String, dynamic>>(res, transform: (data) => data['data']);
     } catch (e) {
       return _handleError(e);
@@ -131,7 +131,7 @@ class PaymentConfirmationService {
   // POST: Create Razorpay Order
   static Future<Map<String, dynamic>> createOrder(String projectId, String clientId) async {
     try {
-      final res = await _dio.post('/api/paymentconfirmation/createorder/$projectId', data: { "clientId": clientId });
+      final res = await _dio.post('/api/paymentconfirmation/createorder/$projectId', data: { "clientId": clientId }, options: Options(extra: {'noRetry': true}));
       return _process<Map<String, dynamic>>(res, transform: (data) => data['data']);
     } catch (e) {
       return _handleError(e);
@@ -141,7 +141,7 @@ class PaymentConfirmationService {
   // POST: Verify Payment
   static Future<Map<String, dynamic>> verifyPayment(String projectId, Map<String, dynamic> body) async {
     try {
-      final res = await _dio.post('/api/paymentconfirmation/verifypayment/$projectId', data: body);
+      final res = await _dio.post('/api/paymentconfirmation/verifypayment/$projectId', data: body, options: Options(extra: {'noRetry': true}));
       return _process<Map<String, dynamic>>(res, transform: (data) => data['data']);
     } catch (e) {
       return _handleError(e);
@@ -151,7 +151,7 @@ class PaymentConfirmationService {
   // GET: Get Transaction Info
   static Future<Map<String, dynamic>> getTransaction(String projectId) async {
     try {
-      final res = await _dio.get('/api/paymentconfirmation/gettransaction/$projectId');
+      final res = await _dio.get('/api/paymentconfirmation/gettransaction/$projectId', options: Options(extra: {'noRetry': true}));
       return _process<Map<String, dynamic>>(res, transform: (data) => data['data']);
     } catch (e) {
       return _handleError(e);
@@ -161,7 +161,7 @@ class PaymentConfirmationService {
   // GET: Get All Quotes
   static Future<List<dynamic>> getAllQuotes(String projectId) async {
     try {
-      final res = await _dio.get('/api/paymentconfirmation/getallquotes/$projectId');
+      final res = await _dio.get('/api/paymentconfirmation/getallquotes/$projectId', options: Options(extra: {'noRetry': true}));
       return _process<List<dynamic>>(res, transform: (data) => data['data'] ?? []);
     } catch (e) {
       return _handleError(e);
@@ -171,7 +171,7 @@ class PaymentConfirmationService {
   // GET: Get Single Quote
   static Future<Map<String, dynamic>?> getSingleQuote(String projectId, String id) async {
     try {
-      final res = await _dio.get('/api/paymentconfirmation/getsinglequotes/$projectId/$id');
+      final res = await _dio.get('/api/paymentconfirmation/getsinglequotes/$projectId/$id', options: Options(extra: {'noRetry': true}));
       return _process<Map<String, dynamic>>(res, transform: (data) => data['data']);
     } catch (e) {
       return _handleError(e);
@@ -184,7 +184,7 @@ class PaymentConfirmationService {
     try {
       final requestData = { "deadLine": deadLine };
 
-      final res = await _dio.put('/api/paymentconfirmation/deadline/$projectId/$formId', data: requestData);
+      final res = await _dio.put('/api/paymentconfirmation/deadline/$projectId/$formId', data: requestData, options: Options(extra: {'noRetry': true}));
 
       return _process<Map<String, dynamic>>(res, transform: (data) => data['data']);
     } catch (e) {
@@ -199,7 +199,7 @@ class PaymentConfirmationService {
   // PUT: Mark Stage as Completed
   // static Future<Map<String, dynamic>> markCompleted(String projectId) async {
   //   try {
-  //     final res = await _dio.put('/api/paymentconfirmation/completionstatus/$projectId');
+  //     final res = await _dio.put('/api/paymentconfirmation/completionstatus/$projectId', options: Options(extra: {'noRetry': true}));
   //     return _process<Map<String, dynamic>>(res, transform: (data) => data['data']);
   //   } catch (e) {
   //     return _handleError(e);

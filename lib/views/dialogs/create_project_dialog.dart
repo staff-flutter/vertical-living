@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:vertical_living/bloc/project/project_bloc.dart';
@@ -6,14 +5,14 @@ import 'package:vertical_living/bloc/project/project_event.dart';
 import 'package:vertical_living/models/project.dart';
 import 'package:vertical_living/utils/responsive_helper.dart';
 import 'package:vertical_living/utils/toast_helper.dart';
+import 'package:vertical_living/theme/app_colors.dart';
+import 'package:intl/intl.dart';
 
 class CreateProjectDialog extends StatefulWidget {
   final String organizationId;
 
-  const CreateProjectDialog({
-    Key? key,
-    required this.organizationId,
-  }) : super(key: key);
+  const CreateProjectDialog({Key? key, required this.organizationId})
+    : super(key: key);
 
   @override
   State<CreateProjectDialog> createState() => _CreateProjectDialogState();
@@ -31,14 +30,12 @@ class _CreateProjectDialogState extends State<CreateProjectDialog> {
   DateTime? _dueDate;
   String _priority = 'medium';
   String _status = 'Active';
-
-  // Flag to track if dates are being auto-calculated
   bool _autoCalculatingDates = false;
+  bool _loading = false;
 
   @override
   void initState() {
     super.initState();
-    // Add listener to duration controller to auto-calculate dates
     _durationController.addListener(_calculateDates);
   }
 
@@ -52,513 +49,756 @@ class _CreateProjectDialogState extends State<CreateProjectDialog> {
     super.dispose();
   }
 
-  // Method to automatically calculate and update due date and end date
   void _calculateDates() {
-    if (_autoCalculatingDates) return; // Prevent recursive calls
-
+    if (_autoCalculatingDates) return;
     if (_startDate != null && _durationController.text.isNotEmpty) {
       final duration = int.tryParse(_durationController.text);
       if (duration != null && duration > 0) {
         _autoCalculatingDates = true;
-
-        final calculatedDate = _startDate!.add(Duration(days: duration));
-
+        final calculated = _startDate!.add(Duration(days: duration));
         setState(() {
-          _dueDate = calculatedDate;
-          _endDate = calculatedDate;
+          _dueDate = calculated;
+          _endDate = calculated;
         });
-
         _autoCalculatingDates = false;
       }
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final responsive = ResponsiveHelper(context);
-
-    return Dialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Container(
-        width: MediaQuery.of(context).size.width * 0.9,
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.85,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Header
-            Container(
-              padding: EdgeInsets.all(responsive.getSpacing(16)),
-              decoration: const BoxDecoration(
-                color: Color(0xFF2563EB),
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(16),
-                  topRight: Radius.circular(16),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.add_circle_outline,
-                    color: Colors.white,
-                    size: responsive.getIconSize(24),
-                  ),
-                  SizedBox(width: responsive.getSpacing(12)),
-                  Text(
-                    'Create Project',
-                    style: TextStyle(
-                      fontSize: responsive.getFontSize(18),
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: Icon(
-                      Icons.close,
-                      color: Colors.white,
-                      size: responsive.getIconSize(24),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // Form
-            Expanded(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.all(responsive.getSpacing(20)),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Project Name
-                      Text(
-                        'Project Name',
-                        style: TextStyle(
-                          fontSize: responsive.getFontSize(14),
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF374151),
-                        ),
-                      ),
-                      SizedBox(height: responsive.getSpacing(8)),
-                      TextFormField(
-                        controller: _nameController,
-                        decoration: InputDecoration(
-                          hintText: 'Enter project name',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          contentPadding: EdgeInsets.symmetric(
-                            horizontal: responsive.getSpacing(12),
-                            vertical: responsive.getSpacing(12),
-                          ),
-                        ),
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Please enter project name';
-                          }
-                          if (value.length < 3) {
-                            return 'Project name must be at least 3 characters';
-                          }
-                          return null;
-                        },
-                      ),
-
-                      SizedBox(height: responsive.getSpacing(16)),
-
-                      // Duration
-                      Text(
-                        'Duration (days)',
-                        style: TextStyle(
-                          fontSize: responsive.getFontSize(14),
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF374151),
-                        ),
-                      ),
-                      SizedBox(height: responsive.getSpacing(8)),
-                      TextFormField(
-                        controller: _durationController,
-                        keyboardType: TextInputType.number,
-                        decoration: InputDecoration(
-                          hintText: '0',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          contentPadding: EdgeInsets.symmetric(
-                            horizontal: responsive.getSpacing(12),
-                            vertical: responsive.getSpacing(12),
-                          ),
-                        ),
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Please enter duration';
-                          }
-                          if (int.tryParse(value) == null) {
-                            return 'Please enter valid number';
-                          }
-                          if (int.parse(value) <= 0) {
-                            return 'Duration must be greater than 0';
-                          }
-                          return null;
-                        },
-                      ),
-
-                      SizedBox(height: responsive.getSpacing(16)),
-
-                      // Description
-                      Text(
-                        'Description',
-                        style: TextStyle(
-                          fontSize: responsive.getFontSize(14),
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF374151),
-                        ),
-                      ),
-                      SizedBox(height: responsive.getSpacing(8)),
-                      TextFormField(
-                        controller: _descriptionController,
-                        maxLines: 3,
-                        decoration: InputDecoration(
-                          hintText: 'Brief project overview',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          contentPadding: EdgeInsets.all(responsive.getSpacing(12)),
-                        ),
-                      ),
-
-                      SizedBox(height: responsive.getSpacing(16)),
-
-                      // Tags
-                      Text(
-                        'Tags (comma separated)',
-                        style: TextStyle(
-                          fontSize: responsive.getFontSize(14),
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF374151),
-                        ),
-                      ),
-                      SizedBox(height: responsive.getSpacing(8)),
-                      TextFormField(
-                        controller: _tagsController,
-                        decoration: InputDecoration(
-                          hintText: 'e.g. residential, interior, modern',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          contentPadding: EdgeInsets.symmetric(
-                            horizontal: responsive.getSpacing(12),
-                            vertical: responsive.getSpacing(12),
-                          ),
-                        ),
-                      ),
-
-                      SizedBox(height: responsive.getSpacing(16)),
-
-                      // Start Date
-                      Text(
-                        'Start Date',
-                        style: TextStyle(
-                          fontSize: responsive.getFontSize(14),
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF374151),
-                        ),
-                      ),
-                      SizedBox(height: responsive.getSpacing(8)),
-                      InkWell(
-                        onTap: () => _selectStartDate(context),
-                        child: Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: responsive.getSpacing(12),
-                            vertical: responsive.getSpacing(12),
-                          ),
-                          decoration: BoxDecoration(
-                            border: Border.all(color: const Color(0xFFD1D5DB)),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.calendar_today,
-                                size: responsive.getIconSize(20),
-                                color: const Color(0xFF6B7280),
-                              ),
-                              SizedBox(width: responsive.getSpacing(12)),
-                              Text(
-                                _startDate != null
-                                    ? '${_startDate!.day.toString().padLeft(2, '0')}-${_startDate!.month.toString().padLeft(2, '0')}-${_startDate!.year}'
-                                    : 'dd-mm-yyyy',
-                                style: TextStyle(
-                                  fontSize: responsive.getFontSize(14),
-                                  color: _startDate != null
-                                      ? const Color(0xFF1F2937)
-                                      : const Color(0xFF9CA3AF),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-
-                      SizedBox(height: responsive.getSpacing(16)),
-
-                      // End Date
-                      Text(
-                        'End Date (Auto-calculated)',
-                        style: TextStyle(
-                          fontSize: responsive.getFontSize(14),
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF374151),
-                        ),
-                      ),
-                      SizedBox(height: responsive.getSpacing(8)),
-                        Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: responsive.getSpacing(12),
-                            vertical: responsive.getSpacing(12),
-                          ),
-                          decoration: BoxDecoration(
-                            border: Border.all(color: const Color(0xFFD1D5DB)),
-                            borderRadius: BorderRadius.circular(8),
-                            color: const Color(0xFFF9FAFB), // Light gray background to indicate read-only
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.event,
-                                size: responsive.getIconSize(20),
-                                color: const Color(0xFF9CA3AF), // Grayed out icon
-                              ),
-                              SizedBox(width: responsive.getSpacing(12)),
-                              Expanded(
-                                child: Text(
-                                  _endDate != null
-                                      ? '${_endDate!.day.toString().padLeft(2, '0')}-${_endDate!.month.toString().padLeft(2, '0')}-${_endDate!.year}'
-                                      : 'Will be calculated automatically',
-                                  style: TextStyle(
-                                    fontSize: responsive.getFontSize(14),
-                                    color: _endDate != null
-                                        ? const Color(0xFF1F2937)
-                                        : const Color(0xFF9CA3AF),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-
-                      SizedBox(height: responsive.getSpacing(16)),
-
-                      // Due Date
-                      Text(
-                        'Due Date (Auto-calculated)',
-                        style: TextStyle(
-                          fontSize: responsive.getFontSize(14),
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF374151),
-                        ),
-                      ),
-                      SizedBox(height: responsive.getSpacing(8)),
-                      Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: responsive.getSpacing(12),
-                          vertical: responsive.getSpacing(12),
-                        ),
-                        decoration: BoxDecoration(
-                          border: Border.all(color: const Color(0xFFD1D5DB)),
-                          borderRadius: BorderRadius.circular(8),
-                          color: const Color(0xFFF9FAFB), // Light gray background to indicate read-only
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.alarm,
-                              size: responsive.getIconSize(20),
-                              color: const Color(0xFF9CA3AF), // Grayed out icon
-                            ),
-                            SizedBox(width: responsive.getSpacing(12)),
-                            Expanded(
-                              child: Text(
-                                _dueDate != null
-                                    ? '${_dueDate!.day.toString().padLeft(2, '0')}-${_dueDate!.month.toString().padLeft(2, '0')}-${_dueDate!.year}'
-                                    : 'Will be calculated automatically',
-                                style: TextStyle(
-                                  fontSize: responsive.getFontSize(14),
-                                  color: _dueDate != null
-                                      ? const Color(0xFF1F2937)
-                                      : const Color(0xFF9CA3AF),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      SizedBox(height: responsive.getSpacing(16)),
-
-                      // Priority
-                      Text(
-                        'Priority',
-                        style: TextStyle(
-                          fontSize: responsive.getFontSize(14),
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF374151),
-                        ),
-                      ),
-                      SizedBox(height: responsive.getSpacing(8)),
-                      DropdownButtonFormField<String>(
-                        value: _priority,
-                        decoration: InputDecoration(
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          contentPadding: EdgeInsets.symmetric(
-                            horizontal: responsive.getSpacing(12),
-                            vertical: responsive.getSpacing(12),
-                          ),
-                        ),
-                        items: [
-                          DropdownMenuItem(value: 'low', child: Text('Low')),
-                          DropdownMenuItem(value: 'none', child: Text('None')),
-                          DropdownMenuItem(value: 'medium', child: Text('Medium')),
-                          DropdownMenuItem(value: 'high', child: Text('High')),
-                        ],
-                        onChanged: (value) {
-                          setState(() => _priority = value!);
-                        },
-                      ),
-
-                      SizedBox(height: responsive.getSpacing(16)),
-
-                      // Status
-                      Text(
-                        'Status',
-                        style: TextStyle(
-                          fontSize: responsive.getFontSize(14),
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF374151),
-                        ),
-                      ),
-                      SizedBox(height: responsive.getSpacing(8)),
-                      DropdownButtonFormField<String>(
-                        value: _status,
-                        decoration: InputDecoration(
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          contentPadding: EdgeInsets.symmetric(
-                            horizontal: responsive.getSpacing(12),
-                            vertical: responsive.getSpacing(12),
-                          ),
-                        ),
-                        items: [
-                          DropdownMenuItem(value: 'Active', child: Text('Active')),
-                          DropdownMenuItem(value: 'Delayed', child: Text('Delayed')),
-                          DropdownMenuItem(value: 'In Progress', child: Text('In Progress')),
-                          DropdownMenuItem(value: 'In Testing', child: Text('In Testing')),
-                          DropdownMenuItem(value: 'On Track', child: Text('On Track')),
-                          DropdownMenuItem(value: 'On Hold', child: Text('On Hold')),
-                          DropdownMenuItem(value: 'Approved', child: Text('Approved')),
-                          DropdownMenuItem(value: 'Cancelled', child: Text('Cancelled')),
-                          DropdownMenuItem(value: 'Planning', child: Text('Planning')),
-                          DropdownMenuItem(value: 'Invoice', child: Text('Invoice')),
-                        ],
-                        onChanged: (value) {
-                          setState(() => _status = value!);
-                        },
-                      ),
-
-                      SizedBox(height: responsive.getSpacing(24)),
-
-                      // Create Button
-                      SizedBox(
-                        width: double.infinity,
-                        height: responsive.getButtonHeight(),
-                        child: ElevatedButton(
-                          onPressed: _createProject,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF2563EB),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                          ),
-                          child: Text(
-                            'Create Project',
-                            style: TextStyle(
-                              fontSize: responsive.getFontSize(16),
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _selectStartDate(BuildContext context) async {
+  Future<void> _selectStartDate() async {
     final picked = await showDatePicker(
       context: context,
       initialDate: _startDate ?? DateTime.now(),
       firstDate: DateTime(2020),
-      lastDate: DateTime(2030),
+      lastDate: DateTime(2035),
+      builder: (ctx, child) => Theme(
+        data: Theme.of(ctx).copyWith(
+          colorScheme: const ColorScheme.light(
+            primary: AppColors.accentBlue,
+            onPrimary: Colors.white,
+            surface: Colors.white,
+            onSurface: AppColors.textPrimary,
+          ),
+        ),
+        child: child!,
+      ),
     );
     if (picked != null) {
       setState(() => _startDate = picked);
-      // Trigger automatic date calculation after setting start date
       WidgetsBinding.instance.addPostFrameCallback((_) => _calculateDates());
     }
   }
 
   void _createProject() {
-    if (_formKey.currentState!.validate()) {
-      if (_startDate == null) {
-        ToastHelper.showError('Please select start date');
-        return;
-      }
-
-      // Parse tags from comma-separated string
-      List<String> tags = [];
-      if (_tagsController.text.isNotEmpty) {
-        tags = _tagsController.text
-            .split(',')
-            .map((tag) => tag.trim())
-            .where((tag) => tag.isNotEmpty)
-            .toList();
-      }
-
-      // Log all form data before API call
-
-      // Call API through BLoC
-      context.read<ProjectBloc>().add(
-        CreateProject(
-          organizationId: widget.organizationId,
-          name: _nameController.text,
-          description: _descriptionController.text.isEmpty ? null : _descriptionController.text,
-          tags: tags,
-          durationDays: int.parse(_durationController.text),
-          startDate: _startDate!,
-          endDate: _endDate ?? _startDate!.add(Duration(days: int.parse(_durationController.text))),
-          dueDate: _dueDate ?? _startDate!.add(Duration(days: int.parse(_durationController.text))),
-          priority: _priority,
-          status: _status,
-        ),
-      );
-
-      Navigator.pop(context);
+    if (!_formKey.currentState!.validate()) return;
+    if (_startDate == null) {
+      ToastHelper.showError('Please select a start date');
+      return;
     }
+    setState(() => _loading = true);
+
+    final tags = _tagsController.text.isEmpty
+        ? <String>[]
+        : _tagsController.text
+              .split(',')
+              .map((t) => t.trim())
+              .where((t) => t.isNotEmpty)
+              .toList();
+
+    final dur = int.parse(_durationController.text);
+
+    context.read<ProjectBloc>().add(
+      CreateProject(
+        organizationId: widget.organizationId,
+        name: _nameController.text.trim(),
+        description: _descriptionController.text.isEmpty
+            ? null
+            : _descriptionController.text.trim(),
+        tags: tags,
+        durationDays: dur,
+        startDate: _startDate!,
+        endDate: _startDate!.add(Duration(days: dur)),
+        dueDate: _dueDate ?? _startDate!.add(Duration(days: dur)),
+        priority: _priority,
+        status: _status,
+      ),
+    );
+
+    Navigator.pop(context);
+  }
+
+  // ── Helpers ────────────────────────────────────────────────────────────────
+
+  Widget _label(String text) => Padding(
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Text(
+      text,
+      style: const TextStyle(
+        fontFamily: 'Poppins',
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        color: AppColors.textSecond,
+      ),
+    ),
+  );
+
+  InputDecoration _inputDecor(String hint, IconData icon) => InputDecoration(
+    hintText: hint,
+    hintStyle: const TextStyle(
+      fontFamily: 'Poppins',
+      color: AppColors.textMuted,
+      fontSize: 12,
+    ),
+    prefixIcon: Icon(icon, color: AppColors.accentBlue, size: 17),
+    filled: true,
+    fillColor: AppColors.bgItem,
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: BorderSide.none,
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: BorderSide(color: AppColors.borderColor.withOpacity(0.2)),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: BorderSide(color: AppColors.accentBlue.withOpacity(0.45)),
+    ),
+    errorBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: const BorderSide(color: Color(0xFFEF4444)),
+    ),
+    focusedErrorBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: const BorderSide(color: Color(0xFFEF4444)),
+    ),
+    isDense: true,
+    contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+    errorStyle: const TextStyle(fontFamily: 'Poppins', fontSize: 11),
+  );
+
+  /// Read-only date display tile
+  Widget _dateTile({
+    required String label,
+    required DateTime? date,
+    required IconData icon,
+    bool tappable = false,
+    VoidCallback? onTap,
+    bool autoCalc = false,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _label(label),
+        GestureDetector(
+          onTap: tappable ? onTap : null,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            decoration: BoxDecoration(
+              color: tappable ? AppColors.bgItem : AppColors.bgItem,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: tappable
+                    ? AppColors.borderColor.withOpacity(0.25)
+                    : AppColors.borderColor.withOpacity(0.12),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  icon,
+                  size: 16,
+                  color: tappable ? AppColors.accentBlue : AppColors.textMuted,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    date != null
+                        ? DateFormat('dd-MM-yyyy').format(date)
+                        : (autoCalc
+                              ? 'Auto-calculated from start + duration'
+                              : 'Select date'),
+                    style: TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 12,
+                      color: date != null
+                          ? AppColors.textPrimary
+                          : AppColors.textMuted,
+                      fontWeight: date != null
+                          ? FontWeight.w500
+                          : FontWeight.w400,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (tappable)
+                  const Icon(
+                    Icons.arrow_drop_down,
+                    color: AppColors.accentBlue,
+                    size: 18,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final screenW = MediaQuery.of(context).size.width;
+    final screenH = MediaQuery.of(context).size.height;
+
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: screenW * 0.04,
+        vertical: 24,
+      ),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: screenW * 0.92,
+          maxHeight: screenH * 0.88,
+        ),
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.accentBlue.withOpacity(0.10),
+                blurRadius: 24,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // ── Gradient title bar ────────────────────────────────────
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+                decoration: const BoxDecoration(
+                  gradient: AppColors.gradient,
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.2),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(
+                        Icons.add_rounded,
+                        color: Colors.white,
+                        size: 18,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        'Create Project',
+                        style: TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: () => Navigator.pop(context),
+                      child: Container(
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(
+                          Icons.close,
+                          color: Colors.white,
+                          size: 16,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // ── Scrollable form body ──────────────────────────────────
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // ── Project Name ────────────────────────────────
+                        _label('Project Name *'),
+                        TextFormField(
+                          controller: _nameController,
+                          style: const TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 13,
+                            color: AppColors.textPrimary,
+                          ),
+                          decoration: _inputDecor(
+                            'Enter project name',
+                            Icons.folder_outlined,
+                          ),
+                          validator: (v) {
+                            if (v == null || v.trim().isEmpty)
+                              return 'Project name is required';
+                            if (v.trim().length < 3)
+                              return 'Minimum 3 characters';
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 14),
+
+                        // ── Duration ────────────────────────────────────
+                        _label('Duration (days) *'),
+                        TextFormField(
+                          controller: _durationController,
+                          keyboardType: TextInputType.number,
+                          style: const TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 13,
+                            color: AppColors.textPrimary,
+                          ),
+                          decoration: _inputDecor(
+                            'e.g. 15',
+                            Icons.timer_outlined,
+                          ),
+                          validator: (v) {
+                            if (v == null || v.trim().isEmpty)
+                              return 'Duration is required';
+                            final n = int.tryParse(v);
+                            if (n == null) return 'Enter a valid number';
+                            if (n <= 0) return 'Must be greater than 0';
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 14),
+
+                        // ── Description ─────────────────────────────────
+                        _label('Description'),
+                        TextFormField(
+                          controller: _descriptionController,
+                          maxLines: 3,
+                          style: const TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 13,
+                            color: AppColors.textPrimary,
+                          ),
+                          decoration:
+                              _inputDecor(
+                                'Brief project overview',
+                                Icons.description_outlined,
+                              ).copyWith(
+                                prefixIcon: null,
+                                contentPadding: const EdgeInsets.all(12),
+                              ),
+                        ),
+                        const SizedBox(height: 14),
+
+                        // ── Tags ────────────────────────────────────────
+                        _label('Tags (comma separated)'),
+                        TextFormField(
+                          controller: _tagsController,
+                          style: const TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 13,
+                            color: AppColors.textPrimary,
+                          ),
+                          decoration: _inputDecor(
+                            'e.g. residential, interior, modern',
+                            Icons.label_outline,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+
+                        // ── Start Date ──────────────────────────────────
+                        _dateTile(
+                          label: 'Start Date *',
+                          date: _startDate,
+                          icon: Icons.calendar_today_outlined,
+                          tappable: true,
+                          onTap: _selectStartDate,
+                        ),
+                        const SizedBox(height: 14),
+
+                        // ── End + Due Date (auto) side by side ──────────
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _dateTile(
+                                label: 'End Date',
+                                date: _endDate,
+                                icon: Icons.event_outlined,
+                                autoCalc: true,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _dateTile(
+                                label: 'Due Date',
+                                date: _dueDate,
+                                icon: Icons.alarm_outlined,
+                                autoCalc: true,
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        // Auto-calc info chip
+                        if (_startDate != null &&
+                            _durationController.text.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.auto_awesome,
+                                  size: 11,
+                                  color: AppColors.accentBlue.withOpacity(0.7),
+                                ),
+                                const SizedBox(width: 4),
+                                const Text(
+                                  'Auto-calculated from start date + duration',
+                                  style: TextStyle(
+                                    fontFamily: 'Poppins',
+                                    fontSize: 10,
+                                    color: AppColors.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        const SizedBox(height: 14),
+
+                        // ── Priority + Status side by side ──────────────
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _label('Priority'),
+                                  DropdownButtonFormField<String>(
+                                    value: _priority,
+                                    isExpanded: true,
+                                    dropdownColor: Colors.white,
+                                    style: const TextStyle(
+                                      fontFamily: 'Poppins',
+                                      fontSize: 13,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                    decoration: _inputDecor(
+                                      'Priority',
+                                      Icons.flag_outlined,
+                                    ),
+                                    items: const [
+                                      DropdownMenuItem(
+                                        value: 'none',
+                                        child: Text(
+                                          'None',
+                                          style: TextStyle(
+                                            fontFamily: 'Poppins',
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ),
+                                      DropdownMenuItem(
+                                        value: 'low',
+                                        child: Text(
+                                          'Low',
+                                          style: TextStyle(
+                                            fontFamily: 'Poppins',
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ),
+                                      DropdownMenuItem(
+                                        value: 'medium',
+                                        child: Text(
+                                          'Medium',
+                                          style: TextStyle(
+                                            fontFamily: 'Poppins',
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ),
+                                      DropdownMenuItem(
+                                        value: 'high',
+                                        child: Text(
+                                          'High',
+                                          style: TextStyle(
+                                            fontFamily: 'Poppins',
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                    onChanged: (v) =>
+                                        setState(() => _priority = v!),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _label('Status'),
+                                  DropdownButtonFormField<String>(
+                                    value: _status,
+                                    isExpanded: true,
+                                    dropdownColor: Colors.white,
+                                    style: const TextStyle(
+                                      fontFamily: 'Poppins',
+                                      fontSize: 13,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                    decoration: _inputDecor(
+                                      'Status',
+                                      Icons.info_outline,
+                                    ),
+                                    items: const [
+                                      DropdownMenuItem(
+                                        value: 'Active',
+                                        child: Text(
+                                          'Active',
+                                          style: TextStyle(
+                                            fontFamily: 'Poppins',
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ),
+                                      DropdownMenuItem(
+                                        value: 'Delayed',
+                                        child: Text(
+                                          'Delayed',
+                                          style: TextStyle(
+                                            fontFamily: 'Poppins',
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ),
+                                      DropdownMenuItem(
+                                        value: 'In Progress',
+                                        child: Text(
+                                          'In Progress',
+                                          style: TextStyle(
+                                            fontFamily: 'Poppins',
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ),
+                                      DropdownMenuItem(
+                                        value: 'In Testing',
+                                        child: Text(
+                                          'In Testing',
+                                          style: TextStyle(
+                                            fontFamily: 'Poppins',
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ),
+                                      DropdownMenuItem(
+                                        value: 'On Track',
+                                        child: Text(
+                                          'On Track',
+                                          style: TextStyle(
+                                            fontFamily: 'Poppins',
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ),
+                                      DropdownMenuItem(
+                                        value: 'On Hold',
+                                        child: Text(
+                                          'On Hold',
+                                          style: TextStyle(
+                                            fontFamily: 'Poppins',
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ),
+                                      DropdownMenuItem(
+                                        value: 'Approved',
+                                        child: Text(
+                                          'Approved',
+                                          style: TextStyle(
+                                            fontFamily: 'Poppins',
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ),
+                                      DropdownMenuItem(
+                                        value: 'Cancelled',
+                                        child: Text(
+                                          'Cancelled',
+                                          style: TextStyle(
+                                            fontFamily: 'Poppins',
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ),
+                                      DropdownMenuItem(
+                                        value: 'Planning',
+                                        child: Text(
+                                          'Planning',
+                                          style: TextStyle(
+                                            fontFamily: 'Poppins',
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ),
+                                      DropdownMenuItem(
+                                        value: 'Invoice',
+                                        child: Text(
+                                          'Invoice',
+                                          style: TextStyle(
+                                            fontFamily: 'Poppins',
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                    onChanged: (v) =>
+                                        setState(() => _status = v!),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
+              // ── Sticky bottom action bar ──────────────────────────────
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  border: Border(
+                    top: BorderSide(
+                      color: AppColors.borderColor.withOpacity(0.15),
+                    ),
+                  ),
+                  borderRadius: const BorderRadius.vertical(
+                    bottom: Radius.circular(20),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    // Cancel
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => Navigator.pop(context),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          decoration: BoxDecoration(
+                            color: AppColors.bgItem,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: AppColors.borderColor.withOpacity(0.25),
+                            ),
+                          ),
+                          child: const Center(
+                            child: Text(
+                              'Cancel',
+                              style: TextStyle(
+                                fontFamily: 'Poppins',
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                                color: AppColors.textSecond,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    // Create button
+                    Expanded(
+                      flex: 2,
+                      child: GestureDetector(
+                        onTap: _loading ? null : _createProject,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          decoration: BoxDecoration(
+                            gradient: _loading
+                                ? null
+                                : const LinearGradient(
+                                    colors: [
+                                      Color(0xFF4B75F0),
+                                      Color(0xFF7EA8FF),
+                                    ],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
+                            color: _loading
+                                ? AppColors.textMuted.withOpacity(0.3)
+                                : null,
+                            borderRadius: BorderRadius.circular(12),
+                            boxShadow: _loading
+                                ? []
+                                : [
+                                    BoxShadow(
+                                      color: AppColors.accentBlue.withOpacity(
+                                        0.30,
+                                      ),
+                                      blurRadius: 10,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                  ],
+                          ),
+                          child: Center(
+                            child: _loading
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Text(
+                                    'Create Project',
+                                    style: TextStyle(
+                                      fontFamily: 'Poppins',
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

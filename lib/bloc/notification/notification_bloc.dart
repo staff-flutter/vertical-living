@@ -1,3 +1,4 @@
+// TODO Implement this library.
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:vertical_living/models/notification_model.dart';
 import 'package:vertical_living/services/notification/notification_service.dart';
@@ -11,7 +12,9 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> {
   }
 
   void _onLoadNotifications(
-      LoadNotifications event, Emitter<NotificationState> emit) async {
+    LoadNotifications event,
+    Emitter<NotificationState> emit,
+  ) async {
     try {
       // Mark as read first
       await NotificationService.markAllAsRead();
@@ -23,7 +26,7 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> {
 
       final response = results[0];
       final unreadCountResponse = results[1];
-      
+
       List<NotificationModel> notifications = [];
       // Check both possible response structures
       if (response.data != null && response.data['notifications'] is List) {
@@ -45,7 +48,7 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> {
           unreadCountResponse.data['count'] is int) {
         unreadCount = unreadCountResponse.data['count'];
       }
-      
+
       emit(NotificationLoaded(notifications, unreadCount));
     } catch (e) {
       emit(NotificationError('Failed to load notifications: ${e.toString()}'));
@@ -53,15 +56,18 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> {
   }
 
   void _onDeleteNotification(
-      DeleteNotification event, Emitter<NotificationState> emit) async {
-     try {
-      final response =
-          await NotificationService.deleteNotification(event.notificationId);
+    DeleteNotification event,
+    Emitter<NotificationState> emit,
+  ) async {
+    try {
+      final response = await NotificationService.deleteNotification(
+        event.notificationId,
+      );
       if (response.success) {
         // Reload notifications after deletion
         add(LoadNotifications());
       } else {
-         // Maybe show an error without fully reloading
+        // Maybe show an error without fully reloading
         emit(NotificationError(response.message));
       }
     } catch (e) {

@@ -12,7 +12,11 @@ class CustomerSectionApiService {
       );
       return ApiResponse.fromJson(response.data, response.statusCode!);
     } on DioException catch (e) {
-      return ApiResponse(success: false, statusCode: e.response?.statusCode ?? 0, message: ApiService.getDetailedErrorMessage(e));
+      return ApiResponse(
+        success: false,
+        statusCode: e.response?.statusCode ?? 0,
+        message: ApiService.getDetailedErrorMessage(e),
+      );
     }
   }
 
@@ -24,11 +28,18 @@ class CustomerSectionApiService {
       );
       return ApiResponse.fromJson(response.data, response.statusCode!);
     } on DioException catch (e) {
-      return ApiResponse(success: false, statusCode: e.response?.statusCode ?? 0, message: ApiService.getDetailedErrorMessage(e));
+      return ApiResponse(
+        success: false,
+        statusCode: e.response?.statusCode ?? 0,
+        message: ApiService.getDetailedErrorMessage(e),
+      );
     }
   }
 
-  static Future<ApiResponse> updateCustomer(String id, Map<String, dynamic> data) async {
+  static Future<ApiResponse> updateCustomer(
+    String id,
+    Map<String, dynamic> data,
+  ) async {
     try {
       final response = await _dio.put(
         '/api/department/accounting/customer/updatecustomer/$id',
@@ -36,11 +47,18 @@ class CustomerSectionApiService {
       );
       return ApiResponse.fromJson(response.data, response.statusCode!);
     } on DioException catch (e) {
-      return ApiResponse(success: false, statusCode: e.response?.statusCode ?? 0, message: ApiService.getDetailedErrorMessage(e));
+      return ApiResponse(
+        success: false,
+        statusCode: e.response?.statusCode ?? 0,
+        message: ApiService.getDetailedErrorMessage(e),
+      );
     }
   }
 
-  static Future<ApiResponse> updateCustomerDocument(String id, FormData formData) async {
+  static Future<ApiResponse> updateCustomerDocument(
+    String id,
+    FormData formData,
+  ) async {
     try {
       final response = await _dio.put(
         '/api/department/accounting/customer/updatecustomer/$id/document',
@@ -48,7 +66,11 @@ class CustomerSectionApiService {
       );
       return ApiResponse.fromJson(response.data, response.statusCode!);
     } on DioException catch (e) {
-      return ApiResponse(success: false, statusCode: e.response?.statusCode ?? 0, message: ApiService.getDetailedErrorMessage(e));
+      return ApiResponse(
+        success: false,
+        statusCode: e.response?.statusCode ?? 0,
+        message: ApiService.getDetailedErrorMessage(e),
+      );
     }
   }
 
@@ -59,7 +81,11 @@ class CustomerSectionApiService {
       );
       return ApiResponse.fromJson(response.data, response.statusCode!);
     } on DioException catch (e) {
-      return ApiResponse(success: false, statusCode: e.response?.statusCode ?? 0, message: ApiService.getDetailedErrorMessage(e));
+      return ApiResponse(
+        success: false,
+        statusCode: e.response?.statusCode ?? 0,
+        message: ApiService.getDetailedErrorMessage(e),
+      );
     }
   }
 
@@ -70,7 +96,11 @@ class CustomerSectionApiService {
       );
       return ApiResponse.fromJson(response.data, response.statusCode!);
     } on DioException catch (e) {
-      return ApiResponse(success: false, statusCode: e.response?.statusCode ?? 0, message: ApiService.getDetailedErrorMessage(e));
+      return ApiResponse(
+        success: false,
+        statusCode: e.response?.statusCode ?? 0,
+        message: ApiService.getDetailedErrorMessage(e),
+      );
     }
   }
 
@@ -81,7 +111,11 @@ class CustomerSectionApiService {
       );
       return ApiResponse.fromJson(response.data, response.statusCode!);
     } on DioException catch (e) {
-      return ApiResponse(success: false, statusCode: e.response?.statusCode ?? 0, message: ApiService.getDetailedErrorMessage(e));
+      return ApiResponse(
+        success: false,
+        statusCode: e.response?.statusCode ?? 0,
+        message: ApiService.getDetailedErrorMessage(e),
+      );
     }
   }
 }

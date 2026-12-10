@@ -7,7 +7,11 @@ class GuidelinePopup extends StatefulWidget {
   final String organizationId;
   final String stageName;
 
-  const GuidelinePopup({super.key, required this.organizationId, required this.stageName});
+  const GuidelinePopup({
+    super.key,
+    required this.organizationId,
+    required this.stageName,
+  });
 
   @override
   State<GuidelinePopup> createState() => _GuidelinePopupState();
@@ -28,7 +32,10 @@ class _GuidelinePopupState extends State<GuidelinePopup> {
 
   Future<void> _loadGuidelines() async {
     setState(() => _isLoading = true);
-    final response = await GuidelineService.getGuidelines(widget.organizationId, widget.stageName);
+    final response = await GuidelineService.getGuidelines(
+      widget.organizationId,
+      widget.stageName,
+    );
     if (response.success && response.data['data'] != null) {
       setState(() {
         _guidelines = (response.data['data']['guidelines'] as List)
@@ -52,7 +59,10 @@ class _GuidelinePopupState extends State<GuidelinePopup> {
           maxLines: 3,
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
           ElevatedButton(
             onPressed: () async {
               final response = await GuidelineService.createOrUpdateGuideline({
@@ -79,7 +89,20 @@ class _GuidelinePopupState extends State<GuidelinePopup> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Stage Guidelines'),
+      backgroundColor: const Color(0xFFF8FAFF),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+
+      /// TITLE
+      title: const Text(
+        'Stage Guidelines',
+        style: TextStyle(
+          fontFamily: 'Poppins',
+          fontWeight: FontWeight.w600,
+          fontSize: 16,
+          color: Color(0xFF343D49),
+        ),
+      ),
+
       content: SizedBox(
         width: 400,
         child: _isLoading
@@ -88,68 +111,176 @@ class _GuidelinePopupState extends State<GuidelinePopup> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (_guidelines.isEmpty)
-                    const Text('No tips added for this stage yet.')
+                    const Text(
+                      'No tips added for this stage yet.',
+                      style: TextStyle(
+                        fontFamily: 'Poppins',
+                        color: Color(0xFF64748B),
+                      ),
+                    )
                   else
                     ..._guidelines.map(
-                      (g) => ListTile(
-                        title: Text(g.tips),
-                        trailing: SizedBox(
-                          width: 100,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Expanded(
-                                child: IconButton(
-                                  icon: const Icon(Icons.edit, size: 20),
-                                  onPressed: () => _showAddGuidelineDialog(tipId: g.id, initialText: g.tips),
+                      (g) => Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1F5FF),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                g.tips,
+                                style: const TextStyle(
+                                  fontFamily: 'Poppins',
+                                  fontSize: 13,
+                                  color: Color(0xFF343D49),
+                                  fontWeight: FontWeight.w500,
                                 ),
                               ),
-                              Expanded(
-                                child: IconButton(
-                                  icon: const Icon(Icons.delete, color: Colors.red, size: 20),
-                                  onPressed: () async {
-                                    final response = await GuidelineService.deleteGuideline({
+                            ),
+
+                            /// EDIT
+                            GestureDetector(
+                              onTap: () => _showAddGuidelineDialog(
+                                tipId: g.id,
+                                initialText: g.tips,
+                              ),
+                              child: Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Icon(
+                                  Icons.edit,
+                                  size: 16,
+                                  color: Color(0xFF4A6CF7),
+                                ),
+                              ),
+                            ),
+
+                            const SizedBox(width: 6),
+
+                            /// DELETE
+                            GestureDetector(
+                              onTap: () async {
+                                final response =
+                                    await GuidelineService.deleteGuideline({
                                       'organizationId': widget.organizationId,
                                       'stageName': widget.stageName,
                                       'tipId': g.id,
                                     });
-                                    if (response.success) {
-                                      _loadGuidelines();
-                                      ToastHelper.showSuccess('Guideline deleted');
-                                    } else {
-                                      ToastHelper.showError(response.message ?? 'Failed to delete');
-                                    }
-                                  },
+                                if (response.success) {
+                                  _loadGuidelines();
+                                  ToastHelper.showSuccess('Guideline deleted');
+                                } else {
+                                  ToastHelper.showError(
+                                    response.message ?? 'Failed to delete',
+                                  );
+                                }
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Icon(
+                                  Icons.delete,
+                                  size: 16,
+                                  color: Color(0xFFEF4444),
                                 ),
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                  const SizedBox(height: 16),
-                  TextButton.icon(
-                    onPressed: () => _showAddGuidelineDialog(),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Add New Guideline'),
+
+                  const SizedBox(height: 14),
+
+                  /// ADD BUTTON (GRADIENT)
+                  GestureDetector(
+                    onTap: () => _showAddGuidelineDialog(),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF5B89FF), Color(0xFFA4B9FF)],
+                        ),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: const [
+                          Icon(Icons.add, color: Colors.white, size: 16),
+                          SizedBox(width: 6),
+                          Text(
+                            'Add Guideline',
+                            style: TextStyle(
+                              fontFamily: 'Poppins',
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
+
+                  const SizedBox(height: 10),
+
                   const Divider(),
+
+                  /// SWITCH
                   SwitchListTile(
-                    title: const Text('Don\'t show automatically'),
+                    title: const Text(
+                      "Don't show automatically",
+                      style: TextStyle(
+                        fontFamily: 'Poppins',
+                        fontSize: 13,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
                     value: !_showAutomatically,
+                    activeColor: const Color(0xFF4A6CF7),
                     onChanged: (val) async {
-                      final response = await GuidelineService.toggleGuidelinePreference(widget.organizationId, !val);
+                      final response =
+                          await GuidelineService.toggleGuidelinePreference(
+                            widget.organizationId,
+                            !val,
+                          );
                       if (response.success) {
                         setState(() => _showAutomatically = !val);
                       } else {
-                        ToastHelper.showError(response.message ?? 'Failed to update preference');
+                        ToastHelper.showError(
+                          response.message ?? 'Failed to update preference',
+                        );
                       }
                     },
                   ),
                 ],
               ),
       ),
-      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+
+      /// CLOSE BUTTON
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text(
+            'Close',
+            style: TextStyle(fontFamily: 'Poppins', color: Color(0xFF64748B)),
+          ),
+        ),
+      ],
     );
   }
 }

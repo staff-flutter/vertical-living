@@ -41,7 +41,7 @@ class _InternalQuoteEntryPageState extends State<InternalQuoteEntryPage> {
     super.initState();
     if (_canAccess) _fetchProjects();
   }
-  
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -58,7 +58,8 @@ class _InternalQuoteEntryPageState extends State<InternalQuoteEntryPage> {
       projects = List<Map<String, dynamic>>.from(res.data!);
       if (projects.isNotEmpty) {
         // default to first project id
-        selectedProjectId = projects.first['id']?.toString() ??
+        selectedProjectId =
+            projects.first['id']?.toString() ??
             projects.first['_id']?.toString();
       } else {
         selectedProjectId = null;
@@ -66,9 +67,9 @@ class _InternalQuoteEntryPageState extends State<InternalQuoteEntryPage> {
     } else {
       projects = [];
       selectedProjectId = null;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(res.message)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(res.message)));
     }
     setState(() => _loading = false);
     if (selectedProjectId != null) _fetchQuotes();
@@ -82,8 +83,7 @@ class _InternalQuoteEntryPageState extends State<InternalQuoteEntryPage> {
       projectId: selectedProjectId,
     );
     quotes = result
-        .map<Map<String, dynamic>>(
-            (e) => Map<String, dynamic>.from(e as Map))
+        .map<Map<String, dynamic>>((e) => Map<String, dynamic>.from(e as Map))
         .toList();
     setState(() => _loading = false);
   }
@@ -96,17 +96,17 @@ class _InternalQuoteEntryPageState extends State<InternalQuoteEntryPage> {
         const SnackBar(content: Text('Quote deleted successfully')),
       );
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Failed to delete quote')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Failed to delete quote')));
     }
   }
 
   Future<void> _startCreateProduct(BuildContext context) async {
     if (projects.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("No projects loaded")),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("No projects loaded")));
       return;
     }
 
@@ -122,7 +122,9 @@ class _InternalQuoteEntryPageState extends State<InternalQuoteEntryPage> {
 
     if (productName.isEmpty || projectIdFromDialog == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Please enter product name and select project")),
+        const SnackBar(
+          content: Text("Please enter product name and select project"),
+        ),
       );
       return;
     }
@@ -154,7 +156,8 @@ class _InternalQuoteEntryPageState extends State<InternalQuoteEntryPage> {
     // Handle both string and object project IDs
     String projectId;
     if (fixedQuote['projectId'] is Map) {
-      projectId = fixedQuote['projectId']['_id']?.toString() ?? selectedProjectId!;
+      projectId =
+          fixedQuote['projectId']['_id']?.toString() ?? selectedProjectId!;
     } else {
       projectId = fixedQuote['projectId']?.toString() ?? selectedProjectId!;
     }
@@ -170,7 +173,8 @@ class _InternalQuoteEntryPageState extends State<InternalQuoteEntryPage> {
           onSaveOrUpdate: (bool success) async {
             if (success) await _fetchQuotes();
           },
-          productName: fixedQuote['productName'] ??
+          productName:
+              fixedQuote['productName'] ??
               (fixedQuote['furnitures']?[0]['furnitureName'] ?? ''),
         ),
       ),
@@ -240,7 +244,8 @@ class _InternalQuoteEntryPageState extends State<InternalQuoteEntryPage> {
                   ),
                 ),
               ),
-              SizedBox(width: responsive.getSpacing(8)),]
+              SizedBox(width: responsive.getSpacing(8)),
+            ],
           ),
         ),
         body: Column(
@@ -270,21 +275,26 @@ class _InternalQuoteEntryPageState extends State<InternalQuoteEntryPage> {
                         Expanded(
                           child: DropdownButtonFormField<String>(
                             isExpanded: true,
-                            value: selectedProjectId != null &&
-                                projects.any((p) =>
-                                (p['id']?.toString() ??
-                                    p['_id']?.toString()) ==
-                                    selectedProjectId)
+                            value:
+                                selectedProjectId != null &&
+                                    projects.any(
+                                      (p) =>
+                                          (p['id']?.toString() ??
+                                              p['_id']?.toString()) ==
+                                          selectedProjectId,
+                                    )
                                 ? selectedProjectId
                                 : null,
-                            items: projects
-                                .map<DropdownMenuItem<String>>((project) {
-                              final id = project['id']?.toString() ??
+                            items: projects.map<DropdownMenuItem<String>>((
+                              project,
+                            ) {
+                              final id =
+                                  project['id']?.toString() ??
                                   project['_id']?.toString();
                               final name =
                                   project['projectName']?.toString() ??
-                                      project['name']?.toString() ??
-                                      'Unknown Project';
+                                  project['name']?.toString() ??
+                                  'Unknown Project';
                               return DropdownMenuItem<String>(
                                 value: id,
                                 child: Text(
@@ -318,15 +328,15 @@ class _InternalQuoteEntryPageState extends State<InternalQuoteEntryPage> {
                             items: ["single", "residential"]
                                 .map(
                                   (q) => DropdownMenuItem(
-                                value: q,
-                                child: Text(
-                                  _capitalize(q),
-                                  style: TextStyle(
-                                    fontSize: responsive.getFontSize(14),
+                                    value: q,
+                                    child: Text(
+                                      _capitalize(q),
+                                      style: TextStyle(
+                                        fontSize: responsive.getFontSize(14),
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              ),
-                            )
+                                )
                                 .toList(),
                             onChanged: (v) =>
                                 setState(() => selectedQuoteType = v),
@@ -385,21 +395,26 @@ class _InternalQuoteEntryPageState extends State<InternalQuoteEntryPage> {
                       Expanded(
                         child: DropdownButtonFormField<String>(
                           isExpanded: true,
-                          value: selectedProjectId != null &&
-                              projects.any((p) =>
-                              (p['id']?.toString() ??
-                                  p['_id']?.toString()) ==
-                                  selectedProjectId)
+                          value:
+                              selectedProjectId != null &&
+                                  projects.any(
+                                    (p) =>
+                                        (p['id']?.toString() ??
+                                            p['_id']?.toString()) ==
+                                        selectedProjectId,
+                                  )
                               ? selectedProjectId
                               : null,
-                          items: projects
-                              .map<DropdownMenuItem<String>>((project) {
-                            final id = project['id']?.toString() ??
+                          items: projects.map<DropdownMenuItem<String>>((
+                            project,
+                          ) {
+                            final id =
+                                project['id']?.toString() ??
                                 project['_id']?.toString();
                             final name =
                                 project['projectName']?.toString() ??
-                                    project['name']?.toString() ??
-                                    'Unknown Project';
+                                project['name']?.toString() ??
+                                'Unknown Project';
                             return DropdownMenuItem<String>(
                               value: id,
                               child: Text(
@@ -487,7 +502,7 @@ class _InternalQuoteEntryPageState extends State<InternalQuoteEntryPage> {
                           responsive: responsive,
                           onEdit: () => _startEditProduct(quotes[idx]),
                           onDelete: () async =>
-                          await _deleteQuote(quotes[idx]['_id']),
+                              await _deleteQuote(quotes[idx]['_id']),
                         ),
                       ),
                     ),
@@ -522,7 +537,8 @@ class _ProductNameAndProjectDialogState
   void initState() {
     super.initState();
     if (widget.projects.isNotEmpty) {
-      selectedProjectId = widget.projects.first['id']?.toString() ??
+      selectedProjectId =
+          widget.projects.first['id']?.toString() ??
           widget.projects.first['_id']?.toString();
     }
   }
@@ -530,8 +546,7 @@ class _ProductNameAndProjectDialogState
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      shape:
-      RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
       title: const Text("Add New Product"),
       content: SingleChildScrollView(
         child: Column(
@@ -550,15 +565,12 @@ class _ProductNameAndProjectDialogState
               value: selectedProjectId,
               hint: const Text("Select Project"),
               items: widget.projects.map((proj) {
-                final id = proj['id']?.toString() ??
-                    proj['_id']?.toString();
-                final name = proj['projectName']?.toString() ??
+                final id = proj['id']?.toString() ?? proj['_id']?.toString();
+                final name =
+                    proj['projectName']?.toString() ??
                     proj['name']?.toString() ??
                     "Unnamed Project";
-                return DropdownMenuItem<String>(
-                  value: id,
-                  child: Text(name),
-                );
+                return DropdownMenuItem<String>(value: id, child: Text(name));
               }).toList(),
               onChanged: (v) => setState(() => selectedProjectId = v),
               decoration: const InputDecoration(
@@ -571,8 +583,9 @@ class _ProductNameAndProjectDialogState
       ),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text("Cancel")),
+          onPressed: () => Navigator.pop(context),
+          child: const Text("Cancel"),
+        ),
         ElevatedButton(
           onPressed: () {
             Navigator.pop(context, {
@@ -581,7 +594,7 @@ class _ProductNameAndProjectDialogState
             });
           },
           child: const Text("Create"),
-        )
+        ),
       ],
     );
   }
@@ -655,9 +668,7 @@ class QuoteCard extends StatelessWidget {
         vertical: responsive.getSpacing(8),
         horizontal: responsive.getSpacing(4),
       ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
         padding: EdgeInsets.all(responsive.getSpacing(16)),
         child: Column(
@@ -673,23 +684,17 @@ class QuoteCard extends StatelessWidget {
             SizedBox(height: responsive.getSpacing(12)),
             Text(
               "Quote No: ${quote['quoteNo'] ?? 'N/A'}",
-              style: TextStyle(
-                fontSize: responsive.getFontSize(14),
-              ),
+              style: TextStyle(fontSize: responsive.getFontSize(14)),
             ),
             SizedBox(height: responsive.getSpacing(12)),
             Text(
               "Furnitures: ${quote['furnitures']?.length ?? 0}",
-              style: TextStyle(
-                fontSize: responsive.getFontSize(14),
-              ),
+              style: TextStyle(fontSize: responsive.getFontSize(14)),
             ),
             SizedBox(height: responsive.getSpacing(12)),
             Text(
               "Created On: ${quote['createdAt']?.toString().substring(0, 10) ?? 'N/A'} ",
-              style: TextStyle(
-                fontSize: responsive.getFontSize(14),
-              ),
+              style: TextStyle(fontSize: responsive.getFontSize(14)),
             ),
             SizedBox(height: responsive.getSpacing(12)),
             Row(
@@ -697,10 +702,7 @@ class QuoteCard extends StatelessWidget {
                 Expanded(
                   child: ElevatedButton.icon(
                     onPressed: onEdit,
-                    icon: Icon(
-                      Icons.edit,
-                      size: responsive.getIconSize(18),
-                    ),
+                    icon: Icon(Icons.edit, size: responsive.getIconSize(18)),
                     label: Text(
                       "Edit",
                       style: TextStyle(
@@ -783,24 +785,32 @@ class _ProductEntryFormPageState extends State<ProductEntryFormPage> {
     super.initState();
     if (widget.mode == ProductPageMode.edit && widget.quoteData != null) {
       furnitures = List<Map<String, dynamic>>.from(
-        widget.quoteData?['furnitures'] ?? []
+        widget.quoteData?['furnitures'] ?? [],
       );
       total = widget.quoteData?['grandTotal'] ?? 0;
       // Ensure all sections have proper structure
       for (var furniture in furnitures) {
-        furniture['coreMaterials'] = _safeListConversion(furniture['coreMaterials']);
-        furniture['fittingsAndAccessories'] = _safeListConversion(furniture['fittingsAndAccessories']);
+        furniture['coreMaterials'] = _safeListConversion(
+          furniture['coreMaterials'],
+        );
+        furniture['fittingsAndAccessories'] = _safeListConversion(
+          furniture['fittingsAndAccessories'],
+        );
         furniture['glues'] = _safeListConversion(furniture['glues']);
-        furniture['nonBrandMaterials'] = _safeListConversion(furniture['nonBrandMaterials']);
+        furniture['nonBrandMaterials'] = _safeListConversion(
+          furniture['nonBrandMaterials'],
+        );
       }
     } else {
-      furnitures = [{
-        "furnitureName": widget.productName,
-        "coreMaterials": [{}],
-        "fittingsAndAccessories": [{}],
-        "glues": [{}],
-        "nonBrandMaterials": [{}],
-      }];
+      furnitures = [
+        {
+          "furnitureName": widget.productName,
+          "coreMaterials": [{}],
+          "fittingsAndAccessories": [{}],
+          "glues": [{}],
+          "nonBrandMaterials": [{}],
+        },
+      ];
     }
     // Calculate initial total
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -860,7 +870,11 @@ class _ProductEntryFormPageState extends State<ProductEntryFormPage> {
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(Icons.error, size: 50, color: Colors.red),
+                                    Icon(
+                                      Icons.error,
+                                      size: 50,
+                                      color: Colors.red,
+                                    ),
                                     SizedBox(height: 10),
                                     Text('Failed to load image'),
                                   ],
@@ -878,7 +892,11 @@ class _ProductEntryFormPageState extends State<ProductEntryFormPage> {
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(Icons.error, size: 50, color: Colors.red),
+                                    Icon(
+                                      Icons.error,
+                                      size: 50,
+                                      color: Colors.red,
+                                    ),
                                     SizedBox(height: 10),
                                     Text('Failed to load image'),
                                   ],
@@ -894,14 +912,8 @@ class _ProductEntryFormPageState extends State<ProductEntryFormPage> {
                 right: 20,
                 child: IconButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: Icon(
-                    Icons.close,
-                    color: Colors.white,
-                    size: 30,
-                  ),
-                  style: IconButton.styleFrom(
-                    backgroundColor: Colors.black54,
-                  ),
+                  icon: Icon(Icons.close, color: Colors.white, size: 30),
+                  style: IconButton.styleFrom(backgroundColor: Colors.black54),
                 ),
               ),
             ],
@@ -917,7 +929,7 @@ class _ProductEntryFormPageState extends State<ProductEntryFormPage> {
     // Calculate total labour cost across all furniture items
     double totalLabourCost = 0.0;
     int totalCoreItems = 0;
-    
+
     for (final furniture in furnitures) {
       final coreMaterials = furniture['coreMaterials'] as List? ?? [];
       for (final item in coreMaterials) {
@@ -926,16 +938,19 @@ class _ProductEntryFormPageState extends State<ProductEntryFormPage> {
           final carpenters = item['carpenters'] ?? 0;
           final days = item['days'] ?? 0;
           final profitLabour = item['profitOnLabour'] ?? 0;
-          
+
           double itemLabourCost = carpenters * days * 1300.0;
-          double itemLabourWithProfit = itemLabourCost * (1 + profitLabour / 100);
+          double itemLabourWithProfit =
+              itemLabourCost * (1 + profitLabour / 100);
           totalLabourCost += itemLabourWithProfit;
         }
       }
     }
-    
+
     // Distribute labour cost per item
-    double labourPerItem = totalCoreItems > 0 ? totalLabourCost / totalCoreItems : 0.0;
+    double labourPerItem = totalCoreItems > 0
+        ? totalLabourCost / totalCoreItems
+        : 0.0;
     for (final furniture in furnitures) {
       int furnitureTotal = 0;
 
@@ -948,23 +963,22 @@ class _ProductEntryFormPageState extends State<ProductEntryFormPage> {
           final plywoodQty = item['plywoodNos']?['quantity'] ?? 0;
           final laminateQty = item['laminateNos']?['quantity'] ?? 0;
           final profitMaterial = item['profitOnMaterial'] ?? 0;
-          
+
           double materialCost = (plywoodQty * 1.0) + (laminateQty * 1.0);
           double materialWithProfit = materialCost * (1 + profitMaterial / 100);
-          
+
           // Add distributed labour cost
           double itemTotal = materialWithProfit + labourPerItem;
           item['rowTotal'] = itemTotal.round();
           furnitureTotal += itemTotal.round();
-          
-          }
+        }
       }
 
       // Process other sections normally
       final sections = {
         'fittingsAndAccessories': 'Fittings',
         'glues': 'Glues',
-        'nonBrandMaterials': 'Non-Branded Materials'
+        'nonBrandMaterials': 'Non-Branded Materials',
       };
 
       for (final entry in sections.entries) {
@@ -974,19 +988,20 @@ class _ProductEntryFormPageState extends State<ProductEntryFormPage> {
         for (int i = 0; i < rows.length; i++) {
           final row = rows[i];
           if (row is Map && row.isNotEmpty) {
-            final rowTotal = int.tryParse(row['rowTotal']?.toString() ?? '0') ?? 0;
+            final rowTotal =
+                int.tryParse(row['rowTotal']?.toString() ?? '0') ?? 0;
             furnitureTotal += rowTotal;
-            }
+          }
         }
       }
 
       furniture['furnitureTotal'] = furnitureTotal;
       newTotal += furnitureTotal;
-      }
+    }
 
     setState(() {
       total = newTotal;
-      });
+    });
   }
 
   int _getSectionTotal(List<Map<String, dynamic>> rows) {
@@ -1008,18 +1023,19 @@ class _ProductEntryFormPageState extends State<ProductEntryFormPage> {
     // Material cost calculation (₹1 per quantity as per requirements)
     final plywoodRate = 1.0;
     final laminateRate = 1.0;
-    double materialCost = (plywoodQty * plywoodRate) + (laminateQty * laminateRate);
+    double materialCost =
+        (plywoodQty * plywoodRate) + (laminateQty * laminateRate);
     double materialWithProfit = materialCost * (1 + profitMaterial / 100);
-    
+
     // Labour cost calculation (₹1300 per head per day)
     final labourCostPerHead = 1300.0;
     double totalLabourCost = carpenters * days * labourCostPerHead;
     double labourWithProfit = totalLabourCost * (1 + profitLabour / 100);
-    
+
     // Total labour cost needs to be distributed across all furniture items
     // For now, we'll calculate the full cost per item and let the UI handle distribution
     double totalItemCost = materialWithProfit + labourWithProfit;
-    
+
     return totalItemCost.round();
   }
 
@@ -1034,33 +1050,62 @@ class _ProductEntryFormPageState extends State<ProductEntryFormPage> {
     return baseTotal + profitAmount;
   }
 
-  List<Map<String, String>> _getDisplayFields(String sectionName, Map<String, dynamic> item) {
+  List<Map<String, String>> _getDisplayFields(
+    String sectionName,
+    Map<String, dynamic> item,
+  ) {
     if (sectionName == "Core Materials") {
       return [
-         {'label': 'Plywood Qty', 'value': item['plywoodNos']?['quantity']?.toString() ?? 'N/A'},
-        {'label': 'Plywood THK', 'value': item['plywoodNos']?['thickness']?.toString() ?? 'N/A'},
-        {'label': 'Laminate Qty', 'value': item['laminateNos']?['quantity']?.toString() ?? 'N/A'},
-        {'label': 'Laminate THK', 'value': item['laminateNos']?['thickness']?.toString() ?? 'N/A'},
-        {'label': 'Carpenters', 'value': item['carpenters']?.toString() ?? 'N/A'},
+        {
+          'label': 'Plywood Qty',
+          'value': item['plywoodNos']?['quantity']?.toString() ?? 'N/A',
+        },
+        {
+          'label': 'Plywood THK',
+          'value': item['plywoodNos']?['thickness']?.toString() ?? 'N/A',
+        },
+        {
+          'label': 'Laminate Qty',
+          'value': item['laminateNos']?['quantity']?.toString() ?? 'N/A',
+        },
+        {
+          'label': 'Laminate THK',
+          'value': item['laminateNos']?['thickness']?.toString() ?? 'N/A',
+        },
+        {
+          'label': 'Carpenters',
+          'value': item['carpenters']?.toString() ?? 'N/A',
+        },
         {'label': 'Days', 'value': item['days']?.toString() ?? 'N/A'},
-        {'label': 'Profit Material', 'value': item['profitOnMaterial']?.toString() ?? 'N/A'},
-        {'label': 'Profit Labour', 'value': item['profitOnLabour']?.toString() ?? 'N/A'},
+        {
+          'label': 'Profit Material',
+          'value': item['profitOnMaterial']?.toString() ?? 'N/A',
+        },
+        {
+          'label': 'Profit Labour',
+          'value': item['profitOnLabour']?.toString() ?? 'N/A',
+        },
         {'label': 'Total', 'value': item['rowTotal']?.toString() ?? 'N/A'},
       ];
     } else {
       return [
-        {'label': 'Description', 'value': item['description']?.toString() ?? 'N/A'},
+        {
+          'label': 'Description',
+          'value': item['description']?.toString() ?? 'N/A',
+        },
         {'label': 'Quantity', 'value': item['quantity']?.toString() ?? 'N/A'},
         {'label': 'Cost', 'value': item['cost']?.toString() ?? 'N/A'},
-        {'label': 'Profit %', 'value': item['profitOnMaterial']?.toString() ?? 'N/A'},
+        {
+          'label': 'Profit %',
+          'value': item['profitOnMaterial']?.toString() ?? 'N/A',
+        },
         {'label': 'Total', 'value': item['rowTotal']?.toString() ?? 'N/A'},
       ];
     }
   }
 
   Future<void> _saveOrUpdate() async {
-    for (int i = 0; i < furnitures.length; i++) {
-      }
+    for (int i = 0; i < furnitures.length; i++) {}
     setState(() => _isLoading = true);
     try {
       // Clean furniture data by removing server IDs for proper updates
@@ -1070,18 +1115,25 @@ class _ProductEntryFormPageState extends State<ProductEntryFormPage> {
         cleanFurniture.remove('furnitureTotal');
 
         // Clean each section
-        for (final sectionKey in ['coreMaterials', 'fittingsAndAccessories', 'glues', 'nonBrandMaterials']) {
+        for (final sectionKey in [
+          'coreMaterials',
+          'fittingsAndAccessories',
+          'glues',
+          'nonBrandMaterials',
+        ]) {
           if (cleanFurniture[sectionKey] is List) {
-            cleanFurniture[sectionKey] = (cleanFurniture[sectionKey] as List).map((item) {
-              if (item is Map && item.isNotEmpty) {
-                final cleanItem = Map<String, dynamic>.from(item);
-                cleanItem.remove('_id');
-                cleanItem['plywoodNos']?.remove('_id');
-                cleanItem['laminateNos']?.remove('_id');
-                return cleanItem;
-              }
-              return item;
-            }).toList();
+            cleanFurniture[sectionKey] = (cleanFurniture[sectionKey] as List)
+                .map((item) {
+                  if (item is Map && item.isNotEmpty) {
+                    final cleanItem = Map<String, dynamic>.from(item);
+                    cleanItem.remove('_id');
+                    cleanItem['plywoodNos']?.remove('_id');
+                    cleanItem['laminateNos']?.remove('_id');
+                    return cleanItem;
+                  }
+                  return item;
+                })
+                .toList();
           }
         }
         return cleanFurniture;
@@ -1105,24 +1157,33 @@ class _ProductEntryFormPageState extends State<ProductEntryFormPage> {
       }
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Quote ${widget.mode == ProductPageMode.create ? "created" : "updated"} successfully')),
+        SnackBar(
+          content: Text(
+            'Quote ${widget.mode == ProductPageMode.create ? "created" : "updated"} successfully',
+          ),
+        ),
       );
       await widget.onSaveOrUpdate(true);
       // Force a small delay to ensure server has processed the update
       await Future.delayed(Duration(milliseconds: 500));
       Navigator.pop(context, true);
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to save quote: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Failed to save quote: $e')));
     } finally {
       setState(() => _isLoading = false);
     }
   }
 
-  Widget _furnitureSection(int furnitureIndex, Map<String, dynamic> furniture, Map<String, List<String>> fields) {
+  Widget _furnitureSection(
+    int furnitureIndex,
+    Map<String, dynamic> furniture,
+    Map<String, List<String>> fields,
+  ) {
     final responsive = ResponsiveHelper(context);
-    final furnitureName = furniture['furnitureName'] ?? 'Furniture ${furnitureIndex + 1}';
+    final furnitureName =
+        furniture['furnitureName'] ?? 'Furniture ${furnitureIndex + 1}';
 
     return Card(
       margin: EdgeInsets.all(responsive.getSpacing(8)),
@@ -1140,10 +1201,30 @@ class _ProductEntryFormPageState extends State<ProductEntryFormPage> {
               ),
             ),
             SizedBox(height: responsive.getSpacing(16)),
-            _section("Core Materials", _safeListConversion(furniture['coreMaterials']), fields["Core Materials"]!, furnitureIndex),
-            _section("Fittings", _safeListConversion(furniture['fittingsAndAccessories']), fields["Fittings"]!, furnitureIndex),
-            _section("Glues", _safeListConversion(furniture['glues']), fields["Glues"]!, furnitureIndex),
-            _section("Non-Branded Materials", _safeListConversion(furniture['nonBrandMaterials']), fields["Non-Branded Materials"]!, furnitureIndex),
+            _section(
+              "Core Materials",
+              _safeListConversion(furniture['coreMaterials']),
+              fields["Core Materials"]!,
+              furnitureIndex,
+            ),
+            _section(
+              "Fittings",
+              _safeListConversion(furniture['fittingsAndAccessories']),
+              fields["Fittings"]!,
+              furnitureIndex,
+            ),
+            _section(
+              "Glues",
+              _safeListConversion(furniture['glues']),
+              fields["Glues"]!,
+              furnitureIndex,
+            ),
+            _section(
+              "Non-Branded Materials",
+              _safeListConversion(furniture['nonBrandMaterials']),
+              fields["Non-Branded Materials"]!,
+              furnitureIndex,
+            ),
             Card(
               color: Colors.green[50],
               child: Padding(
@@ -1170,10 +1251,11 @@ class _ProductEntryFormPageState extends State<ProductEntryFormPage> {
   }
 
   Widget _section(
-      String sectionName,
-      List<Map<String, dynamic>> rows,
-      List<String> fields,
-      int furnitureIndex) {
+    String sectionName,
+    List<Map<String, dynamic>> rows,
+    List<String> fields,
+    int furnitureIndex,
+  ) {
     final responsive = ResponsiveHelper(context);
 
     return Card(
@@ -1203,7 +1285,9 @@ class _ProductEntryFormPageState extends State<ProductEntryFormPage> {
                         ),
                         decoration: BoxDecoration(
                           color: Colors.green[100],
-                          borderRadius: BorderRadius.circular(responsive.getSpacing(4)),
+                          borderRadius: BorderRadius.circular(
+                            responsive.getSpacing(4),
+                          ),
                         ),
                         child: Text(
                           'Total ₹${_getSectionTotal(rows)}',
@@ -1218,11 +1302,13 @@ class _ProductEntryFormPageState extends State<ProductEntryFormPage> {
                   ),
                 ),
                 ElevatedButton.icon(
-                  onPressed: () => _showAddItemDialog(sectionName, rows, fields, furnitureIndex),
-                  icon: Icon(
-                    Icons.add,
-                    size: responsive.getIconSize(18),
+                  onPressed: () => _showAddItemDialog(
+                    sectionName,
+                    rows,
+                    fields,
+                    furnitureIndex,
                   ),
+                  icon: Icon(Icons.add, size: responsive.getIconSize(18)),
                   label: Text(
                     "Add",
                     style: TextStyle(
@@ -1233,7 +1319,9 @@ class _ProductEntryFormPageState extends State<ProductEntryFormPage> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF2563EB),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(responsive.getSpacing(6)),
+                      borderRadius: BorderRadius.circular(
+                        responsive.getSpacing(6),
+                      ),
                     ),
                   ),
                 ),
@@ -1275,11 +1363,15 @@ class _ProductEntryFormPageState extends State<ProductEntryFormPage> {
                 if (item.isEmpty) return SizedBox.shrink();
 
                 return Card(
-                  key: ValueKey('${sectionName}_${index}_${item['rowTotal']}_${item['plywoodNos']?['quantity'] ?? item['quantity']}'),
+                  key: ValueKey(
+                    '${sectionName}_${index}_${item['rowTotal']}_${item['plywoodNos']?['quantity'] ?? item['quantity']}',
+                  ),
                   margin: EdgeInsets.only(bottom: responsive.getSpacing(8)),
                   elevation: 2,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(responsive.getSpacing(8)),
+                    borderRadius: BorderRadius.circular(
+                      responsive.getSpacing(8),
+                    ),
                   ),
                   child: Padding(
                     padding: EdgeInsets.all(responsive.getSpacing(12)),
@@ -1288,16 +1380,22 @@ class _ProductEntryFormPageState extends State<ProductEntryFormPage> {
                       children: [
                         Row(
                           children: [
-                            if (sectionName == "Core Materials" && item['imageUrl'] != null)
+                            if (sectionName == "Core Materials" &&
+                                item['imageUrl'] != null)
                               GestureDetector(
                                 onTap: () {
                                   _showImageDialog(context, item['imageUrl']);
                                 },
                                 child: Container(
-                                  margin: EdgeInsets.only(right: responsive.getSpacing(8)),
+                                  margin: EdgeInsets.only(
+                                    right: responsive.getSpacing(8),
+                                  ),
                                   child: ClipRRect(
                                     borderRadius: BorderRadius.circular(4),
-                                    child: item['imageUrl'].toString().startsWith('http')
+                                    child:
+                                        item['imageUrl'].toString().startsWith(
+                                          'http',
+                                        )
                                         ? Image.network(
                                             item['imageUrl'],
                                             width: 40,
@@ -1328,23 +1426,33 @@ class _ProductEntryFormPageState extends State<ProductEntryFormPage> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 IconButton(
-                                  padding: EdgeInsets.all(responsive.getSpacing(2)),
+                                  padding: EdgeInsets.all(
+                                    responsive.getSpacing(2),
+                                  ),
                                   constraints: BoxConstraints(
                                     minWidth: responsive.getSpacing(24),
-                                    minHeight: responsive.getSpacing(24)
+                                    minHeight: responsive.getSpacing(24),
                                   ),
                                   icon: Icon(
                                     Icons.edit,
                                     color: Colors.blue,
                                     size: responsive.getIconSize(16),
                                   ),
-                                  onPressed: () => _showEditItemDialog(sectionName, rows, fields, furnitureIndex, index),
+                                  onPressed: () => _showEditItemDialog(
+                                    sectionName,
+                                    rows,
+                                    fields,
+                                    furnitureIndex,
+                                    index,
+                                  ),
                                 ),
                                 IconButton(
-                                  padding: EdgeInsets.all(responsive.getSpacing(2)),
+                                  padding: EdgeInsets.all(
+                                    responsive.getSpacing(2),
+                                  ),
                                   constraints: BoxConstraints(
                                     minWidth: responsive.getSpacing(24),
-                                    minHeight: responsive.getSpacing(24)
+                                    minHeight: responsive.getSpacing(24),
                                   ),
                                   icon: Icon(
                                     Icons.delete,
@@ -1361,7 +1469,10 @@ class _ProductEntryFormPageState extends State<ProductEntryFormPage> {
                         Builder(
                           builder: (context) {
                             // Force rebuild of display fields
-                            final displayFields = _getDisplayFields(sectionName, item);
+                            final displayFields = _getDisplayFields(
+                              sectionName,
+                              item,
+                            );
                             return Wrap(
                               spacing: responsive.getSpacing(16),
                               runSpacing: responsive.getSpacing(4),
@@ -1373,7 +1484,9 @@ class _ProductEntryFormPageState extends State<ProductEntryFormPage> {
                                   ),
                                   decoration: BoxDecoration(
                                     color: Colors.grey[100],
-                                    borderRadius: BorderRadius.circular(responsive.getSpacing(4)),
+                                    borderRadius: BorderRadius.circular(
+                                      responsive.getSpacing(4),
+                                    ),
                                   ),
                                   child: Text(
                                     "${fieldData['label']}: ${fieldData['value']}",
@@ -1398,34 +1511,73 @@ class _ProductEntryFormPageState extends State<ProductEntryFormPage> {
     );
   }
 
-  void _showAddItemDialog(String sectionName, List<Map<String, dynamic>> rows, List<String> fields, int furnitureIndex) {
+  void _showAddItemDialog(
+    String sectionName,
+    List<Map<String, dynamic>> rows,
+    List<String> fields,
+    int furnitureIndex,
+  ) {
     _showItemDialog(sectionName, rows, fields, furnitureIndex, null);
   }
 
-  void _showEditItemDialog(String sectionName, List<Map<String, dynamic>> rows, List<String> fields, int furnitureIndex, int index) {
+  void _showEditItemDialog(
+    String sectionName,
+    List<Map<String, dynamic>> rows,
+    List<String> fields,
+    int furnitureIndex,
+    int index,
+  ) {
     _showItemDialog(sectionName, rows, fields, furnitureIndex, index);
   }
 
-  void _showItemDialog(String sectionName, List<Map<String, dynamic>> rows, List<String> fields, int furnitureIndex, int? editIndex) {
+  void _showItemDialog(
+    String sectionName,
+    List<Map<String, dynamic>> rows,
+    List<String> fields,
+    int furnitureIndex,
+    int? editIndex,
+  ) {
     final responsive = ResponsiveHelper(context);
     final controllers = <String, TextEditingController>{};
     XFile? selectedImage;
 
     // Initialize controllers with existing data if editing
     if (sectionName == "Core Materials" && editIndex != null) {
-      controllers['itemName'] = TextEditingController(text: rows[editIndex]['itemName']?.toString() ?? '');
-      controllers['plywoodQuantity'] = TextEditingController(text: rows[editIndex]['plywoodNos']?['quantity']?.toString() ?? '0');
-      controllers['plywoodThickness'] = TextEditingController(text: rows[editIndex]['plywoodNos']?['thickness']?.toString() ?? '0.0');
-      controllers['laminateQuantity'] = TextEditingController(text: rows[editIndex]['laminateNos']?['quantity']?.toString() ?? '0.0');
-      controllers['laminateThickness'] = TextEditingController(text: rows[editIndex]['laminateNos']?['thickness']?.toString() ?? '');
-      controllers['carpenters'] = TextEditingController(text: rows[editIndex]['carpenters']?.toString() ?? '');
-      controllers['days'] = TextEditingController(text: rows[editIndex]['days']?.toString() ?? '');
-      controllers['profitOnMaterial'] = TextEditingController(text: rows[editIndex]['profitOnMaterial']?.toString() ?? '');
-      controllers['profitOnLabour'] = TextEditingController(text: rows[editIndex]['profitOnLabour']?.toString() ?? '');
-      controllers['remarks'] = TextEditingController(text: rows[editIndex]['remarks']?.toString() ?? '');
+      controllers['itemName'] = TextEditingController(
+        text: rows[editIndex]['itemName']?.toString() ?? '',
+      );
+      controllers['plywoodQuantity'] = TextEditingController(
+        text: rows[editIndex]['plywoodNos']?['quantity']?.toString() ?? '0',
+      );
+      controllers['plywoodThickness'] = TextEditingController(
+        text: rows[editIndex]['plywoodNos']?['thickness']?.toString() ?? '0.0',
+      );
+      controllers['laminateQuantity'] = TextEditingController(
+        text: rows[editIndex]['laminateNos']?['quantity']?.toString() ?? '0.0',
+      );
+      controllers['laminateThickness'] = TextEditingController(
+        text: rows[editIndex]['laminateNos']?['thickness']?.toString() ?? '',
+      );
+      controllers['carpenters'] = TextEditingController(
+        text: rows[editIndex]['carpenters']?.toString() ?? '',
+      );
+      controllers['days'] = TextEditingController(
+        text: rows[editIndex]['days']?.toString() ?? '',
+      );
+      controllers['profitOnMaterial'] = TextEditingController(
+        text: rows[editIndex]['profitOnMaterial']?.toString() ?? '',
+      );
+      controllers['profitOnLabour'] = TextEditingController(
+        text: rows[editIndex]['profitOnLabour']?.toString() ?? '',
+      );
+      controllers['remarks'] = TextEditingController(
+        text: rows[editIndex]['remarks']?.toString() ?? '',
+      );
     } else {
       for (final field in fields) {
-        final initialValue = editIndex != null ? rows[editIndex][field]?.toString() ?? '' : '';
+        final initialValue = editIndex != null
+            ? rows[editIndex][field]?.toString() ?? ''
+            : '';
         controllers[field] = TextEditingController(text: initialValue);
       }
     }
@@ -1436,185 +1588,241 @@ class _ProductEntryFormPageState extends State<ProductEntryFormPage> {
         child: Container(
           width: MediaQuery.of(context).size.width * 0.9,
           child: AlertDialog(
-        // contentPadding: EdgeInsets.all(responsive.getSpacing(20)),
-        // insetPadding: EdgeInsets.symmetric(
-        //   horizontal: responsive.getSpacing(5),
-        //   vertical: responsive.getSpacing(25),
-        // ),
-        title: Text(
-          '${editIndex != null ? "Edit" : "Add"} $sectionName Item',
-          style: TextStyle(
-            fontSize: responsive.getFontSize(16),
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        content: StatefulBuilder(
-          builder: (context, setDialogState) => SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (sectionName == "Core Materials") ...[
-                  Container(
-                    padding: EdgeInsets.all(responsive.getSpacing(12)),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: Colors.grey[300]!),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text("Upload Image:"),
-                        SizedBox(height: responsive.getSpacing(8)),
-                        Row(
+            // contentPadding: EdgeInsets.all(responsive.getSpacing(20)),
+            // insetPadding: EdgeInsets.symmetric(
+            //   horizontal: responsive.getSpacing(5),
+            //   vertical: responsive.getSpacing(25),
+            // ),
+            title: Text(
+              '${editIndex != null ? "Edit" : "Add"} $sectionName Item',
+              style: TextStyle(
+                fontSize: responsive.getFontSize(16),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            content: StatefulBuilder(
+              builder: (context, setDialogState) => SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (sectionName == "Core Materials") ...[
+                      Container(
+                        padding: EdgeInsets.all(responsive.getSpacing(12)),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: Colors.grey[300]!),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            ElevatedButton.icon(
-                              onPressed: () async {
-                                try {
-                                  final picker = ImagePicker();
-                                  final res = await picker.pickImage(
-                                    source: ImageSource.gallery,
-                                    maxWidth: 1024,
-                                    maxHeight: 1024,
-                                    imageQuality: 80,
-                                  );
-                                  if (res != null) {
-                                    setDialogState(() => selectedImage = res);
-                                    } else {
+                            Text("Upload Image:"),
+                            SizedBox(height: responsive.getSpacing(8)),
+                            Row(
+                              children: [
+                                ElevatedButton.icon(
+                                  onPressed: () async {
+                                    try {
+                                      final picker = ImagePicker();
+                                      final res = await picker.pickImage(
+                                        source: ImageSource.gallery,
+                                        maxWidth: 1024,
+                                        maxHeight: 1024,
+                                        imageQuality: 80,
+                                      );
+                                      if (res != null) {
+                                        setDialogState(
+                                          () => selectedImage = res,
+                                        );
+                                      } else {}
+                                    } catch (e) {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            'Error picking image: $e',
+                                          ),
+                                        ),
+                                      );
                                     }
-                                } catch (e) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text('Error picking image: $e')),
-                                  );
-                                }
-                              },
-                              icon: Icon(Icons.photo_library, size: 16),
-                              label: Text('Gallery'),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.blue,
-                                foregroundColor: Colors.white,
-                              ),
+                                  },
+                                  icon: Icon(Icons.photo_library, size: 16),
+                                  label: Text('Gallery'),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.blue,
+                                    foregroundColor: Colors.white,
+                                  ),
+                                ),
+                              ],
                             ),
-
+                            if (selectedImage != null) ...[
+                              SizedBox(height: responsive.getSpacing(8)),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: Image.file(
+                                  File(selectedImage!.path),
+                                  width: 100,
+                                  height: 100,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                            ],
                           ],
                         ),
-                        if (selectedImage != null) ...[
-                          SizedBox(height: responsive.getSpacing(8)),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: Image.file(
-                              File(selectedImage!.path),
-                              width: 100,
-                              height: 100,
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  SizedBox(height: responsive.getSpacing(12)),
-                ],
-                Wrap(
-                  spacing: responsive.getSpacing(45),
-                  runSpacing: responsive.getSpacing(16),
-                  children: fields.map((field) => SizedBox(
-                    width: MediaQuery.of(context).size.width * 0.96 ,
-                    child: TextField(
-                      controller: controllers[field],
-                      decoration: InputDecoration(
-                        labelText: field,
-                        labelStyle: TextStyle(
-                          fontSize: responsive.getFontSize(14),
-                        ),
-                        border: const OutlineInputBorder(),
                       ),
+                      SizedBox(height: responsive.getSpacing(12)),
+                    ],
+                    Wrap(
+                      spacing: responsive.getSpacing(45),
+                      runSpacing: responsive.getSpacing(16),
+                      children: fields
+                          .map(
+                            (field) => SizedBox(
+                              width: MediaQuery.of(context).size.width * 0.96,
+                              child: TextField(
+                                controller: controllers[field],
+                                decoration: InputDecoration(
+                                  labelText: field,
+                                  labelStyle: TextStyle(
+                                    fontSize: responsive.getFontSize(14),
+                                  ),
+                                  border: const OutlineInputBorder(),
+                                ),
+                              ),
+                            ),
+                          )
+                          .toList(),
                     ),
-                  )).toList(),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final newItem = <String, dynamic>{};
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  final newItem = <String, dynamic>{};
 
-              if (sectionName == "Core Materials") {
-                newItem['itemName'] = controllers['itemName']?.text ?? '';
-                newItem['imageUrl'] = selectedImage?.path ?? (editIndex != null ? rows[editIndex]['imageUrl'] : null);
-                newItem['plywoodNos'] = {
-                  'quantity': int.tryParse(controllers['plywoodQuantity']?.text ?? '0') ?? 0,
-                  'thickness': double.tryParse(controllers['plywoodThickness']?.text ?? '0') ?? 0,
-                };
-                newItem['laminateNos'] = {
-                  'quantity': int.tryParse(controllers['laminateQuantity']?.text ?? '0') ?? 0,
-                  'thickness': double.tryParse(controllers['laminateThickness']?.text ?? '0') ?? 0,
-                };
-                newItem['carpenters'] = int.tryParse(controllers['carpenters']?.text ?? '0') ?? 0;
-                newItem['days'] = int.tryParse(controllers['days']?.text ?? '0') ?? 0;
-                newItem['profitOnMaterial'] = double.tryParse(controllers['profitOnMaterial']?.text ?? '0') ?? 0;
-                newItem['profitOnLabour'] = double.tryParse(controllers['profitOnLabour']?.text ?? '0') ?? 0;
-                newItem['remarks'] = controllers['remarks']?.text;
-                // Calculate rowTotal for core materials (simplified calculation)
-                newItem['rowTotal'] = _calculateCoreMaterialRowTotal(newItem);
-                // Remove server-generated IDs to force complete replacement
-                newItem.remove('_id');
-                newItem['plywoodNos']?.remove('_id');
-                newItem['laminateNos']?.remove('_id');
-              } else {
-                for (final field in fields) {
-                  if (field == 'quantity' || field == 'cost') {
-                    newItem[field] = int.tryParse(controllers[field]?.text ?? '0') ?? 0;
-                  } else if (field == 'profitOnMaterial') {
-                    newItem[field] = double.tryParse(controllers[field]?.text ?? '0') ?? 0;
+                  if (sectionName == "Core Materials") {
+                    newItem['itemName'] = controllers['itemName']?.text ?? '';
+                    newItem['imageUrl'] =
+                        selectedImage?.path ??
+                        (editIndex != null
+                            ? rows[editIndex]['imageUrl']
+                            : null);
+                    newItem['plywoodNos'] = {
+                      'quantity':
+                          int.tryParse(
+                            controllers['plywoodQuantity']?.text ?? '0',
+                          ) ??
+                          0,
+                      'thickness':
+                          double.tryParse(
+                            controllers['plywoodThickness']?.text ?? '0',
+                          ) ??
+                          0,
+                    };
+                    newItem['laminateNos'] = {
+                      'quantity':
+                          int.tryParse(
+                            controllers['laminateQuantity']?.text ?? '0',
+                          ) ??
+                          0,
+                      'thickness':
+                          double.tryParse(
+                            controllers['laminateThickness']?.text ?? '0',
+                          ) ??
+                          0,
+                    };
+                    newItem['carpenters'] =
+                        int.tryParse(controllers['carpenters']?.text ?? '0') ??
+                        0;
+                    newItem['days'] =
+                        int.tryParse(controllers['days']?.text ?? '0') ?? 0;
+                    newItem['profitOnMaterial'] =
+                        double.tryParse(
+                          controllers['profitOnMaterial']?.text ?? '0',
+                        ) ??
+                        0;
+                    newItem['profitOnLabour'] =
+                        double.tryParse(
+                          controllers['profitOnLabour']?.text ?? '0',
+                        ) ??
+                        0;
+                    newItem['remarks'] = controllers['remarks']?.text;
+                    // Calculate rowTotal for core materials (simplified calculation)
+                    newItem['rowTotal'] = _calculateCoreMaterialRowTotal(
+                      newItem,
+                    );
+                    // Remove server-generated IDs to force complete replacement
+                    newItem.remove('_id');
+                    newItem['plywoodNos']?.remove('_id');
+                    newItem['laminateNos']?.remove('_id');
                   } else {
-                    newItem[field] = controllers[field]?.text ?? '';
+                    for (final field in fields) {
+                      if (field == 'quantity' || field == 'cost') {
+                        newItem[field] =
+                            int.tryParse(controllers[field]?.text ?? '0') ?? 0;
+                      } else if (field == 'profitOnMaterial') {
+                        newItem[field] =
+                            double.tryParse(controllers[field]?.text ?? '0') ??
+                            0;
+                      } else {
+                        newItem[field] = controllers[field]?.text ?? '';
+                      }
+                    }
+                    // Calculate rowTotal for other materials
+                    newItem['rowTotal'] = _calculateOtherMaterialRowTotal(
+                      newItem,
+                    );
                   }
-                }
-                // Calculate rowTotal for other materials
-                newItem['rowTotal'] = _calculateOtherMaterialRowTotal(newItem);
-              }
 
-              setState(() {
-                if (editIndex != null) {
-                  rows[editIndex] = newItem;
-                  // Force update the furniture section reference
-                  final sectionKey = sectionName == 'Core Materials' ? 'coreMaterials' :
-                                   sectionName == 'Fittings' ? 'fittingsAndAccessories' :
-                                   sectionName == 'Glues' ? 'glues' : 'nonBrandMaterials';
-                  furnitures[furnitureIndex][sectionKey] = rows;
-                  } else {
-                  // Remove empty placeholder if exists
-                  if (rows.length == 1 && rows[0].isEmpty) {
-                    rows.clear();
-                  }
-                  rows.add(newItem);
-                  // Force update the furniture section reference for new items too
-                  final sectionKey = sectionName == 'Core Materials' ? 'coreMaterials' :
-                                   sectionName == 'Fittings' ? 'fittingsAndAccessories' :
-                                   sectionName == 'Glues' ? 'glues' : 'nonBrandMaterials';
-                  furnitures[furnitureIndex][sectionKey] = rows;
-                  }
-                _updateTotal();
-              });
+                  setState(() {
+                    if (editIndex != null) {
+                      rows[editIndex] = newItem;
+                      // Force update the furniture section reference
+                      final sectionKey = sectionName == 'Core Materials'
+                          ? 'coreMaterials'
+                          : sectionName == 'Fittings'
+                          ? 'fittingsAndAccessories'
+                          : sectionName == 'Glues'
+                          ? 'glues'
+                          : 'nonBrandMaterials';
+                      furnitures[furnitureIndex][sectionKey] = rows;
+                    } else {
+                      // Remove empty placeholder if exists
+                      if (rows.length == 1 && rows[0].isEmpty) {
+                        rows.clear();
+                      }
+                      rows.add(newItem);
+                      // Force update the furniture section reference for new items too
+                      final sectionKey = sectionName == 'Core Materials'
+                          ? 'coreMaterials'
+                          : sectionName == 'Fittings'
+                          ? 'fittingsAndAccessories'
+                          : sectionName == 'Glues'
+                          ? 'glues'
+                          : 'nonBrandMaterials';
+                      furnitures[furnitureIndex][sectionKey] = rows;
+                    }
+                    _updateTotal();
+                  });
 
-              Navigator.pop(ctx);
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF2563EB),
-            ),
-            child: Text(
-              editIndex != null ? 'Update' : 'Add',
-              style: const TextStyle(color: Colors.white),
-            ),
+                  Navigator.pop(ctx);
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF2563EB),
+                ),
+                child: Text(
+                  editIndex != null ? 'Update' : 'Add',
+                  style: const TextStyle(color: Colors.white),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
         ),
       ),
     );
@@ -1624,18 +1832,42 @@ class _ProductEntryFormPageState extends State<ProductEntryFormPage> {
   Widget build(BuildContext context) {
     final responsive = ResponsiveHelper(context);
     final fields = {
-      "Core Materials": ["itemName", "plywoodQuantity", "plywoodThickness", "laminateQuantity", "laminateThickness", "carpenters", "days", "profitOnMaterial", "profitOnLabour", "remarks"],
-      "Fittings": ["itemName", "description", "quantity", "cost", "profitOnMaterial"],
-      "Glues": ["itemName", "description", "quantity", "cost", "profitOnMaterial"],
+      "Core Materials": [
+        "itemName",
+        "plywoodQuantity",
+        "plywoodThickness",
+        "laminateQuantity",
+        "laminateThickness",
+        "carpenters",
+        "days",
+        "profitOnMaterial",
+        "profitOnLabour",
+        "remarks",
+      ],
+      "Fittings": [
+        "itemName",
+        "description",
+        "quantity",
+        "cost",
+        "profitOnMaterial",
+      ],
+      "Glues": [
+        "itemName",
+        "description",
+        "quantity",
+        "cost",
+        "profitOnMaterial",
+      ],
       "Non-Branded Materials": [
         "itemName",
         "description",
         "quantity",
         "cost",
-        "profitOnMaterial"
+        "profitOnMaterial",
       ],
     };
-    final projectName = widget.mode == ProductPageMode.edit && widget.quoteData != null
+    final projectName =
+        widget.mode == ProductPageMode.edit && widget.quoteData != null
         ? widget.quoteData!['projectId']['projectName'] ?? 'Unknown Project'
         : widget.productName;
 
@@ -1647,31 +1879,28 @@ class _ProductEntryFormPageState extends State<ProductEntryFormPage> {
             style: TextStyle(
               fontSize: responsive.getFontSize(18),
               fontWeight: FontWeight.w600,
-              color: Colors.black
+              color: Colors.black,
             ),
           ),
           actions: [
-
-              Padding(
-                padding: EdgeInsets.only(right: responsive.getSpacing(16)),
-                child: Chip(
-                  label: Text(
-                "Grand Total: ${total}",
-                style: TextStyle(
-                color: Colors.green[700],
-                fontSize: responsive.getFontSize(14),
-                ),
-
+            Padding(
+              padding: EdgeInsets.only(right: responsive.getSpacing(16)),
+              child: Chip(
+                label: Text(
+                  "Grand Total: ${total}",
+                  style: TextStyle(
+                    color: Colors.green[700],
+                    fontSize: responsive.getFontSize(14),
                   ),
                 ),
-              )
+              ),
+            ),
           ],
         ),
         body: Padding(
           padding: EdgeInsets.all(responsive.getSpacing(12)),
           child: ListView(
             children: [
-
               // Furnitures
               ...furnitures.asMap().entries.map((entry) {
                 final furnitureIndex = entry.key;
@@ -1723,7 +1952,9 @@ class _ProductEntryFormPageState extends State<ProductEntryFormPage> {
                               height: 20,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  Colors.white,
+                                ),
                               ),
                             )
                           : Text(
@@ -1760,6 +1991,7 @@ class _ProductEntryFormPageState extends State<ProductEntryFormPage> {
                     ),
                   ),
                 ],
+                // ),
               ),
             ],
           ),

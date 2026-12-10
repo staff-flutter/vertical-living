@@ -5,242 +5,151 @@ class SiteMeasurementsDisplay extends StatelessWidget {
   final Map<String, dynamic> siteMeasurements;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
+  final VoidCallback? onTap;
+  final bool showActions;
 
   const SiteMeasurementsDisplay({
     Key? key,
     required this.siteMeasurements,
     required this.onEdit,
     required this.onDelete,
+    this.onTap,
+    this.showActions = true,
   }) : super(key: key);
-
-  String _safeGetValue(Map<String, dynamic> data, String key, String defaultValue) {
-    try {
-      final value = data[key];
-      return value?.toString() ?? defaultValue;
-    } catch (e) {
-      return defaultValue;
-    }
-  }
-
-  bool _safeGetBool(Map<String, dynamic> data, String key, bool defaultValue) {
-    try {
-      final value = data[key];
-      return value is bool ? value : defaultValue;
-    } catch (e) {
-      return defaultValue;
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
-    final responsive = ResponsiveHelper(context);
+    final data = siteMeasurements['siteDetails'] ?? siteMeasurements;
 
-    // Debug: Log the received data structure
-
-    // Extract siteDetails from the nested structure with safety checks
-    Map<String, dynamic> siteDetails;
-    if (siteMeasurements is Map<String, dynamic>) {
-      final nestedSiteDetails = siteMeasurements['siteDetails'];
-      if (nestedSiteDetails is Map<String, dynamic>) {
-        siteDetails = nestedSiteDetails;
-      } else {
-        // If no nested siteDetails, use the root level data
-        siteDetails = siteMeasurements;
-      }
-    } else {
-      // Fallback for unexpected data types
-      siteDetails = {};
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Title
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFFE5E7EB)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Site Measurements',
-              style: TextStyle(
-                fontSize: responsive.getFontSize(18),
-                fontWeight: FontWeight.w700,
-                color: const Color(0xFF1F2937),
-              ),
-            ),
+            /// 🔹 HEADER
             Row(
               children: [
-                ElevatedButton(
-                  onPressed: onEdit,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    padding: EdgeInsets.symmetric(
-                      horizontal: responsive.getSpacing(16),
-                      vertical: responsive.getSpacing(8),
-                    ),
-                    elevation: 0,
-                  ),
+                const Expanded(
                   child: Text(
-                    'Edit',
-                    style: TextStyle(
-                      fontSize: responsive.getFontSize(13),
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
+                    'Site Measurements',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                   ),
                 ),
-                SizedBox(width: responsive.getSpacing(8)),
-                ElevatedButton(
-                  onPressed: onDelete,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.red,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    padding: EdgeInsets.symmetric(
-                      horizontal: responsive.getSpacing(16),
-                      vertical: responsive.getSpacing(8),
-                    ),
-                    elevation: 0,
-                  ),
-                  child: Text(
-                    'Delete',
-                    style: TextStyle(
-                      fontSize: responsive.getFontSize(13),
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
+                if (onTap != null)
+                  const Icon(Icons.arrow_forward_ios, size: 14),
               ],
+            ),
+
+            const SizedBox(height: 10),
+
+            /// 🔹 ACTION BUTTONS (OPTIONAL)
+            if (showActions)
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ElevatedButton(onPressed: onEdit, child: const Text('Edit')),
+                  ElevatedButton(
+                    onPressed: onDelete,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.red,
+                    ),
+                    child: const Text('Delete'),
+                  ),
+                ],
+              ),
+
+            const SizedBox(height: 12),
+
+            /// 🔹 DETAILS GRID
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF9FAFB),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Column(
+                children: [
+                  _buildRow(
+                    'Total Plot Area',
+                    '${data['totalPlotAreaSqFt'] ?? '-'} sq.ft',
+                    'Built-up Area',
+                    '${data['builtUpAreaSqFt'] ?? '-'} sq.ft',
+                  ),
+                  _divider(),
+                  _buildRow(
+                    'Road Facing',
+                    data['roadFacing'] == true ? 'Yes' : 'Not mentioned',
+                    'Floors',
+                    '${data['numberOfFloors'] ?? '-'}',
+                  ),
+                  _divider(),
+                  _buildRow(
+                    'Slope',
+                    data['hasSlope'] == true ? 'Yes' : 'No',
+                    'Boundary Wall',
+                    data['boundaryWallExists'] == true ? 'Yes' : 'No',
+                  ),
+                  _divider(),
+                  _buildFullRow(
+                    'Additional Notes',
+                    data['additionalNotes'] ?? '-',
+                  ),
+                ],
+              ),
             ),
           ],
         ),
+      ),
+    );
+  }
 
-        SizedBox(height: responsive.getSpacing(16)),
+  /// 🔹 TWO COLUMN ROW
+  Widget _buildRow(String title1, String value1, String title2, String value2) {
+    return Row(
+      children: [
+        Expanded(child: _buildItem(title1, value1)),
+        const SizedBox(width: 12),
+        Expanded(child: _buildItem(title2, value2)),
+      ],
+    );
+  }
 
-        // Details Grid
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: const Color(0xFFE5E7EB),
-            ),
-          ),
-          padding: EdgeInsets.all(responsive.getSpacing(16)),
-          child: Column(
-            children: [
-              // Row 1: Total Plot Area, Built-up Area, Road Facing
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildDetailColumn(
-                      responsive,
-                      'Total Plot Area',
-                      '${_safeGetValue(siteDetails, 'totalPlotAreaSqFt', 'N/A')} sq.ft',
-                    ),
-                  ),
-                  Expanded(
-                    child: _buildDetailColumn(
-                      responsive,
-                      'Built-up Area',
-                      '${_safeGetValue(siteDetails, 'builtUpAreaSqFt', 'N/A')} sq.ft',
-                    ),
-                  ),
-                  Expanded(
-                    child: _buildDetailColumn(
-                      responsive,
-                      'Road Facing',
-                      _safeGetBool(siteDetails, 'roadFacing', false)
-                          ? 'Yes'
-                          : 'Not mentioned',
-                    ),
-                  ),
-                  Expanded(
-                    child: _buildDetailColumn(
-                      responsive,
-                      'Number of Floors',
-                      '${_safeGetValue(siteDetails, 'numberOfFloors', 'N/A')}',
-                    ),
-                  ),
-                ],
-              ),
+  /// 🔹 SINGLE FULL ROW
+  Widget _buildFullRow(String title, String value) {
+    return Row(children: [Expanded(child: _buildItem(title, value))]);
+  }
 
-              SizedBox(height: responsive.getSpacing(16)),
-
-              // Divider
-              Container(
-                height: 1,
-                color: const Color(0xFFE5E7EB),
-              ),
-
-              SizedBox(height: responsive.getSpacing(16)),
-
-              // Row 2: Has Slope, Boundary Wall, Notes
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildDetailColumn(
-                      responsive,
-                      'Is having Slope',
-                      _safeGetBool(siteDetails, 'hasSlope', false) ? 'YES' : 'NO',
-                    ),
-                  ),
-                  Expanded(
-                    child: _buildDetailColumn(
-                      responsive,
-                      'Is Boundary Wall exists',
-                      _safeGetBool(siteDetails, 'boundaryWallExists', false)
-                          ? 'YES'
-                          : 'NO',
-                    ),
-                  ),
-                  Expanded(
-                    child: _buildDetailColumn(
-                      responsive,
-                      'Additional Notes',
-                      '${_safeGetValue(siteDetails, 'additionalNotes', 'Not mentioned')}',
-                    ),
-                  ),
-                ],
-              ),
-            ],
+  /// 🔹 ITEM
+  Widget _buildItem(String title, String value) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+        const SizedBox(height: 4),
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF2563EB),
           ),
         ),
       ],
     );
   }
-  Widget _buildDetailColumn(
-      ResponsiveHelper responsive,
-      String label,
-      String value,
-      ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: responsive.getFontSize(12),
-            color: const Color(0xFF6B7280),
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        SizedBox(height: responsive.getSpacing(6)),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: responsive.getFontSize(14),
-            fontWeight: FontWeight.w700,
-            color: const Color(0xFF2563EB),
-          ),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ],
+
+  Widget _divider() {
+    return const Padding(
+      padding: EdgeInsets.symmetric(vertical: 8),
+      child: Divider(height: 1),
     );
   }
 }

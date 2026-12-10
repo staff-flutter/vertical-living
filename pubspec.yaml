@@ -2,7 +2,7 @@ name: vertical_living
 description: "A new Flutter project."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
-publish_to: 'none' # Remove this line if you wish to publish to pub.dev
+publish_to: "none" # Remove this line if you wish to publish to pub.dev
 
 # The following defines the version and build number for your application.
 # A version number is three numbers separated by dots, like 1.2.43
@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.0+1
+version: 1.0.0+5
 
 environment:
   sdk: ^3.8.1
@@ -58,8 +58,13 @@ dependencies:
   webview_flutter: ^4.4.0
   google_maps_flutter: ^2.5.0
   change_app_package_name: ^1.5.0
-
-
+  syncfusion_flutter_pdfviewer: ^33.1.47
+  google_fonts: ^8.0.2
+  fl_chart: ^1.2.0
+  pdf: ^3.12.0
+  printing: ^5.14.3
+  connectivity_plus: ^7.3.2
+  internet_connection_checker_plus: ^3.1.2
 
 dev_dependencies:
   flutter_test:
@@ -77,7 +82,7 @@ flutter_launcher_icons:
   android: true
   ios: true
   image_path: assets/icons/app_icon.png
-  adaptive_icon_background: "#FFFFFF"      # optional solid background for Android [adaptive]
+  adaptive_icon_background: "#FFFFFF" # optional solid background for Android [adaptive]
   adaptive_icon_foreground: assets/icons/app_icon.png
 
 # For information on the generic Dart part of this file, see the
@@ -85,7 +90,6 @@ flutter_launcher_icons:
 
 # The following section is specific to Flutter packages.
 flutter:
-
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
   # the material Icons class.
@@ -94,7 +98,6 @@ flutter:
   # To add assets to your application, add an assets section, like this:
   assets:
     - assets/icons/
-    - assets/images/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

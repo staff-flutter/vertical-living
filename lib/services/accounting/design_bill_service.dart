@@ -20,9 +20,10 @@ class BillPdfService {
           'organizationId': organizationId,
           'page': page,
           'limit': limit,
-
         },
-        options: Options(validateStatus: (status) => status != null && status < 500),
+        options: Options(
+          validateStatus: (status) => status != null && status < 500,
+        ),
       );
 
       if (response.statusCode == 200 && response.data['ok'] == true) {
@@ -34,18 +35,27 @@ class BillPdfService {
           data: List<Map<String, dynamic>>.from(data),
         );
       }
-      return ApiResponse(success: false, statusCode: response.statusCode ?? 400, message: 'Failed to load templates');
+      return ApiResponse(
+        success: false,
+        statusCode: response.statusCode ?? 400,
+        message: 'Failed to load templates',
+      );
     } catch (e) {
       return ApiResponse(success: false, statusCode: 500, message: 'Error: $e');
     }
   }
 
   /// GET: Get single template
-  static Future<ApiResponse<Map<String, dynamic>>> getSingleTemplate(String id, String orgId) async {
+  static Future<ApiResponse<Map<String, dynamic>>> getSingleTemplate(
+    String id,
+    String orgId,
+  ) async {
     try {
       final response = await _dio.get(
         '/api/department/accounting/billpdf/template/$id/$orgId',
-        options: Options(validateStatus: (status) => status != null && status < 500),
+        options: Options(
+          validateStatus: (status) => status != null && status < 500,
+        ),
       );
 
       if (response.statusCode == 200 && response.data['ok'] == true) {
@@ -56,7 +66,11 @@ class BillPdfService {
           data: response.data['data'] ?? {},
         );
       }
-      return ApiResponse(success: false, statusCode: response.statusCode ?? 400, message: 'Failed to load template');
+      return ApiResponse(
+        success: false,
+        statusCode: response.statusCode ?? 400,
+        message: 'Failed to load template',
+      );
     } catch (e) {
       return ApiResponse(success: false, statusCode: 500, message: 'Error: $e');
     }
@@ -71,7 +85,9 @@ class BillPdfService {
     int limit = 12,
     String? sortBy,
     String? sortOrder,
-    String? search, String? createdFromDate, String? createdToDate,
+    String? search,
+    String? createdFromDate,
+    String? createdToDate,
   }) async {
     try {
       final queryParams = {
@@ -87,7 +103,9 @@ class BillPdfService {
       final response = await _dio.get(
         '/api/department/accounting/billpdf/billall/$organizationId',
         queryParameters: queryParams,
-        options: Options(validateStatus: (status) => status != null && status < 500),
+        options: Options(
+          validateStatus: (status) => status != null && status < 500,
+        ),
       );
 
       if (response.statusCode == 200 && response.data['ok'] == true) {
@@ -101,18 +119,26 @@ class BillPdfService {
           },
         );
       }
-      return ApiResponse(success: false, statusCode: response.statusCode ?? 400, message: 'Failed to load bills');
+      return ApiResponse(
+        success: false,
+        statusCode: response.statusCode ?? 400,
+        message: 'Failed to load bills',
+      );
     } catch (e) {
       return ApiResponse(success: false, statusCode: 500, message: 'Error: $e');
     }
   }
 
   /// GET: Get Single Bill
-  static Future<ApiResponse<Map<String, dynamic>>> getSingleBill(String id) async {
+  static Future<ApiResponse<Map<String, dynamic>>> getSingleBill(
+    String id,
+  ) async {
     try {
       final response = await _dio.get(
         '/api/department/accounting/billpdf/bill/$id',
-        options: Options(validateStatus: (status) => status != null && status < 500),
+        options: Options(
+          validateStatus: (status) => status != null && status < 500,
+        ),
       );
 
       if (response.statusCode == 200 && response.data['ok'] == true) {
@@ -123,7 +149,11 @@ class BillPdfService {
           data: response.data['data'] ?? {},
         );
       }
-      return ApiResponse(success: false, statusCode: response.statusCode ?? 400, message: 'Failed to load bill');
+      return ApiResponse(
+        success: false,
+        statusCode: response.statusCode ?? 400,
+        message: 'Failed to load bill',
+      );
     } catch (e) {
       return ApiResponse(success: false, statusCode: 500, message: 'Error: $e');
     }
@@ -150,7 +180,9 @@ class BillPdfService {
       final response = await _dio.post(
         '/api/department/accounting/billpdf/bill/create',
         data: body,
-        options: Options(validateStatus: (status) => status != null && status < 500),
+        options: Options(
+          validateStatus: (status) => status != null && status < 500,
+        ),
       );
 
       if (response.statusCode == 200 && response.data['ok'] == true) {
@@ -160,24 +192,41 @@ class BillPdfService {
           message: response.data['message'] ?? 'Bill created successfully',
         );
       }
-      return ApiResponse(success: false, statusCode: response.statusCode ?? 400, message: response.data['message'] ?? 'Failed to create bill');
+      return ApiResponse(
+        success: false,
+        statusCode: response.statusCode ?? 400,
+        message: response.data['message'] ?? 'Failed to create bill',
+      );
     } catch (e) {
       return ApiResponse(success: false, statusCode: 500, message: 'Error: $e');
     }
   }
 
   /// DELETE: Delete Bill
-  static Future<ApiResponse<dynamic>> deleteBill(String id, String organizationId) async {
+  static Future<ApiResponse<dynamic>> deleteBill(
+    String id,
+    String organizationId,
+  ) async {
     try {
       final response = await _dio.delete(
         '/api/department/accounting/billpdf/bill/delete/$id/$organizationId',
-        options: Options(validateStatus: (status) => status != null && status < 500),
+        options: Options(
+          validateStatus: (status) => status != null && status < 500,
+        ),
       );
 
       if (response.statusCode == 200 && response.data['ok'] == true) {
-        return ApiResponse(success: true, statusCode: 200, message: 'Bill deleted successfully');
+        return ApiResponse(
+          success: true,
+          statusCode: 200,
+          message: 'Bill deleted successfully',
+        );
       }
-      return ApiResponse(success: false, statusCode: response.statusCode ?? 400, message: 'Failed to delete bill');
+      return ApiResponse(
+        success: false,
+        statusCode: response.statusCode ?? 400,
+        message: 'Failed to delete bill',
+      );
     } catch (e) {
       return ApiResponse(success: false, statusCode: 500, message: 'Error: $e');
     }

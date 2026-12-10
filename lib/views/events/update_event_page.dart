@@ -11,7 +11,8 @@ class UpdateEventPage extends StatefulWidget {
   final WorkEvent event;
   final String? projectId;
 
-  const UpdateEventPage({Key? key, required this.event, this.projectId}) : super(key: key);
+  const UpdateEventPage({Key? key, required this.event, this.projectId})
+    : super(key: key);
 
   @override
   State<UpdateEventPage> createState() => _UpdateEventPageState();
@@ -39,7 +40,8 @@ class _UpdateEventPageState extends State<UpdateEventPage> {
     _selectedCarpenter = widget.event.unit;
     _supervisorName = 'Supervisor';
     _plannedStartDate = widget.event.date;
-    _reviewDateController.text = '${_selectedReviewDate.day}-${_selectedReviewDate.month}-${_selectedReviewDate.year} ${_selectedReviewDate.hour.toString().padLeft(2, '0')}:${_selectedReviewDate.minute.toString().padLeft(2, '0')}';
+    _reviewDateController.text =
+        '${_selectedReviewDate.day}-${_selectedReviewDate.month}-${_selectedReviewDate.year} ${_selectedReviewDate.hour.toString().padLeft(2, '0')}:${_selectedReviewDate.minute.toString().padLeft(2, '0')}';
   }
 
   @override
@@ -50,16 +52,17 @@ class _UpdateEventPageState extends State<UpdateEventPage> {
   }
 
   Future<void> _updateEvent() async {
-
     if (widget.projectId == null || widget.projectId!.isEmpty) {
-      
       ToastHelper.showError('Project ID is missing. Cannot update event.');
       return;
     }
-    
+
     try {
       final projectAssignee = {'carpenter': _selectedCarpenter};
-      final supervisorCheck = {'name': _supervisorName, 'status': _approvalStatus};
+      final supervisorCheck = {
+        'name': _supervisorName,
+        'status': _approvalStatus,
+      };
       final eventJson = widget.event.toJson();
       final dailyTasks = [eventJson];
 
@@ -79,10 +82,8 @@ class _UpdateEventPageState extends State<UpdateEventPage> {
         ToastHelper.showError('Failed to update event: ${response.message}');
       }
     } catch (e) {
-      
       ToastHelper.showError('Error updating event: $e');
     }
-    
   }
 
   @override
@@ -91,7 +92,10 @@ class _UpdateEventPageState extends State<UpdateEventPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Update Event', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text(
+          'Update Event',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
         backgroundColor: const Color(0xFF2563EB),
         foregroundColor: Colors.white,
         elevation: 0,
@@ -108,10 +112,20 @@ class _UpdateEventPageState extends State<UpdateEventPage> {
             _buildEventInfoFields(context, responsive),
             SizedBox(height: responsive.getSpacing(24)),
             _buildSectionHeader(context, 'Laminate/Design/Plan Images'),
-            _buildImageUploadArea(context, responsive, 'Drag & drop images here', true),
+            _buildImageUploadArea(
+              context,
+              responsive,
+              'Drag & drop images here',
+              true,
+            ),
             SizedBox(height: responsive.getSpacing(24)),
             _buildSectionHeader(context, 'Site / Actual Images'),
-            _buildImageUploadArea(context, responsive, 'Drag & drop images here', false),
+            _buildImageUploadArea(
+              context,
+              responsive,
+              'Drag & drop images here',
+              false,
+            ),
             SizedBox(height: responsive.getSpacing(24)),
             _buildSupervisorApprovalSection(responsive),
             SizedBox(height: responsive.getSpacing(32)),
@@ -158,7 +172,10 @@ class _UpdateEventPageState extends State<UpdateEventPage> {
     );
   }
 
-  Widget _buildEventInfoFields(BuildContext context, ResponsiveHelper responsive) {
+  Widget _buildEventInfoFields(
+    BuildContext context,
+    ResponsiveHelper responsive,
+  ) {
     return Card(
       elevation: 2,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -167,13 +184,20 @@ class _UpdateEventPageState extends State<UpdateEventPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Event Information', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const Text(
+              'Event Information',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: 16),
             _buildInfoRow('Description', widget.event.description, responsive),
             const SizedBox(height: 8),
             _buildInfoRow('Unit/Room', widget.event.unit, responsive),
             const SizedBox(height: 8),
-            _buildInfoRow('Time', '${widget.event.startTime} - ${widget.event.endTime}', responsive),
+            _buildInfoRow(
+              'Time',
+              '${widget.event.startTime} - ${widget.event.endTime}',
+              responsive,
+            ),
             const SizedBox(height: 8),
             _buildInfoRow('Materials', widget.event.materials, responsive),
             const SizedBox(height: 8),
@@ -186,7 +210,11 @@ class _UpdateEventPageState extends State<UpdateEventPage> {
     );
   }
 
-  Widget _buildInfoRow(String label, String value, ResponsiveHelper responsive) {
+  Widget _buildInfoRow(
+    String label,
+    String value,
+    ResponsiveHelper responsive,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -210,9 +238,14 @@ class _UpdateEventPageState extends State<UpdateEventPage> {
     );
   }
 
-  Widget _buildImageUploadArea(BuildContext context, ResponsiveHelper responsive, String text, bool isDesign) {
+  Widget _buildImageUploadArea(
+    BuildContext context,
+    ResponsiveHelper responsive,
+    String text,
+    bool isDesign,
+  ) {
     final List<File> images = isDesign ? _designImages : _siteImages;
-    
+
     return Column(
       children: [
         Container(
@@ -225,15 +258,27 @@ class _UpdateEventPageState extends State<UpdateEventPage> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.cloud_upload, size: responsive.getIconSize(32), color: Colors.grey),
+                Icon(
+                  Icons.cloud_upload,
+                  size: responsive.getIconSize(32),
+                  color: Colors.grey,
+                ),
                 SizedBox(height: responsive.getSpacing(8)),
-                Text(text, style: TextStyle(color: Colors.grey, fontSize: responsive.getFontSize(14))),
+                Text(
+                  text,
+                  style: TextStyle(
+                    color: Colors.grey,
+                    fontSize: responsive.getFontSize(14),
+                  ),
+                ),
                 SizedBox(height: responsive.getSpacing(8)),
                 ElevatedButton.icon(
                   onPressed: () => _pickImages(isDesign),
                   icon: const Icon(Icons.folder_open),
                   label: const Text('Browse Files'),
-                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4169E1)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF4169E1),
+                  ),
                 ),
               ],
             ),
@@ -269,7 +314,11 @@ class _UpdateEventPageState extends State<UpdateEventPage> {
                             color: Colors.red,
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.close, size: 16, color: Colors.white),
+                          child: const Icon(
+                            Icons.close,
+                            size: 16,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
                     ),
@@ -288,7 +337,7 @@ class _UpdateEventPageState extends State<UpdateEventPage> {
       type: FileType.image,
       allowMultiple: true,
     );
-    
+
     if (result != null) {
       setState(() {
         final newImages = result.paths.map((path) => File(path!)).toList();
@@ -350,11 +399,31 @@ class _UpdateEventPageState extends State<UpdateEventPage> {
             SizedBox(height: responsive.getSpacing(12)),
             Row(
               children: [
-                Expanded(child: _approvalButton('Pending', Colors.grey[200]!, Colors.black, 'Pending')),
+                Expanded(
+                  child: _approvalButton(
+                    'Pending',
+                    Colors.grey[200]!,
+                    Colors.black,
+                    'Pending',
+                  ),
+                ),
                 SizedBox(width: responsive.getSpacing(8)),
-                Expanded(child: _approvalButton('Approve', Colors.green, Colors.white, 'Approved')),
+                Expanded(
+                  child: _approvalButton(
+                    'Approve',
+                    Colors.green,
+                    Colors.white,
+                    'Approved',
+                  ),
+                ),
                 SizedBox(width: responsive.getSpacing(8)),
-                Expanded(child: _outlineButton('Changes Required', Colors.orange, 'Changes Required')),
+                Expanded(
+                  child: _outlineButton(
+                    'Changes Required',
+                    Colors.orange,
+                    'Changes Required',
+                  ),
+                ),
               ],
             ),
           ],
@@ -374,7 +443,12 @@ class _UpdateEventPageState extends State<UpdateEventPage> {
     }
   }
 
-  Widget _approvalButton(String text, Color bgColor, Color textColor, String status) {
+  Widget _approvalButton(
+    String text,
+    Color bgColor,
+    Color textColor,
+    String status,
+  ) {
     return ElevatedButton(
       onPressed: () => setState(() => _approvalStatus = status),
       style: ElevatedButton.styleFrom(
@@ -384,7 +458,10 @@ class _UpdateEventPageState extends State<UpdateEventPage> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         padding: const EdgeInsets.symmetric(vertical: 12),
       ),
-      child: Text(text, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
+      child: Text(
+        text,
+        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
+      ),
     );
   }
 
@@ -396,7 +473,14 @@ class _UpdateEventPageState extends State<UpdateEventPage> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         padding: const EdgeInsets.symmetric(vertical: 12),
       ),
-      child: Text(text, style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 11)),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: color,
+          fontWeight: FontWeight.bold,
+          fontSize: 11,
+        ),
+      ),
     );
   }
 }

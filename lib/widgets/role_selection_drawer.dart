@@ -10,7 +10,6 @@ import 'notification_icon_widget.dart';
 class RoleSelectionDrawer extends StatelessWidget {
   final UserRole currentRole;
   final Function(UserRole) onRoleSelected;
-
   const RoleSelectionDrawer({
     Key? key,
     required this.currentRole,
@@ -44,17 +43,21 @@ class RoleSelectionDrawer extends StatelessWidget {
             const Divider(height: 1),
             Row(
               children: [
-                const Expanded(
-                  child: NotificationIconWidget(),
-                ),
+                const Expanded(child: NotificationIconWidget()),
                 Expanded(
                   child: TextButton(
-                    onPressed: (){
+                    onPressed: () {
                       Navigator.pop(context);
-                      Navigator.push(context, MaterialPageRoute(builder: (_)=> PrivacyPolicyPage()));
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => PrivacyPolicyPage()),
+                      );
                     },
-                    child:const Text('Privacy Policy',style: TextStyle(color: Colors.blue)),
-                  )
+                    child: const Text(
+                      'Privacy Policy',
+                      style: TextStyle(color: Colors.blue),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -64,7 +67,7 @@ class RoleSelectionDrawer extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child:   LogoutButtonWidget(
+                  child: LogoutButtonWidget(
                     showAsListTile: true,
                     label: 'Logout',
                     icon: Icons.logout,
@@ -73,6 +76,7 @@ class RoleSelectionDrawer extends StatelessWidget {
                     title: '',
                   ),
                 ),
+
                 // Expanded(
                 //   child: TextButton(
                 //     onPressed: (){
@@ -81,7 +85,6 @@ class RoleSelectionDrawer extends StatelessWidget {
                 //     child:const Text('Delete Account',style: TextStyle(color: Colors.red)),
                 //   ),
                 // )
-
               ],
             ),
           ],
@@ -138,10 +141,10 @@ class RoleSelectionDrawer extends StatelessWidget {
   }
 
   Widget _buildRoleItem(
-      BuildContext context,
-      ResponsiveHelper responsive,
-      UserRole role,
-      ) {
+    BuildContext context,
+    ResponsiveHelper responsive,
+    UserRole role,
+  ) {
     final isSelected = role == currentRole;
 
     return Container(
@@ -154,9 +157,7 @@ class RoleSelectionDrawer extends StatelessWidget {
         leading: Icon(
           role.icon,
           size: responsive.getIconSize(24),
-          color: isSelected
-              ? const Color(0xFF2563EB)
-              : const Color(0xFF666666),
+          color: isSelected ? const Color(0xFF2563EB) : const Color(0xFF666666),
         ),
         title: Text(
           role.displayName,
@@ -171,16 +172,14 @@ class RoleSelectionDrawer extends StatelessWidget {
         trailing: Icon(
           Icons.chevron_right,
           size: responsive.getIconSize(20),
-          color: isSelected
-              ? const Color(0xFF2563EB)
-              : const Color(0xFF999999),
+          color: isSelected ? const Color(0xFF2563EB) : const Color(0xFF999999),
         ),
         onTap: isSelected
             ? null
             : () {
-          Navigator.pop(context);
-          onRoleSelected(role);
-        },
+                Navigator.pop(context);
+                onRoleSelected(role);
+              },
       ),
     );
   }

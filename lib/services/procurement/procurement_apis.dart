@@ -8,7 +8,8 @@ class ProcurementApiService {
   // Update shop details
   static Future<ApiResponse<Map<String, dynamic>>> updateShop({
     required String procurementId,
-    required Map<String, dynamic> body, // { shopName?, address?, contactPerson?, phoneNumber?, upiId? }
+    required Map<String, dynamic>
+    body, // { shopName?, address?, contactPerson?, phoneNumber?, upiId? }
   }) async {
     try {
       final res = await _dio.put(
@@ -29,7 +30,8 @@ class ProcurementApiService {
   // Update delivery location
   static Future<ApiResponse<Map<String, dynamic>>> updateDelivery({
     required String procurementId,
-    required Map<String, dynamic> body, // { siteName?, address?, siteSupervisor?, phoneNumber? }
+    required Map<String, dynamic>
+    body, // { siteName?, address?, siteSupervisor?, phoneNumber? }
   }) async {
     try {
       final res = await _dio.put(
@@ -103,10 +105,35 @@ class ProcurementApiService {
       );
 
       final json = res.data as Map<String, dynamic>;
-      final list = (json['data'] as List<dynamic>? ?? [])
-          .map<Map<String, dynamic>>(
-              (e) => Map<String, dynamic>.from(e as Map))
-          .toList();
+
+      print("FULL RESPONSE:");
+      print(json);
+
+      final dynamic data = json['data'];
+
+      List<Map<String, dynamic>> list = [];
+
+      if (data is List) {
+        list = data
+            .map<Map<String, dynamic>>(
+              (e) => Map<String, dynamic>.from(e as Map),
+            )
+            .toList();
+      } else if (data is Map<String, dynamic>) {
+        final nested =
+            data['procurements'] ?? data['items'] ?? data['records'] ?? [];
+
+        if (nested is List) {
+          list = nested
+              .map<Map<String, dynamic>>(
+                (e) => Map<String, dynamic>.from(e as Map),
+              )
+              .toList();
+        }
+      }
+
+      print("FINAL LIST:");
+      print(list);
 
       return ApiResponse<List<Map<String, dynamic>>>(
         success: json['ok'] == true,
@@ -126,7 +153,8 @@ class ProcurementApiService {
 
   // Get single procurement
   static Future<ApiResponse<Map<String, dynamic>>> getSingleProcurement(
-      String id) async {
+    String id,
+  ) async {
     try {
       final res = await _dio.get(
         '/api/department/procurement/getprocurementsingle/$id',
@@ -144,7 +172,8 @@ class ProcurementApiService {
 
   // Generate PDF
   static Future<ApiResponse<Map<String, dynamic>>> generatePdf(
-      String procurementId) async {
+    String procurementId,
+  ) async {
     try {
       final res = await _dio.patch(
         '/api/department/procurement/generatepdf/$procurementId',
@@ -204,7 +233,8 @@ class ProcurementApiService {
 
   // Sync to Logistics
   static Future<ApiResponse<Map<String, dynamic>>> syncToLogistics(
-      String procurementId) async {
+    String procurementId,
+  ) async {
     try {
       final res = await _dio.post(
         '/api/department/procurement/synclogistics/$procurementId',
@@ -230,10 +260,7 @@ class ProcurementApiService {
     try {
       final res = await _dio.post(
         '/api/department/procurement/syncaccounting/$organizationId/$projectId',
-        data: {
-          'totalCost': totalCost,
-          'upiId': upiId,
-        },
+        data: {'totalCost': totalCost, 'upiId': upiId},
       );
       return ApiResponse.fromJson(res.data, res.statusCode ?? 0);
     } on DioException catch (e) {

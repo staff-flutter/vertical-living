@@ -33,20 +33,22 @@ class DailyTask {
 class DailyTaskPlannerPage extends StatefulWidget {
   final DateTime selectedDate;
 
-  const DailyTaskPlannerPage({Key? key, required this.selectedDate}) : super(key: key);
+  const DailyTaskPlannerPage({Key? key, required this.selectedDate})
+    : super(key: key);
 
   @override
   State<DailyTaskPlannerPage> createState() => _DailyTaskPlannerPageState();
 }
 
-class _DailyTaskPlannerPageState extends State<DailyTaskPlannerPage> with TickerProviderStateMixin {
+class _DailyTaskPlannerPageState extends State<DailyTaskPlannerPage>
+    with TickerProviderStateMixin {
   List<DailyTask> tasks = [];
   Map<String, AnimationController> timerControllers = {};
 
   @override
   Widget build(BuildContext context) {
     final responsive = ResponsiveHelper(context);
-    
+
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
       appBar: AppBar(
@@ -85,13 +87,19 @@ class _DailyTaskPlannerPageState extends State<DailyTaskPlannerPage> with Ticker
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF2563EB),
                 elevation: 0,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
                 padding: EdgeInsets.symmetric(
                   horizontal: responsive.getSpacing(16),
                   vertical: responsive.getSpacing(8),
                 ),
               ),
-              icon: Icon(Icons.add, size: responsive.getIconSize(18), color: Colors.white),
+              icon: Icon(
+                Icons.add,
+                size: responsive.getIconSize(18),
+                color: Colors.white,
+              ),
               label: Text(
                 'Add Task',
                 style: TextStyle(
@@ -138,7 +146,11 @@ class _DailyTaskPlannerPageState extends State<DailyTaskPlannerPage> with Ticker
         children: [
           Row(
             children: [
-              Icon(Icons.today, color: const Color(0xFF2563EB), size: responsive.getIconSize(24)),
+              Icon(
+                Icons.today,
+                color: const Color(0xFF2563EB),
+                size: responsive.getIconSize(24),
+              ),
               SizedBox(width: responsive.getSpacing(12)),
               Text(
                 'Day Overview',
@@ -189,7 +201,13 @@ class _DailyTaskPlannerPageState extends State<DailyTaskPlannerPage> with Ticker
     );
   }
 
-  Widget _buildOverviewCard(String title, String value, IconData icon, Color color, ResponsiveHelper responsive) {
+  Widget _buildOverviewCard(
+    String title,
+    String value,
+    IconData icon,
+    Color color,
+    ResponsiveHelper responsive,
+  ) {
     return Container(
       padding: EdgeInsets.all(responsive.getSpacing(12)),
       decoration: BoxDecoration(
@@ -246,7 +264,7 @@ class _DailyTaskPlannerPageState extends State<DailyTaskPlannerPage> with Ticker
 
   Widget _buildTaskCard(DailyTask task, ResponsiveHelper responsive) {
     Color statusColor = _getStatusColor(task.status);
-    
+
     return Container(
       margin: EdgeInsets.only(bottom: responsive.getSpacing(12)),
       padding: EdgeInsets.all(responsive.getSpacing(16)),
@@ -308,7 +326,11 @@ class _DailyTaskPlannerPageState extends State<DailyTaskPlannerPage> with Ticker
           SizedBox(height: responsive.getSpacing(12)),
           Row(
             children: [
-              Icon(Icons.access_time, size: responsive.getIconSize(16), color: const Color(0xFF6B7280)),
+              Icon(
+                Icons.access_time,
+                size: responsive.getIconSize(16),
+                color: const Color(0xFF6B7280),
+              ),
               SizedBox(width: responsive.getSpacing(4)),
               Text(
                 '${task.startTime} - ${task.endTime}',
@@ -318,7 +340,11 @@ class _DailyTaskPlannerPageState extends State<DailyTaskPlannerPage> with Ticker
                 ),
               ),
               SizedBox(width: responsive.getSpacing(16)),
-              Icon(Icons.person, size: responsive.getIconSize(16), color: const Color(0xFF6B7280)),
+              Icon(
+                Icons.person,
+                size: responsive.getIconSize(16),
+                color: const Color(0xFF6B7280),
+              ),
               SizedBox(width: responsive.getSpacing(4)),
               Text(
                 task.assignedTo,
@@ -334,7 +360,11 @@ class _DailyTaskPlannerPageState extends State<DailyTaskPlannerPage> with Ticker
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.build, size: responsive.getIconSize(16), color: const Color(0xFF6B7280)),
+                Icon(
+                  Icons.build,
+                  size: responsive.getIconSize(16),
+                  color: const Color(0xFF6B7280),
+                ),
                 SizedBox(width: responsive.getSpacing(4)),
                 Expanded(
                   child: Text(
@@ -356,9 +386,15 @@ class _DailyTaskPlannerPageState extends State<DailyTaskPlannerPage> with Ticker
                   onPressed: () => _editTask(task),
                   style: OutlinedButton.styleFrom(
                     side: const BorderSide(color: Color(0xFF2563EB)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
-                  icon: Icon(Icons.edit, size: responsive.getIconSize(16), color: const Color(0xFF2563EB)),
+                  icon: Icon(
+                    Icons.edit,
+                    size: responsive.getIconSize(16),
+                    color: const Color(0xFF2563EB),
+                  ),
                   label: Text(
                     'Edit',
                     style: TextStyle(
@@ -374,9 +410,15 @@ class _DailyTaskPlannerPageState extends State<DailyTaskPlannerPage> with Ticker
                   onPressed: () => _updateTaskStatus(task),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: statusColor,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
-                  icon: Icon(_getStatusIcon(task.status), size: responsive.getIconSize(16), color: Colors.white),
+                  icon: Icon(
+                    _getStatusIcon(task.status),
+                    size: responsive.getIconSize(16),
+                    color: Colors.white,
+                  ),
                   label: Text(
                     _getStatusAction(task.status),
                     style: TextStyle(
@@ -412,7 +454,11 @@ class _DailyTaskPlannerPageState extends State<DailyTaskPlannerPage> with Ticker
       child: Center(
         child: Column(
           children: [
-            Icon(Icons.assignment_outlined, size: responsive.getIconSize(60), color: const Color(0xFFB3E5FC)),
+            Icon(
+              Icons.assignment_outlined,
+              size: responsive.getIconSize(60),
+              color: const Color(0xFFB3E5FC),
+            ),
             SizedBox(height: responsive.getSpacing(16)),
             Text(
               'No Tasks Scheduled',
@@ -435,9 +481,15 @@ class _DailyTaskPlannerPageState extends State<DailyTaskPlannerPage> with Ticker
               onPressed: () => _showAddTaskDialog(),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF2563EB),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
               ),
-              icon: Icon(Icons.add, size: responsive.getIconSize(18), color: Colors.white),
+              icon: Icon(
+                Icons.add,
+                size: responsive.getIconSize(18),
+                color: Colors.white,
+              ),
               label: Text(
                 'Add Your First Task',
                 style: TextStyle(
@@ -488,8 +540,18 @@ class _DailyTaskPlannerPageState extends State<DailyTaskPlannerPage> with Ticker
 
   String _formatDate(DateTime date) {
     const months = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December'
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
     ];
     return "${months[date.month - 1]} ${date.day}, ${date.year}";
   }
@@ -510,7 +572,9 @@ class _DailyTaskPlannerPageState extends State<DailyTaskPlannerPage> with Ticker
 
   void _updateTaskStatus(DailyTask task) {
     if (task.startTime.isEmpty || task.endTime.isEmpty) {
-      ToastHelper.showError('Please set start and end times before starting the timer');
+      ToastHelper.showError(
+        'Please set start and end times before starting the timer',
+      );
       return;
     }
 
@@ -598,7 +662,7 @@ class _AddTaskDialogState extends State<AddTaskDialog> {
   @override
   Widget build(BuildContext context) {
     final responsive = ResponsiveHelper(context);
-    
+
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       insetPadding: EdgeInsets.symmetric(
@@ -638,7 +702,8 @@ class _AddTaskDialogState extends State<AddTaskDialog> {
                       fillColor: const Color(0xFFF9FAFB),
                       filled: true,
                     ),
-                    validator: (value) => value?.isEmpty == true ? 'Title is required' : null,
+                    validator: (value) =>
+                        value?.isEmpty == true ? 'Title is required' : null,
                   ),
                   SizedBox(height: responsive.getSpacing(12)),
                   TextFormField(
@@ -668,15 +733,22 @@ class _AddTaskDialogState extends State<AddTaskDialog> {
                             labelText: "Start Time",
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(8),
-                              borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+                              borderSide: const BorderSide(
+                                color: Color(0xFFE5E7EB),
+                              ),
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(8),
-                              borderSide: const BorderSide(color: Color(0xFF2563EB)),
+                              borderSide: const BorderSide(
+                                color: Color(0xFF2563EB),
+                              ),
                             ),
                             fillColor: const Color(0xFFF9FAFB),
                             filled: true,
-                            suffixIcon: const Icon(Icons.access_time, color: Color(0xFF6B7280)),
+                            suffixIcon: const Icon(
+                              Icons.access_time,
+                              color: Color(0xFF6B7280),
+                            ),
                           ),
                         ),
                       ),
@@ -688,15 +760,22 @@ class _AddTaskDialogState extends State<AddTaskDialog> {
                             labelText: "End Time",
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(8),
-                              borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+                              borderSide: const BorderSide(
+                                color: Color(0xFFE5E7EB),
+                              ),
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(8),
-                              borderSide: const BorderSide(color: Color(0xFF2563EB)),
+                              borderSide: const BorderSide(
+                                color: Color(0xFF2563EB),
+                              ),
                             ),
                             fillColor: const Color(0xFFF9FAFB),
                             filled: true,
-                            suffixIcon: const Icon(Icons.access_time, color: Color(0xFF6B7280)),
+                            suffixIcon: const Icon(
+                              Icons.access_time,
+                              color: Color(0xFF6B7280),
+                            ),
                           ),
                         ),
                       ),
@@ -744,10 +823,17 @@ class _AddTaskDialogState extends State<AddTaskDialog> {
                           onPressed: () => Navigator.pop(context),
                           style: OutlinedButton.styleFrom(
                             side: const BorderSide(color: Color(0xFFE5E7EB)),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                            padding: EdgeInsets.symmetric(vertical: responsive.getSpacing(12)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            padding: EdgeInsets.symmetric(
+                              vertical: responsive.getSpacing(12),
+                            ),
                           ),
-                          child: const Text("Cancel", style: TextStyle(color: Color(0xFF6B7280))),
+                          child: const Text(
+                            "Cancel",
+                            style: TextStyle(color: Color(0xFF6B7280)),
+                          ),
                         ),
                       ),
                       SizedBox(width: responsive.getSpacing(10)),
@@ -756,10 +842,17 @@ class _AddTaskDialogState extends State<AddTaskDialog> {
                           onPressed: _saveTask,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF2563EB),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                            padding: EdgeInsets.symmetric(vertical: responsive.getSpacing(12)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            padding: EdgeInsets.symmetric(
+                              vertical: responsive.getSpacing(12),
+                            ),
                           ),
-                          child: const Text("Save", style: TextStyle(color: Colors.white)),
+                          child: const Text(
+                            "Save",
+                            style: TextStyle(color: Colors.white),
+                          ),
                         ),
                       ),
                     ],

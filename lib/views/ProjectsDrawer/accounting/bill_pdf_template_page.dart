@@ -38,7 +38,9 @@ class _BillPdfSectionState extends State<BillPdfSection> {
     try {
       final res = await BillPdfService.getAllBills(
         organizationId: widget.organizationId,
-        search: _searchCtrl.text.trim().isEmpty ? null : _searchCtrl.text.trim(),
+        search: _searchCtrl.text.trim().isEmpty
+            ? null
+            : _searchCtrl.text.trim(),
         sortBy: _sortBy,
         sortOrder: _sortOrder,
         createdFromDate: _fromDate?.toIso8601String(),
@@ -50,10 +52,14 @@ class _BillPdfSectionState extends State<BillPdfSection> {
           _bills = List<Map<String, dynamic>>.from(res.data?['bills'] ?? []);
         });
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res.message)));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(res.message)));
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Error: $e')));
     } finally {
       setState(() => _isLoading = false);
     }
@@ -66,15 +72,25 @@ class _BillPdfSectionState extends State<BillPdfSection> {
         title: const Text("Delete Bill"),
         content: const Text("Are you sure? This action cannot be undone."),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("Cancel")),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text("Delete", style: TextStyle(color: Colors.red))),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text("Cancel"),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text("Delete", style: TextStyle(color: Colors.red)),
+          ),
         ],
       ),
     );
 
     if (confirm == true) {
       // Show blocking loader for delete
-      showDialog(context: context, barrierDismissible: false, builder: (_) => const Center(child: CircularProgressIndicator()));
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const Center(child: CircularProgressIndicator()),
+      );
 
       final res = await BillPdfService.deleteBill(id, widget.organizationId);
 
@@ -82,9 +98,13 @@ class _BillPdfSectionState extends State<BillPdfSection> {
 
       if (res.success) {
         _loadBills(); // Reload list
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Bill deleted successfully")));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Bill deleted successfully")),
+        );
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res.message)));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(res.message)));
       }
     }
   }
@@ -92,7 +112,10 @@ class _BillPdfSectionState extends State<BillPdfSection> {
   void _openCreatePage() async {
     final result = await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => CreateBillPdfPage(organizationId: widget.organizationId)),
+      MaterialPageRoute(
+        builder: (_) =>
+            CreateBillPdfPage(organizationId: widget.organizationId),
+      ),
     );
     if (result == true) {
       _loadBills();
@@ -104,7 +127,9 @@ class _BillPdfSectionState extends State<BillPdfSection> {
     if (pdfUrl != null) {
       launchUrl(Uri.parse(pdfUrl));
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("PDF not generated yet")));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("PDF not generated yet")));
     }
   }
 
@@ -117,7 +142,10 @@ class _BillPdfSectionState extends State<BillPdfSection> {
     );
     if (picked != null) {
       setState(() {
-        if (isFrom) _fromDate = picked; else _toDate = picked;
+        if (isFrom)
+          _fromDate = picked;
+        else
+          _toDate = picked;
       });
       // Optional: Auto reload on date change
       // _loadBills();
@@ -145,7 +173,7 @@ class _BillPdfSectionState extends State<BillPdfSection> {
                 foregroundColor: Colors.white,
               ),
             ),
-          )
+          ),
         ],
       ),
       body: Column(
@@ -156,15 +184,25 @@ class _BillPdfSectionState extends State<BillPdfSection> {
             child: Column(
               children: [
                 ListTile(
-                  title: const Text("Filters", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                  trailing: Icon(_isFiltersExpanded ? Icons.keyboard_arrow_up : Icons.filter_list),
-                  onTap: () => setState(() => _isFiltersExpanded = !_isFiltersExpanded),
+                  title: const Text(
+                    "Filters",
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
+                  trailing: Icon(
+                    _isFiltersExpanded
+                        ? Icons.keyboard_arrow_up
+                        : Icons.filter_list,
+                  ),
+                  onTap: () =>
+                      setState(() => _isFiltersExpanded = !_isFiltersExpanded),
                 ),
                 if (_isFiltersExpanded)
                   Container(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                     decoration: const BoxDecoration(
-                      border: Border(bottom: BorderSide(color: Colors.grey, width: 0.5)),
+                      border: Border(
+                        bottom: BorderSide(color: Colors.grey, width: 0.5),
+                      ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -175,7 +213,9 @@ class _BillPdfSectionState extends State<BillPdfSection> {
                           decoration: InputDecoration(
                             labelText: "Search",
                             hintText: "Customer Name or Bill #",
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
                             prefixIcon: const Icon(Icons.search),
                             isDense: true,
                           ),
@@ -186,16 +226,34 @@ class _BillPdfSectionState extends State<BillPdfSection> {
                             Expanded(
                               child: OutlinedButton.icon(
                                 onPressed: () => _pickDate(true),
-                                icon: const Icon(Icons.calendar_today, size: 16),
-                                label: Text(_fromDate == null ? "From Date" : DateFormat('dd-MM-yyyy').format(_fromDate!)),
+                                icon: const Icon(
+                                  Icons.calendar_today,
+                                  size: 16,
+                                ),
+                                label: Text(
+                                  _fromDate == null
+                                      ? "From Date"
+                                      : DateFormat(
+                                          'dd-MM-yyyy',
+                                        ).format(_fromDate!),
+                                ),
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: OutlinedButton.icon(
                                 onPressed: () => _pickDate(false),
-                                icon: const Icon(Icons.calendar_today, size: 16),
-                                label: Text(_toDate == null ? "To Date" : DateFormat('dd-MM-yyyy').format(_toDate!)),
+                                icon: const Icon(
+                                  Icons.calendar_today,
+                                  size: 16,
+                                ),
+                                label: Text(
+                                  _toDate == null
+                                      ? "To Date"
+                                      : DateFormat(
+                                          'dd-MM-yyyy',
+                                        ).format(_toDate!),
+                                ),
                               ),
                             ),
                           ],
@@ -208,13 +266,24 @@ class _BillPdfSectionState extends State<BillPdfSection> {
                                 value: _sortBy,
                                 decoration: InputDecoration(
                                   labelText: "Sort By",
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
                                   isDense: true,
-                                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
                                 ),
                                 items: const [
-                                  DropdownMenuItem(value: 'createdAt', child: Text("Created Date")),
-                                  DropdownMenuItem(value: 'customerName', child: Text("Customer Name")),
+                                  DropdownMenuItem(
+                                    value: 'createdAt',
+                                    child: Text("Created Date"),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'customerName',
+                                    child: Text("Customer Name"),
+                                  ),
                                 ],
                                 onChanged: (v) => setState(() => _sortBy = v!),
                               ),
@@ -225,15 +294,27 @@ class _BillPdfSectionState extends State<BillPdfSection> {
                                 value: _sortOrder,
                                 decoration: InputDecoration(
                                   labelText: "Order",
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
                                   isDense: true,
-                                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
                                 ),
                                 items: const [
-                                  DropdownMenuItem(value: 'desc', child: Text("Newest First")),
-                                  DropdownMenuItem(value: 'asc', child: Text("Oldest First")),
+                                  DropdownMenuItem(
+                                    value: 'desc',
+                                    child: Text("Newest First"),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'asc',
+                                    child: Text("Oldest First"),
+                                  ),
                                 ],
-                                onChanged: (v) => setState(() => _sortOrder = v!),
+                                onChanged: (v) =>
+                                    setState(() => _sortOrder = v!),
                               ),
                             ),
                           ],
@@ -263,7 +344,10 @@ class _BillPdfSectionState extends State<BillPdfSection> {
                                   // Optional: Collapse on apply
                                   // setState(() => _isFiltersExpanded = false);
                                 },
-                                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), foregroundColor: Colors.white),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF2563EB),
+                                  foregroundColor: Colors.white,
+                                ),
                                 child: const Text("Apply Filters"),
                               ),
                             ),
@@ -283,96 +367,135 @@ class _BillPdfSectionState extends State<BillPdfSection> {
                 : _bills.isEmpty
                 ? const Center(child: Text("No Bills Found"))
                 : LayoutBuilder(
-                builder: (context, constraints) {
-                  // Adjust grid count based on width
-                  int crossAxisCount = constraints.maxWidth > 900 ? 3 : (constraints.maxWidth > 600 ? 2 : 1);
-                  double ratio = constraints.maxWidth > 900 ? 3.0 : (constraints.maxWidth > 600 ? 2.5 : 3.5);
+                    builder: (context, constraints) {
+                      // Adjust grid count based on width
+                      int crossAxisCount = constraints.maxWidth > 900
+                          ? 3
+                          : (constraints.maxWidth > 600 ? 2 : 1);
+                      double ratio = constraints.maxWidth > 900
+                          ? 3.0
+                          : (constraints.maxWidth > 600 ? 2.5 : 3.5);
 
-                  return GridView.builder(
-                    padding: const EdgeInsets.all(16),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: crossAxisCount,
-                      childAspectRatio: ratio,
-                      crossAxisSpacing: 16,
-                      mainAxisSpacing: 16,
-                    ),
-                    itemCount: _bills.length,
-                    itemBuilder: (context, index) {
-                      final bill = _bills[index];
-                      return Card(
-                        elevation: 2,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        child: InkWell(
-                          onTap: () => _viewBill(bill),
-                          borderRadius: BorderRadius.circular(8),
-                          child: Row(
-                            children: [
-                              // Green indicator strip (Image 2 style)
-                              Container(
-                                width: 6,
-                                decoration: const BoxDecoration(
-                                  color: Colors.green,
-                                  borderRadius: BorderRadius.only(topLeft: Radius.circular(8), bottomLeft: Radius.circular(8)),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              // Content
-                              Expanded(
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(vertical: 12),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Text(
-                                        bill['customerName'] ?? 'Unknown Customer',
-                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                                        maxLines: 1, overflow: TextOverflow.ellipsis,
+                      return GridView.builder(
+                        padding: const EdgeInsets.all(16),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: crossAxisCount,
+                          childAspectRatio: ratio,
+                          crossAxisSpacing: 16,
+                          mainAxisSpacing: 16,
+                        ),
+                        itemCount: _bills.length,
+                        itemBuilder: (context, index) {
+                          final bill = _bills[index];
+                          return Card(
+                            elevation: 2,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: InkWell(
+                              onTap: () => _viewBill(bill),
+                              borderRadius: BorderRadius.circular(8),
+                              child: Row(
+                                children: [
+                                  // Green indicator strip (Image 2 style)
+                                  Container(
+                                    width: 6,
+                                    decoration: const BoxDecoration(
+                                      color: Colors.green,
+                                      borderRadius: BorderRadius.only(
+                                        topLeft: Radius.circular(8),
+                                        bottomLeft: Radius.circular(8),
                                       ),
-                                      const SizedBox(height: 4),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                        decoration: BoxDecoration(color: Colors.grey[100], borderRadius: BorderRadius.circular(4)),
-                                        child: Text(
-                                          bill['billNumber'] ?? 'NO-ID',
-                                          style: TextStyle(fontSize: 11, color: Colors.grey[700]),
-                                        ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  // Content
+                                  Expanded(
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 12,
                                       ),
-                                      const SizedBox(height: 4),
-                                      Row(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
                                         children: [
-                                          const Icon(Icons.calendar_today, size: 12, color: Colors.grey),
-                                          const SizedBox(width: 4),
                                           Text(
-                                            _formatDate(bill['createdAt']),
-                                            style: const TextStyle(fontSize: 12, color: Colors.grey),
+                                            bill['customerName'] ??
+                                                'Unknown Customer',
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 16,
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 6,
+                                              vertical: 2,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: Colors.grey[100],
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
+                                            ),
+                                            child: Text(
+                                              bill['billNumber'] ?? 'NO-ID',
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                color: Colors.grey[700],
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Row(
+                                            children: [
+                                              const Icon(
+                                                Icons.calendar_today,
+                                                size: 12,
+                                                color: Colors.grey,
+                                              ),
+                                              const SizedBox(width: 4),
+                                              Text(
+                                                _formatDate(bill['createdAt']),
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  color: Colors.grey,
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         ],
                                       ),
+                                    ),
+                                  ),
+                                  // Actions
+                                  Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      IconButton(
+                                        icon: const Icon(
+                                          Icons.delete_outline,
+                                          color: Colors.red,
+                                        ),
+                                        onPressed: () =>
+                                            _deleteBill(bill['_id']),
+                                        tooltip: "Delete",
+                                      ),
                                     ],
                                   ),
-                                ),
-                              ),
-                              // Actions
-                              Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  IconButton(
-                                    icon: const Icon(Icons.delete_outline, color: Colors.red),
-                                    onPressed: () => _deleteBill(bill['_id']),
-                                    tooltip: "Delete",
-                                  ),
+                                  const SizedBox(width: 8),
                                 ],
                               ),
-                              const SizedBox(width: 8),
-                            ],
-                          ),
-                        ),
+                            ),
+                          );
+                        },
                       );
                     },
-                  );
-                }
-            ),
+                  ),
           ),
         ],
       ),

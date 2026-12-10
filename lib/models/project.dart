@@ -131,10 +131,33 @@ class Project {
     );
   }
   
+  /// Effective end date. When durationDays > 0, end date is computed from
+  /// startDate + durationDays to ensure it is always accurate and consistent.
+  /// Otherwise, falls back to endDate, dueDate, or startDate.
+  DateTime get effectiveEndDate {
+    if (durationDays > 0) {
+      return startDate.add(Duration(days: durationDays));
+    }
+    return endDate ?? dueDate ?? startDate;
+  }
+
+  /// Effective duration in days. If durationDays > 0, returns durationDays.
+  /// Otherwise calculates days between effectiveEndDate and startDate.
+  int get effectiveDurationDays {
+    if (durationDays > 0) return durationDays;
+    final end = endDate ?? dueDate;
+    if (end != null) {
+      final diff = end.difference(startDate).inDays;
+      return diff >= 0 ? diff : 0;
+    }
+    return 0;
+  }
+
   // Fallback progress calculation
   double get progress {
-    if (endDate == null) return 0.0;
-    final total = endDate!.difference(startDate).inDays;
+    final end = effectiveEndDate;
+    final total = end.difference(startDate).inDays;
+    if (total <= 0) return 100.0;
     final elapsed = DateTime.now().difference(startDate).inDays;
     return (elapsed / total * 100).clamp(0, 100);
   }
